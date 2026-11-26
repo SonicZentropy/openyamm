@@ -828,8 +828,18 @@ TEST_CASE("an empty installation installs the downloaded app's release with its 
 
 TEST_CASE("the packager writes the content format this binary reads")
 {
-    const std::string packager =
+    std::string packager =
         readFile(std::filesystem::path(OPENYAMM_SOURCE_DIR) / "tools" / "package_runtime_assets.py");
+    // The working tree's line endings are the host's (a Windows clone with core.autocrlf=true writes
+    // CRLF); this asserts what the packager contains, not how the checkout ends its lines.
+    constexpr char CarriageReturn = static_cast<char>(0x0d);
+
+    for (std::string::size_type position = packager.find(CarriageReturn); position != std::string::npos;
+         position = packager.find(CarriageReturn, position))
+    {
+        packager.erase(position, 1);
+    }
+
     const std::string expected =
         "\nCONTENT_FORMAT = " + std::to_string(OpenYAMM::Engine::SupportedContentFormat) + "\n";
     CHECK(packager.find(expected) != std::string::npos);

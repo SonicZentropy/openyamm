@@ -124,6 +124,13 @@ TEST_CASE("picked save folders import without overwriting existing saves")
 
 TEST_CASE("user data folder URLs use the file scheme")
 {
+    // The URL form of an absolute POSIX path is a POSIX-host question: a Windows host has no /home, and
+    // folderUrl answers with the platform's own path form.
+    if (std::filesystem::path::preferred_separator != '/')
+    {
+        return;
+    }
+
     CHECK(OpenYAMM::Engine::folderUrl("/home/player/.local/share/openyamm")
           == "file:///home/player/.local/share/openyamm");
 }
