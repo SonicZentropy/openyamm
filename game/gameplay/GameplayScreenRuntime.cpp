@@ -1634,24 +1634,12 @@ void GameplayScreenRuntime::beginRestAction(
 
     if (mode == GameplayUiController::RestMode::Heal && consumeFood)
     {
-        const int foodRequired = restFoodRequired();
-        Party &currentParty = *party();
-
-        if (currentParty.food() < foodRequired)
-        {
-            setStatusBarEvent(Engine::tr("You don't have enough food to rest."));
-            playSpeechReaction(currentParty.activeMemberIndex(), SpeechId::Hungry, true);
-            return;
-        }
-
         // With other players in the game a rest in the field is asked of them first: the host starts it when all
-        // have agreed (startAgreedRest), and nothing is paid before.
+        // have agreed (startAgreedRest).
         if (!m_startingAgreedRest && proposeRestToOthers(true, minutes))
         {
             return;
         }
-
-        currentParty.addFood(-foodRequired);
     }
     else if (consumeFood && !m_startingAgreedRest && proposeRestToOthers(false, minutes))
     {
@@ -1758,11 +1746,8 @@ void GameplayScreenRuntime::startAgreedRest(bool heal, float minutes)
 
     if (heal)
     {
-        const int foodRequired = restFoodRequired();
-
         for (const std::unique_ptr<GameSession::GuestPlayer> &pGuest : m_session.guestPlayers())
         {
-            pGuest->party.addFood(-foodRequired);
             pGuest->party.clearDaysWithoutRest();
         }
     }

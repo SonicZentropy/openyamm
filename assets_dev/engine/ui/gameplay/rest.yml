@@ -52,8 +52,7 @@ elements:
       scale: 0.516667
       pad_x: 8.533333333333333
     notes: 'Draft: retain the existing action/hit target. Draw a live localized Fondamento label. Font registration,
-      state text colours and disabled plate selection require renderer wiring; see design/theme.yml and INTEGRATION.md.
-      Reserve the right-hand food icon/cost area; label must fit left of it.'
+      state text colours and disabled plate selection require renderer wiring; see design/theme.yml and INTEGRATION.md.'
   - id: RestButtonUntilDawn
     anchor: top_left
     offset_x: 100
@@ -75,19 +74,6 @@ elements:
       align_y: middle
       scale: 0.5
     notes: 'Native action/hit target with live Fondamento label and shared hover, pressed, selected and disabled states.'
-  - id: RestFoodCostText
-    anchor: top_left
-    offset_x: 305
-    offset_y: 167
-    width: 19
-    height: 20
-    z_index: 40
-    text:
-      value: '{rest_food_cost}'
-      font: Create
-      align_x: right
-      align_y: top
-      color: '#e5dcc7'
   - id: RestButton1Hour
     anchor: top_left
     offset_x: 100
@@ -267,15 +253,6 @@ elements:
       color: '#e4c793'
       align_x: center
       align_y: top
-  - id: RestFoodCostIcon
-    anchor: top_left
-    offset_x: 278
-    offset_y: 166
-    width: 25.066666666666666
-    height: 18.666666666666668
-    asset:
-      default: scorebg_food
-    notes: New icon binding for the existing dynamic food cost, not carried food. No standalone Food label.
   - id: RestActionsBlock
     anchor: top_left
     offset_x: 46
