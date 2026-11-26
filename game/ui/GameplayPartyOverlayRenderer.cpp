@@ -3151,7 +3151,6 @@ void GameplayPartyOverlayRenderer::renderRestOverlay(GameplayScreenRuntime &cont
             label = replaceAllText(label, "{day_num}", std::to_string(dateText.day));
             label = replaceAllText(label, "{month_num}", std::to_string(dateText.month));
             label = replaceAllText(label, "{year_num}", std::to_string(dateText.year));
-            label = replaceAllText(label, "{rest_food_cost}", std::to_string(context.restFoodRequired()));
 
             const std::optional<GameplayScreenRuntime::ResolvedHudLayoutElement> resolved =
                 context.resolveHudLayoutElement(layoutId, width, height, pLayout->width, pLayout->height);

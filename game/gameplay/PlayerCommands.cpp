@@ -610,11 +610,6 @@ std::optional<std::string> PlayerCommands::restRefusal(PlayerId player, bool hea
         return restriction;
     }
 
-    if (heal && pParty->food() < screenRuntime.restFoodRequired())
-    {
-        return Engine::tr("You don't have enough food to rest.");
-    }
-
     return std::nullopt;
 }
 
