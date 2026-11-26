@@ -2706,20 +2706,16 @@ bool MawCombatRules::bowDisabled() const
     return m_rules.options().preferences.bowDisabled;
 }
 
-float MawCombatRules::monsterMissileHomingLockRate(uint32_t spellId) const
+float MawCombatRules::monsterMissileHomingLockRate(uint32_t) const
 {
-    // MAW re-aims while the missile points within 0.5° of the party, tested once a rendered frame, so its grip grows
-    // with the frame rate. Ours is a rate, the same at any frame rate, set to MAW's intent (its author, 2026-11-16): a
-    // strafe (384 a second) is hit, a run straight across the flight (768) escapes, a run at 45° sometimes does.
-    constexpr float LockRadiansPerSecond = 60.0f * 3.14159265f / 180.0f;
-    constexpr std::array<uint32_t, 6> NeverHoming = {9, 15, 22, 24, 32, 93};
-
-    if (std::find(NeverHoming.begin(), NeverHoming.end(), spellId) != NeverHoming.end())
-    {
-        return 0.0f;
-    }
-
-    return m_rules.options().preferences.homingProjectiles ? LockRadiansPerSecond : 0.0f;
+    // An ordinary monster's missile flies the line it was fired on, so a player who steps out of that line is
+    // missed: dodging enemy fire is where the player's skill shows, and a fireball that follows you makes it luck
+    // instead. MAW grips a missile fired within half a degree of the party (its author, 2026-11-16: a strafe is
+    // hit, a run straight across the flight escapes); that grip is a modded change this fork does not take, so no
+    // ordinary mage or archer homes. A monster authored with the true_aim modifier still does, which is how a
+    // turret is meant to lead its target, and the party's own missiles and a blaster's shots keep the homing their
+    // rules and their weapon give them.
+    return 0.0f;
 }
 
 void MawCombatRules::applyRetaliation(CharacterAttackResult &attack, const CharacterAttackOnMonster &context) const

@@ -1638,7 +1638,7 @@ TEST_CASE("MAW Grandmaster spear stacks and fire arrows (A1.8, A1.9)")
     CHECK_FALSE(masterShot.fireArrow);
 }
 
-TEST_CASE("MAW monster missiles home on the party only while it moves slowly across their flight (L3.5)")
+TEST_CASE("a homing missile turns onto a party crossing its flight slowly, but the rules give a monster no homing (L3.5)")
 {
     GameplayProjectileService::ProjectileState projectile;
     projectile.velocityX = 1000.0f;
@@ -1686,8 +1686,11 @@ TEST_CASE("MAW monster missiles home on the party only while it moves slowly acr
     RulesetOptions options;
     MawRules rules(options, MawMapLevels{}, installedItemData());
     const CombatRules &combat = rules.gameRules().combat;
-    CHECK(combat.monsterMissileHomingLockRate(spellIdValue(SpellId::FireBolt)) > 0.0f);
-    CHECK(combat.monsterMissileHomingLockRate(0) > 0.0f);
+    // No monster homes by the rules, so an ordinary mage or archer fires a missile that flies the line it was
+    // sent on and is dodged by stepping out of that line. MAW instead gripped a missile fired within half a
+    // degree of the party, which is the modded change this fork does not take.
+    CHECK(combat.monsterMissileHomingLockRate(spellIdValue(SpellId::FireBolt)) == doctest::Approx(0.0f));
+    CHECK(combat.monsterMissileHomingLockRate(0) == doctest::Approx(0.0f));
 
     for (SpellId spell : {SpellId::MeteorShower, SpellId::Sparks, SpellId::Starburst, SpellId::PoisonSpray,
              SpellId::IceBlast, SpellId::Shrapmetal})
@@ -1700,10 +1703,14 @@ TEST_CASE("MAW monster missiles home on the party only while it moves slowly acr
     CHECK(combat.monsterMissileHomingLockRate(0) == doctest::Approx(0.0f));
 }
 
-TEST_CASE("MAW monster missiles hit a strafing party but miss one running across their flight")
+TEST_CASE("a missile at MAW's lock rate hits a party strafing across its flight but misses one running across it")
 {
     MawRules rules(RulesetOptions{}, MawMapLevels{}, installedItemData());
-    const float lockRate = rules.gameRules().combat.monsterMissileHomingLockRate(spellIdValue(SpellId::FireBolt));
+    // The rules give a monster no homing, so the rate below is the steering mechanism's own, exercised
+    // directly: this still pins the turn-and-lock code that the party's missiles and a true_aim monster use.
+    constexpr float lockRate = 60.0f * 3.14159265f / 180.0f;
+    CHECK(rules.gameRules().combat.monsterMissileHomingLockRate(spellIdValue(SpellId::FireBolt))
+        == doctest::Approx(0.0f));
 
     // A missile fired from 3000 units at a party moving at `partySpeed`, `angleDegrees` off the line from the monster
     // (90: straight across the flight), run as the world runs it: the party moves once a rendered frame, the missile
