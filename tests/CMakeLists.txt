@@ -547,6 +547,14 @@ target_link_libraries(openyamm_unit_tests
 
 add_dependencies(openyamm_unit_tests openyamm_ffmpeg_build)
 
+# The test binary compiles engine/update/HttpTransport.cpp and links the ffmpeg archives by path rather than
+# through openyamm_engine and openyamm_target_link_ffmpeg, so it does not inherit their private platform
+# libraries and has to name them here: the updater's WinHTTP entry points and libavutil's BCrypt random
+# source (cmake/Ffmpeg.cmake). Without them the Windows link fails on undefined __imp_WinHttp* and BCrypt*.
+if (WIN32)
+    target_link_libraries(openyamm_unit_tests PRIVATE winhttp bcrypt)
+endif()
+
 if (UNIX AND NOT APPLE)
     target_link_options(openyamm_unit_tests
         PRIVATE

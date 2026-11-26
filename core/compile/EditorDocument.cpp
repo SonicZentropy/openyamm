@@ -609,7 +609,11 @@ std::string displayPathForDocument(
     std::error_code relativeError;
     const std::filesystem::path relativePath = std::filesystem::relative(path, editorDevelopmentRoot, relativeError);
 
-    if (!relativeError && !relativePath.empty() && !relativePath.native().starts_with(".."))
+    // path::native() is std::wstring on Windows and std::string elsewhere, so the ".." prefix has to carry the
+    // path's own character type; a bare ".." literal only compiles where native() is std::string.
+    const std::filesystem::path parentDirectory("..");
+
+    if (!relativeError && !relativePath.empty() && !relativePath.native().starts_with(parentDirectory.native()))
     {
         return relativePath.generic_string();
     }
