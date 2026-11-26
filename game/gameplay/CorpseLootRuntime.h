@@ -67,6 +67,14 @@ GameplayCorpseAutoLootResult autoLootActiveCorpseView(
     const ItemTable *pItemTable,
     GameplayUiController::HeldInventoryItemState *pHeldInventoryItem = nullptr);
 
+// Monster gold reaches the party the moment its corpse is made, so a kill pays out without a click. Covers every way
+// gold lands in a corpse: the loot table's dice, a drop the loot filter turned into gold, and the ruleset's extras.
+// Items are left alone, so opening the satchel is still how a corpse's gear is taken. Returns the gold found.
+uint32_t takeCorpseGoldOnDeath(
+    GameplayCorpseViewState &corpse,
+    Party &party,
+    IGameplayWorldRuntime &worldRuntime);
+
 // Loots every satchel on the map into the party's bags (MAW's gather key on a completed map): all the gold, and each
 // item that fits; the rest stays in its satchel. The result opens the loot summary.
 GameplayUiController::LootSummaryOverlayState lootAllCorpses(IGameplayWorldRuntime &worldRuntime, Party &party);

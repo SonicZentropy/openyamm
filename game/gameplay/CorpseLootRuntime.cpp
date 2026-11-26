@@ -504,6 +504,47 @@ bool isConsumedCorpseView(const std::optional<GameplayCorpseViewState> &corpseVi
     return corpseView.has_value() && corpseView->items.empty();
 }
 
+uint32_t takeCorpseGoldOnDeath(
+    GameplayCorpseViewState &corpse,
+    Party &party,
+    IGameplayWorldRuntime &worldRuntime)
+{
+    int partyGold = 0;
+    uint32_t foundGoldTotal = 0;
+
+    for (const GameplayChestItemState &item : corpse.items)
+    {
+        if (!item.isGold || item.goldAmount == 0)
+        {
+            continue;
+        }
+
+        const FoundGold foundGold = resolveFoundGold(item.goldAmount, worldRuntime.eventRuntimeState(), &party);
+        partyGold += static_cast<int>(foundGold.partyAmount);
+        foundGoldTotal += foundGold.amount;
+    }
+
+    if (foundGoldTotal == 0)
+    {
+        return 0;
+    }
+
+    // The gold is the party's now, so the satchel keeps no pile that is no longer there to take.
+    std::erase_if(corpse.items, [](const GameplayChestItemState &item) { return item.isGold; });
+
+    if (partyGold > 0)
+    {
+        creditFoundGold(party, partyGold, GoldReason::LootCorpse, worldRuntime.eventRuntimeState());
+    }
+
+    GAMEPLAY_DEBUG_TRACE(
+        "gold_received destination=party source=corpse_death"
+        " corpse_index=" + std::to_string(corpse.sourceIndex)
+        + " amount=" + std::to_string(foundGoldTotal));
+
+    return foundGoldTotal;
+}
+
 uint32_t corpseLootValue(const GameplayCorpseViewState &corpse, const ItemTable *pItemTable, const Party *pParty)
 {
     uint32_t value = 0;
