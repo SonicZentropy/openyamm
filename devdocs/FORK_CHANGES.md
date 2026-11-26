@@ -105,6 +105,8 @@ bonus, a follower's share, co-op parties (which `creditFoundGold` also pays), pl
   afterwards: the aging removal, the rest-food removal, the test guards and the Windows test link all survived.
   A clean `git merge-tree` only proves the text merged; it says nothing about whether the result still works.
 
+- **PR #5, "SDL gamepad support for gameplay and the menu cursor"** (commit `c43b738f6`, 14 files, +1120/-3): brought in as a merge. Seven files conflicted and were **re-anchored, not taken wholesale**, because the PR branched long before our main: its button table maps Back to the action upstream has since renamed from `Quest` to `Inventory` (whose settings key is still `quest`; `QuestBook` is a different, newer action, and using it would have compiled cleanly while silently changing what the button does), its `game/CMakeLists.txt` names `app/GprofControl.cpp` where this tree has `app/ProfilingControl.cpp`, it sets `preseedParty` to a default upstream has since changed, it writes settings through an output stream our main has replaced with the `serializer` API, and its touch block lacks the `OPENYAMM_IOS` condition ours carries. `git rerere` recorded all seven resolutions (seven entries in `.git/rr-cache`), so a later sync that meets the same conflict replays them. Verified by a clean build and the focused gamepad and settings tests (5 and 35 cases), including the ini round trip that covers the `[gamepad]` write side.
+
 ## Decided, not built
 
 - **Bank interest**, 1% per week compounding, in the shared weekly loop so it covers every continent. Open: rounding
