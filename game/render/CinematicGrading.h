@@ -1,11 +1,15 @@
 #pragma once
 
+#include "game/app/GameSettings.h"
 #include "game/render/WaterMath.h"
 
 #include <bgfx/bgfx.h>
 
 namespace OpenYAMM::Game
 {
+// The final colour grade's own dials - contrast, saturation and a tone map - that a player sets on top of the
+// authored grade; neutral values keep the authored look.
+struct CinematicGradeAdjustments;
 // Owns world post-processing targets; solid geometry precedes optional AO, transparencies, then grading and
 // sharpening in one screen pass. With multisample anti-aliasing the world target is multisampled and that pass reads
 // its resolved colour; with every effect off the world draws straight to the backbuffer.
@@ -13,7 +17,8 @@ class CinematicGrading
 {
 public:
     bool begin(int width, int height, bool enabled, int strength, bool ambientOcclusion = false, int aoStrength = 35,
-        int sharpening = 0, int antialiasing = 0, bool bloom = false, int bloomStrength = 50, bool reflections = false);
+        int sharpening = 0, int antialiasing = 0, bool bloom = false, int bloomStrength = 50, bool reflections = false,
+        const CinematicGradeAdjustments &adjustments = {});
     // Screen-space reflections (video.surface_reflections): the previous frame's finished world at half resolution,
     // colour (display space) and positions relative to its camera (rgb; a = 0 for the sky), with the view-projection
     // and camera it was seen from. Null while reflections are off or before the first history exists.
@@ -60,6 +65,7 @@ private:
     void destroyTargets();
     void submitAmbientOcclusion();
     void submitBloom();
+    bool gradeAdjustmentsActive(const CinematicGradeAdjustments &adjustments) const;
 
     bgfx::FrameBufferHandle m_frameBuffer = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_program = BGFX_INVALID_HANDLE;
@@ -94,6 +100,7 @@ private:
     bgfx::UniformHandle m_bloomTexel = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle m_gradeBloomSampler = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle m_gradeBloom = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle m_gradeAdjust = BGFX_INVALID_HANDLE;
     // A 1x1 black texture bound for the bloom sampler when bloom is off.
     bgfx::TextureHandle m_noBloom = BGFX_INVALID_HANDLE;
     // Reflection history: half-resolution colour (RGBA8) and positions (RGBA16F), written after the world each frame.
@@ -129,6 +136,8 @@ private:
     float m_strength = 0.0f;
     float m_aoStrength = 0.0f;
     float m_sharpening = 0.0f;
+    // The player's final colour grade dials (contrast, saturation, tone map) that sit on top of the authored grade.
+    CinematicGradeAdjustments m_adjustments;
     uint8_t m_samples = 0;
     uint8_t m_loggedSamples = 0;
     bool m_aoTargets = false;

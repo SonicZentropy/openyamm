@@ -143,6 +143,24 @@ Arcomage resignation), and synthesized Escape events that are not input handling
 `KeyboardAction::CastReady`, and that binding still works: the play-time pause-menu toggle deliberately stays
 Escape-only so a Q held to quick-cast does not open a menu, while a menu already open still closes on Q.
 
+### Opt-in final-grade controls (Tier 1 of the rendering work)
+
+Files: `game/shaders/fs_cinematic_grading.sc`, `game/render/CinematicGrading.cpp/.h`,
+`game/app/GameSettings.cpp/.h`, `game/app/GameApplication.cpp`.
+
+The final grade pass explicitly lifts shadow and midtone detail with the endpoints anchored, which is exactly what
+makes the picture look flat. It now also accepts contrast, saturation and a filmic tone map, carried by one new
+uniform `u_gradeAdjust`: x is a contrast multiplier about mid-grey, y a saturation multiplier about luminance, z the
+tone-map selector and w its strength. The curve is a cheap ACES-style fit, applied after the grade and bloom are
+composited so the glow is what gets shaped. All three are gated individually in the shader and in the render pass,
+and their defaults (contrast and saturation 1, tone map Off, strength 0) take the original path bit-for-bit unchanged
+- this is a dial for the player, not an imposed look.
+
+The settings live in `GameSettings::cinematicGradeAdjustments` as a reusable struct, so a future per-world or
+per-weather preset (Tier 2) can override it without re-plumbing. Keys under `[video]`: `cinematic_grade_contrast`
+(0..2, default 1), `cinematic_saturation` (0..2, default 1), `cinematic_tonemap` (off/filmic),
+`cinematic_tonemap_strength` (0..1, default 0). They are ini-driven; the settings-menu UI is not extended yet.
+
 ## Imported upstream work
 
 - **PR #29, "Engine changes from the Amber Island port"** (branch `amber-core`, 24 commits, 95 files): merged clean.

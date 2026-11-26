@@ -13571,7 +13571,7 @@ void GameApplication::prepareGameplayRendering()
             width, height, m_settings.cinematicGrading, m_settings.cinematicStrength,
             m_settings.ambientOcclusion, m_settings.ambientOcclusionStrength, m_settings.sharpening,
             m_settings.antialiasing, m_settings.bloom, m_settings.bloomStrength,
-            m_settings.surfaceMaterials && m_settings.surfaceReflections);
+            m_settings.surfaceMaterials && m_settings.surfaceReflections, m_settings.cinematicGradeAdjustments);
         if (m_pMapSceneRuntime->kind() == SceneKind::Outdoor)
         {
             m_outdoorGameView.render(width, height, idleInput, 0.0f, true);
@@ -16684,7 +16684,7 @@ void GameApplication::renderFrame(int width, int height, float mouseWheelDelta, 
                 m_cinematicGrading.begin(width, height, m_settings.cinematicGrading, m_settings.cinematicStrength,
                     m_settings.ambientOcclusion, m_settings.ambientOcclusionStrength, m_settings.sharpening,
                     m_settings.antialiasing, m_settings.bloom, m_settings.bloomStrength,
-                    m_settings.surfaceMaterials && m_settings.surfaceReflections);
+                    m_settings.surfaceMaterials && m_settings.surfaceReflections, m_settings.cinematicGradeAdjustments);
                 pWorldRuntime->renderWorld(width, height, backgroundInput, worldFrameSeconds);
                 m_cinematicGrading.submit();
                 m_gameSession.renderGameplayUi(width, height);
@@ -16910,7 +16910,7 @@ void GameApplication::renderFrame(int width, int height, float mouseWheelDelta, 
         m_cinematicGrading.begin(width, height, m_settings.cinematicGrading, m_settings.cinematicStrength,
             m_settings.ambientOcclusion, m_settings.ambientOcclusionStrength, m_settings.sharpening,
             m_settings.antialiasing, m_settings.bloom, m_settings.bloomStrength,
-            m_settings.surfaceMaterials && m_settings.surfaceReflections);
+            m_settings.surfaceMaterials && m_settings.surfaceReflections, m_settings.cinematicGradeAdjustments);
         // A screenshot tour holds gameplay; the indoor renderer's own simulation step must not run the clock,
         // timers or face triggers under it either (outdoors the world has no such step).
         m_indoorRenderer.setWorldTimeHeld(screenshotTourActive);

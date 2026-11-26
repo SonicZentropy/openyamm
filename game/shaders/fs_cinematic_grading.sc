@@ -8,6 +8,8 @@ SAMPLER2D(s_gradeBloom, 2);
 uniform vec4 u_gradeParams;
 // x: bloom strength (0: none).
 uniform vec4 u_gradeBloom;
+// x: contrast multiplier (1: the authored tone), y: saturation multiplier (1: the authored colour), z: the tone map selector (0: off, 1: filmic), w: the tone map's strength (0..1).
+uniform vec4 u_gradeAdjust;
 
 // Contrast-adaptive sharpening (after AMD FidelityFX CAS): subtracts the four direct neighbours, weighted down
 // where the neighbourhood already spans most of the range, so hard edges do not ring or brighten aliasing.
@@ -46,10 +48,37 @@ vec3 gradeColor(vec3 color)
     return clamp(tone + (color - luminance) * saturation, 0.0, 1.0);
 }
 
+// The player's final-grade dials, carried by u_gradeAdjust: contrast and saturation as multipliers about the
+// authored tone and colour (1 the authored value), plus the tone map's selector and strength.
+vec3 applyContrast(vec3 color, float contrast)
+{
+    // Contrast about mid-grey, so the lift the grade made is what gets scaled; at the neutral 1.0 the shift is the
+    // identity.
+    return (color - 0.5) * contrast + 0.5;
+}
+
+vec3 applySaturation(vec3 color, float saturation)
+{
+    // Saturation about luminance, so a mid-tone's lift keeps its colour and only the spread around it is scaled.
+    // The blend at the neutral multiplier is the identity.
+    float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    vec3 grey = vec3(luminance, luminance, luminance);
+    return mix(grey, color, saturation);
+}
+
+float toneMap(float value)
+{
+    // A cheap fit of the filmic curve; display-referred input sits in [0, 1] and the shoulder keeps highlights from
+    // clipping to white.
+    return clamp((value * (2.51 * value + 0.03)) / (value * (2.43 * value + 0.59) + 0.14), 0.0, 1.0);
+}
+
 void main()
 {
     vec4 original = texture2D(s_gradeScene, v_texcoord0);
-    if (u_gradeParams.x <= 0.0 && u_gradeParams.w <= 0.0 && u_gradeBloom.x <= 0.0)
+    bool gradeAdjustments = u_gradeAdjust.x != 1.0 || u_gradeAdjust.y != 1.0
+        || (u_gradeAdjust.z > 0.0 && u_gradeAdjust.w > 0.0);
+    if (u_gradeParams.x <= 0.0 && u_gradeParams.w <= 0.0 && u_gradeBloom.x <= 0.0 && !gradeAdjustments)
     {
         gl_FragColor = original;
         return;
@@ -68,6 +97,22 @@ void main()
         // Screen blend in display space: the glow lifts what is around an emitter without clipping it.
         vec3 bloom = clamp(texture2D(s_gradeBloom, v_texcoord0).rgb * u_gradeBloom.x, 0.0, 1.0);
         color = 1.0 - (1.0 - color) * (1.0 - bloom);
+    }
+    if (gradeAdjustments)
+    {
+        if (u_gradeAdjust.x != 1.0)
+        {
+            color = applyContrast(color, u_gradeAdjust.x);
+        }
+        if (u_gradeAdjust.y != 1.0)
+        {
+            color = applySaturation(color, u_gradeAdjust.y);
+        }
+        if (u_gradeAdjust.z > 0.0 && u_gradeAdjust.w > 0.0)
+        {
+            // The tone map runs after the composed grade and bloom, so the glow is what the curve shapes.
+            color = mix(color, vec3(toneMap(color.r), toneMap(color.g), toneMap(color.b)), u_gradeAdjust.w);
+        }
     }
     gl_FragColor = vec4(color, original.a);
 }
