@@ -8095,6 +8095,29 @@ void Party::applyWeeklyItemEffects()
     {
         addGold(1000, GoldReason::Other);
     }
+
+    applyWeeklyBankInterest();
+}
+
+void Party::applyWeeklyBankInterest()
+{
+    // One percent of the banked balance per week, credited into the bank so it compounds; floored to whole gold so
+    // no fractional remainder is kept, and a balance under one hundred earns nothing. The original games gave no
+    // interest at all and the lore's banks-pay-no-interest reading is overridden for every continent, which is why
+    // this runs in the shared party weekly loop rather than a per-world one.
+    const int weeklyBankInterest = m_bankGold / 100;
+
+    if (weeklyBankInterest <= 0)
+    {
+        return;
+    }
+
+    m_bankGold += weeklyBankInterest;
+
+    if (m_statistics.pStatistics != nullptr)
+    {
+        m_statistics.pStatistics->recordGold(weeklyBankInterest, GoldReason::Bank);
+    }
 }
 
 void Party::advanceTimedStates(float deltaSeconds)
