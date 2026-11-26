@@ -529,7 +529,7 @@ bool GameplaySoloTalentsPage::handleInput(GameplayScreenRuntime &context, const 
     // Esc goes back to the skills (the character screen stays open while it is held: the alchemy bench's latch).
     // The same key state the character screen's own Esc check reads.
     const bool *pKeys = input.keyboardState();
-    if (pKeys != nullptr && pKeys[SDL_SCANCODE_ESCAPE] && !context.interactionState().alchemyBenchEscapeLatch)
+    if (isCancelScancodeHeld(pKeys) && !context.interactionState().alchemyBenchEscapeLatch)
     {
         context.interactionState().alchemyBenchEscapeLatch = true;
         screen.talentsView = false;

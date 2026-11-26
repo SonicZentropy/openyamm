@@ -95,6 +95,8 @@ bool handleInventorySearch(GameplayScreenRuntime &context, const GameplayInputFr
         screen.inventorySearch.clear();
     }
 
+    // Escape clears the item search; Q does not, because the search field types it: the append below would take the
+    // Q as text and this clear would empty the field as it was typed.
     if (isScancodeNewlyPressed(context, input, SDL_SCANCODE_ESCAPE)
         && (screen.inventorySearchActive || !screen.inventorySearch.empty()))
     {
@@ -782,7 +784,7 @@ void GameplayPartyOverlayInputController::handleUtilitySpellOverlayInput(
         return;
     }
 
-    const bool closePressed = pKeyboardState[SDL_SCANCODE_ESCAPE];
+    const bool closePressed = isCancelScancodeHeld(pKeyboardState);
 
     if (closePressed)
     {
@@ -1393,7 +1395,7 @@ void GameplayPartyOverlayInputController::handleSpellbookOverlayInput(
     const bool *pKeyboardState = input.keyboardState();
     const int screenWidth = input.screenWidth;
     const int screenHeight = input.screenHeight;
-    const bool closePressed = pKeyboardState[SDL_SCANCODE_ESCAPE];
+    const bool closePressed = isCancelScancodeHeld(pKeyboardState);
 
     if (closePressed)
     {
@@ -2309,7 +2311,7 @@ void GameplayPartyOverlayInputController::handleCharacterOverlayInput(
         clearPendingCharacterDismiss();
     }
 
-    if (!input.isScancodeHeld(SDL_SCANCODE_ESCAPE))
+    if (!isCancelScancodeHeld(input.keyboardState()))
     {
         context.interactionState().alchemyBenchEscapeLatch = false;
     }
@@ -2469,11 +2471,10 @@ void GameplayPartyOverlayInputController::handleCharacterOverlayInput(
     const bool useKeyBound = !searchTyping && useBinding.kind == InputBindingKind::Keyboard;
     const bool useKeyPressed = useKeyBound && isScancodeNewlyPressed(context, input, useBinding.scancode);
     const bool useKeyHeld = useKeyBound && input.isScancodeHeld(useBinding.scancode);
-    // Only Escape closes the screen (a missed Use press must not). The Escape that closed the alchemy bench or
-    // cleared the item search keeps the screen open until it is released.
+    // Only the cancel key (Escape or Q) closes the screen (a missed Use press must not). The Escape that closed the
+    // alchemy bench or cleared the item search keeps the screen open until it is released.
     const bool closePressed = !searchTyping
-        && pKeyboardState != nullptr
-        && pKeyboardState[SDL_SCANCODE_ESCAPE]
+        && isCancelScancodeHeld(pKeyboardState)
         && !context.interactionState().alchemyBenchEscapeLatch;
     const bool isInventorySpellTargetMode =
         context.utilitySpellOverlayReadOnly().active

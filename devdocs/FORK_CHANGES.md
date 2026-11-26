@@ -126,6 +126,23 @@ Grandmaster weapon homing is untouched, and a monster authored with the `true_ai
 - that is how a turret is meant to behave, and the user asked to keep it. `MawGapTests` now pins the rules-level zero
 and still exercises the steering mechanism with an explicit rate, so that code stays covered rather than going dead.
 
+### Q backs out of menus like Escape
+
+Files: `game/app/KeyboardBindings.cpp/.h` (four shared predicates) plus ten call-site files:
+`GameplayInputController.cpp`, `GameplayOverlayInputController.cpp`, `GameplayPartyOverlayInputController.cpp`,
+`GameplayBattleOrders.cpp`, `GameplayQuickItems.cpp`, `GameplaySoloTalentsPage.cpp`,
+`GameplayTransportSchedule.cpp`, `MenuDesignScreen.cpp`, `MainMenuLootFilter.cpp`, `MainMenuScreen.cpp`.
+
+Escape was the only back key, handled in 47 places across 20 files in five different input idioms. Rather than
+remap Q at the input layer, `KeyboardBindings` now exposes one cancel predicate per idiom - a scancode, a held
+keyboard-state array, a press-versus-previous-state pair, and a frame press-count - and 24 cancel sites use them.
+
+Sites were deliberately left Escape-only where Q would do harm: text-entry fields (typing q must type q), the key
+binding capture screen (Q must remain bindable), non-cancel Escapes (cinematic skip, the pending-spell cancel hold,
+Arcomage resignation), and synthesized Escape events that are not input handling. Q was already bound to
+`KeyboardAction::CastReady`, and that binding still works: the play-time pause-menu toggle deliberately stays
+Escape-only so a Q held to quick-cast does not open a menu, while a menu already open still closes on Q.
+
 ## Imported upstream work
 
 - **PR #29, "Engine changes from the Amber Island port"** (branch `amber-core`, 24 commits, 95 files): merged clean.

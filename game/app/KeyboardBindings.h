@@ -184,6 +184,21 @@ struct KeyboardBindingDefinition
     bool implemented = false;
 };
 
+// The cancel/back key of menus and dialogs: Escape, or Q — the letter the fork already binds to CastReady — as
+// the same back-out (the indoor house/dialogue screen's Close button and every other back-out takes either). A
+// screen whose Escape means something else, a spell-cast cancel hold or a cinematic skip, does not take Q; text
+// entry consumes the letter before these checks.
+struct GameplayInputFrame;
+bool isCancelScancode(SDL_Scancode scancode);
+// True when the cancel key (Escape or Q) is held in the given keyboard state; the state may be null when none is held.
+bool isCancelScancodeHeld(const bool *pKeyboardState);
+// True when the cancel key (Escape or Q) was newly pressed since the given previous keyboard state.
+bool isCancelScancodeNewlyPressed(
+    const bool *pKeyboardState,
+    const std::array<uint8_t, SDL_SCANCODE_COUNT> &previousKeyboardState);
+// True when the scancode is the cancel key (Escape or Q) and was newly pressed in the frame.
+bool isCancelScancodeNewlyPressed(const GameplayInputFrame &input, SDL_Scancode scancode);
+
 size_t keyboardActionIndex(KeyboardAction action);
 const std::array<KeyboardBindingDefinition, KeyboardActionCount> &keyboardBindingDefinitions();
 const KeyboardBindingDefinition &keyboardBindingDefinition(KeyboardAction action);

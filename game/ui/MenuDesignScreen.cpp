@@ -1,3 +1,4 @@
+#include "game/app/KeyboardBindings.h"
 #include "game/ui/MenuDesignScreen.h"
 
 #include "engine/FontAsset.h"
@@ -779,7 +780,7 @@ void MenuDesignScreen::drawConfirmation()
     }
     int selected = -2;
     if (!m_confirmationNew &&
-        (keyPressed(SDL_SCANCODE_ESCAPE) ||
+        (isCancelScancodeNewlyPressed(inputFrame(), SDL_SCANCODE_ESCAPE) ||
          (m_confirmation->dismissOnOutsideClick && leftMouseJustReleased() && !pointerInside(panel))))
     {
         selected = -1;

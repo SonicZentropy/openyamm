@@ -833,7 +833,7 @@ void GameplayTransportSchedule::handleInput(GameplayScreenRuntime &context, cons
     const TransportSchedule &schedule = source->schedule;
     const std::optional<Layout> layout = layoutFor(context, input.screenWidth, input.screenHeight);
     const bool *pKeys = input.keyboardState();
-    const bool escape = pKeys[SDL_SCANCODE_ESCAPE];
+    const bool escape = isCancelScancodeHeld(pKeys);
     const bool accept = pKeys[SDL_SCANCODE_RETURN] || pKeys[SDL_SCANCODE_KP_ENTER] || pKeys[SDL_SCANCODE_SPACE];
     const bool up = pKeys[SDL_SCANCODE_UP];
     const bool down = pKeys[SDL_SCANCODE_DOWN];

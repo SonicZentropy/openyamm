@@ -2088,8 +2088,8 @@ bool GameplayQuickItems::handleHudInput(GameplayScreenRuntime &context, const Ga
         return std::nullopt;
     };
 
-    // Escape closes the popup, else the picker, else the ring.
-    const bool escape = input.isScancodeHeld(SDL_SCANCODE_ESCAPE);
+    // The cancel key (Escape or Q) closes the popup, else the picker, else the ring.
+    const bool escape = isCancelScancodeHeld(input.keyboardState());
     const bool escapePressed = escape && !state.quickItemEscapeHeld;
     state.quickItemEscapeHeld = escape;
 

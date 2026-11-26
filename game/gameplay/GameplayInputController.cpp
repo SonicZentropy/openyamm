@@ -95,13 +95,6 @@ bool isScancodeHeld(
         && pKeyboardState[scancode];
 }
 
-bool isEscapeNewlyPressed(GameplayScreenRuntime &context, const bool *pKeyboardState)
-{
-    return pKeyboardState != nullptr
-        && pKeyboardState[SDL_SCANCODE_ESCAPE]
-        && context.previousKeyboardState()[SDL_SCANCODE_ESCAPE] == 0;
-}
-
 bool closeActiveLootViewFromEscape(GameplayScreenRuntime &context, IGameplayWorldRuntime &worldRuntime)
 {
     // An event's window over the loot view (a chest whose event also says something) is drawn on top: it takes the
@@ -253,7 +246,7 @@ void GameplayInputController::handleStandardUiHotkeys(
         && !houseBankInputActive;
     const bool canOpenRestFromGameplay = config.canOpenRest && gameplayIdle;
 
-    if (isEscapeNewlyPressed(context, config.pKeyboardState))
+    if (isCancelScancodeNewlyPressed(config.pKeyboardState, context.previousKeyboardState()))
     {
         if (pWorldRuntime != nullptr && closeActiveLootViewFromEscape(context, *pWorldRuntime))
         {
@@ -348,6 +341,8 @@ void GameplayInputController::handleStandardUiHotkeys(
 
     if (config.pKeyboardState != nullptr)
     {
+        // The pause menu's key over play stays Escape alone: Q is the quick-cast hold there (KeyboardAction::CastReady),
+        // and a Q held to cast must not open the menu. The open menu takes Q to close (handleMenuOverlayInput).
         const bool escapePressed = config.pKeyboardState[SDL_SCANCODE_ESCAPE];
         const bool turnBasedActive = context.turnBasedCombatRuntime().active();
 

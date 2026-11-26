@@ -1146,7 +1146,7 @@ bool GameplayOverlayInputController::handleRestOverlayInput(
             return targetMinuteOfDay - minutesOfDay;
         };
 
-    if (pKeyboardState != nullptr && pKeyboardState[SDL_SCANCODE_ESCAPE])
+    if (isCancelScancodeHeld(pKeyboardState))
     {
         if (!view.interactionState().closeOverlayLatch)
         {
@@ -1278,7 +1278,7 @@ bool GameplayOverlayInputController::handleMenuOverlayInput(
         return false;
     }
 
-    const bool closePressed = pKeyboardState != nullptr && pKeyboardState[SDL_SCANCODE_ESCAPE];
+    const bool closePressed = isCancelScancodeHeld(pKeyboardState);
 
     if (closePressed)
     {
@@ -1523,7 +1523,7 @@ bool GameplayOverlayInputController::handleControlsOverlayInput(
     }
 
     const bool closePressed =
-        pKeyboardState != nullptr && (pKeyboardState[SDL_SCANCODE_ESCAPE] || pKeyboardState[SDL_SCANCODE_RETURN]);
+        pKeyboardState != nullptr && (isCancelScancodeHeld(pKeyboardState) || pKeyboardState[SDL_SCANCODE_RETURN]);
 
     if (closePressed)
     {
@@ -2085,7 +2085,7 @@ bool GameplayOverlayInputController::handleVideoOptionsOverlayInput(
     }
 
     const bool closePressed =
-        pKeyboardState != nullptr && (pKeyboardState[SDL_SCANCODE_ESCAPE] || pKeyboardState[SDL_SCANCODE_RETURN]);
+        pKeyboardState != nullptr && (isCancelScancodeHeld(pKeyboardState) || pKeyboardState[SDL_SCANCODE_RETURN]);
 
     if (closePressed)
     {
@@ -3911,7 +3911,7 @@ void GameplayOverlayInputController::handleDialogueOverlayInput(
                 }
             });
 
-        const bool closePressed = pKeyboardState[SDL_SCANCODE_ESCAPE];
+        const bool closePressed = isCancelScancodeHeld(pKeyboardState);
 
         if (closePressed)
         {
@@ -4848,7 +4848,7 @@ void GameplayOverlayInputController::handleDialogueOverlayInput(
             }
         });
 
-    const bool closePressed = pKeyboardState[SDL_SCANCODE_ESCAPE];
+    const bool closePressed = isCancelScancodeHeld(pKeyboardState);
 
     if (closePressed)
     {
@@ -5550,7 +5550,7 @@ void GameplayOverlayInputController::handleLootOverlayInput(
         view.interactionState().lootChestItemLatch = false;
     }
 
-    const bool closePressed = pKeyboardState[SDL_SCANCODE_ESCAPE];
+    const bool closePressed = isCancelScancodeHeld(pKeyboardState);
 
     if (closePressed)
     {
@@ -5591,7 +5591,7 @@ bool GameplayOverlayInputController::handleQuickReferenceOverlayInput(
 
     const bool *pKeyboardState = input.keyboardState();
 
-    if (pKeyboardState != nullptr && pKeyboardState[SDL_SCANCODE_ESCAPE])
+    if (isCancelScancodeHeld(pKeyboardState))
     {
         if (!view.interactionState().closeOverlayLatch)
         {

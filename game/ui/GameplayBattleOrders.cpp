@@ -3180,7 +3180,7 @@ void GameplayBattleOrders::handleSpellMenuInput(GameplayScreenRuntime &context, 
         return;
     }
 
-    if (input.scancodePressCount(SDL_SCANCODE_ESCAPE) > 0 || input.rightMouseButton.pressed)
+    if (isCancelScancodeNewlyPressed(input, SDL_SCANCODE_ESCAPE) || input.rightMouseButton.pressed)
     {
         closeSpellMenu(context);
         menu(context).rightHeld = input.rightMouseButton.held;
