@@ -812,21 +812,21 @@ TEST_CASE("an item of Power adds five worn levels (OY-199)")
     CHECK_EQ(member.equippedLevelBonus, 5);
 }
 
-TEST_CASE("characters age with the calendar and with magical ageing (OY-349)")
+TEST_CASE("characters age with magical ageing only, not with the calendar")
 {
     Party party = makeParty({makeMember("Ada", "Knight")}, 0);
     Character &member = *party.member(0);
     member.birthYear = 1150;
     CHECK_EQ(GameMechanics::characterAge(member), 18);
 
-    // Forty years of 12 months of 28 days later.
+    // Forty years of 12 months of 28 days pass. The calendar deliberately does not age the party, so only
+    // the years magic adds move the age; a character nobody ages stays the same age for the whole game.
     party.setGameMinutes(40.0f * 12.0f * 28.0f * 24.0f * 60.0f + 60.0f);
-    CHECK_EQ(member.playedYears, 40u);
-    CHECK_EQ(GameMechanics::characterAge(member), 58);
+    CHECK_EQ(GameMechanics::characterAge(member), 18);
 
     // A ghost's touch adds years.
     member.ageModifier = 50;
-    CHECK_EQ(GameMechanics::characterAge(member), 108);
+    CHECK_EQ(GameMechanics::characterAge(member), 68);
 }
 
 TEST_CASE("vendor stock gated by the world's objectives: a tiered lane shows what the party has earned")

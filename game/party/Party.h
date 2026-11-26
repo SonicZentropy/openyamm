@@ -171,8 +171,6 @@ struct Character
     // Levels that worn items add while equipped ("of Power", +5), rebuilt with the magical bonuses (OY-199).
     int equippedLevelBonus = 0;
     int ageModifier = 0;
-    // Whole game years since the game began, kept by Party::setGameMinutes (not saved): the character ages with them.
-    uint32_t playedYears = 0;
     std::unordered_set<uint32_t> playerBits;
     uint32_t npcs2 = 0;
     int merchantBonus = 0;
