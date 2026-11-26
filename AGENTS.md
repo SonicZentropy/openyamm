@@ -120,6 +120,7 @@ These rules apply to all AI-generated contributions in this repository.
 - For in-engine cinematics (camera cutscenes with letterbox, fades, sounds, subtitles and actor steps: a map's
   `<stem>.cinematics.yml`, `evt.PlayCinematic`) and camera shake (`evt.CameraShake`), start with
   [MM9 cutscenes](devdocs/mm9_rework/MM9_CUTSCENES.md); the format and runtime are shared by every world.
+- For the changes **this fork** carries on top of upstream (Windows build enablement, its gameplay changes, the upstream PRs it has imported, and what is decided but not built), start with [Fork changes](devdocs/FORK_CHANGES.md). Add an entry there with every change of ours.
 - Bugs, requests and feedback from the Discord server are `OY-<n>` items in
   [Discord triage](devdocs/discord_triage/README.md) (checks: `.agents/skills/discord-check`). Normal work never
   needs to look them up; when a change is known to fix an item, put its `OY-<n>` in the commit message.

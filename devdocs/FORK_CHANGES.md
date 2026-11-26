@@ -1,0 +1,126 @@
+# Fork changes
+
+`SonicZentropy/openyamm` is `pjasicek/openyamm` plus the changes below. The fork tracks upstream by **merging**, never
+by rebasing, so these stay on top; upstream PRs that have been brought in are listed too. **Add an entry here with
+every change**, naming what it changes, why, and where it lives.
+
+## Windows 11 build enablement
+
+Upstream's build assumes Linux. These made a native Windows 11 (MSYS2 UCRT64, GCC 16.2) build configure, compile,
+link and run.
+
+- **Line endings.** `core.autocrlf=true` checks the working tree out with CRLF, which breaks the patches in
+  `cmake/patches/`: `cmake/BgfxGlUniformCache.cmake` applies each one and then compares the patched source against a
+  pinned hash, so a CRLF patch no longer matches and configuration stops with a FATAL "bgfx source does not match the
+  pinned patch". Fixed **clone-locally** through `.git/info/attributes` (`*.patch text eol=lf`, `*.m.in text eol=lf`),
+  not by editing the tracked `.gitattributes` — that keeps upstream's file untouched.
+- **`fcntl` in the cooks.** `fcntl` is POSIX-only, so the four build-invoked cooks failed to import and the build
+  stopped. `tools/asset_cook_lock.py` locks with `msvcrt.locking` on Windows and `fcntl.flock` elsewhere; the cooks
+  import it instead.
+- **Map Studio path comparison.** `core/compile/EditorDocument.cpp` compared `relativePath.native()` against `".."`.
+  On Windows `native()` is a `std::wstring`, so that was a `wchar_t` comparison that never matched; it compares the
+  parent directory instead. Upstream CI never compiled it: `openyamm_core_compile` is `EXCLUDE_FROM_ALL` and CI runs
+  with tests and tools off.
+- **Test link.** `tests/CMakeLists.txt` links `winhttp` and `bcrypt` on Windows. The test binary compiles
+  `engine/update/HttpTransport.cpp` and links the ffmpeg archives by path rather than through
+  `openyamm_engine`/`openyamm_target_link_ffmpeg`, so it does not inherit their private platform libraries; without
+  this the Windows link fails on undefined `__imp_WinHttp*` and `BCrypt*`.
+- **Images over 2 GiB.** A `RelWithDebInfo` link produced 2.52 / 2.48 GiB executables that Windows refuses to load
+  (`Exec format error`; the PE format's practical limit). Linking with `-Wl,-s` gives 38.6 / 54.9 MB that run.
+  Upstream CI never sees it (Release build, no tests).
+- **Asset cooks are off for ordinary work:** `-DOPENYAMM_COOK_ON_BUILD=OFF`. Two consequences worth knowing: the
+  cooks need Pillow, numpy, scipy and PyYAML installed **into CMake's own `Python3_EXECUTABLE`** (installing them
+  where a venv's `PYTHONPATH` hides them from the build's `cmd.exe` is not enough), and when they do run they rewrite
+  hundreds of committed files under `assets_dev/`. **Never `git add -A` in this tree.**
+- **Building tools.** `openyamm_unit_tests` links `game/mm9/*`, `game/ui/*` and `game/outdoor/*` sources directly, so
+  changing a widely-included header such as `game/party/Party.h` recompiles roughly 500 objects.
+
+## Test portability
+
+A Windows run reported 9 failing cases and 18 failing assertions that were **entirely host capabilities, not
+regressions**. `tests/PlatformTestSupport.h` probes each capability at run time, so the same suite stays honest on
+macOS (case-insensitive by default) instead of hiding the assertions behind `#ifdef _WIN32`:
+
+| Family | Why it cannot pass on Windows |
+|---|---|
+| Case-insensitive names | `Icon.txt` and `iCon.txt` are the same file, so "ambiguous case" states cannot be built and a case-variant lookup resolves |
+| POSIX permission bits | every writable file reports `rw-rw-rw-`, so a `0644` assertion fails as `CHECK_EQ( 438, 420 )` |
+| Removing an open file | `std::filesystem::remove` throws while the test's own `ifstream` still holds it — scope the stream so it closes first |
+| Host line endings | a source-text match on a literal newline misses CRLF (the packager check in `UpdaterTests`) |
+| Native path form | `folderUrl("/home/...")` is a POSIX-host question; Windows answers with the drive letter |
+
+Assertion totals move by a few between runs (a directory-scan-dependent case), so the **case count and the
+zero-failure status** are the signals to trust.
+
+## Gameplay changes
+
+### Rest and heal 8 hours no longer costs food
+
+Files: `assets_dev/engine/ui/gameplay/rest.yml` (the `RestFoodCostText` element is removed),
+`game/gameplay/GameplayScreenRuntime.cpp`, `game/gameplay/PlayerCommands.cpp`,
+`game/ui/GameplayPartyOverlayRenderer.cpp`.
+
+The charge, the not-enough-food gate and the panel's food icon and cost are gone, for the party and for co-op guests.
+`restFoodRequired` and the `{rest_food_cost}` hook stay registered so MM7's common script and the MMMerge map script
+keep resolving their tokens. Whether to delete that plumbing outright is still open.
+
+### The calendar no longer ages the party
+
+Files: `game/party/Party.h`, `game/party/Party.cpp`, `game/gameplay/GameMechanics.cpp`,
+`tests/TechnologySkillTests.cpp`.
+
+`Party::setGameMinutes` derived `playedYears` from the clock and aged every member with it. The field, the
+derivation and its term in `GameMechanics::characterAge` are gone, so only magic, items and enemy attacks move an
+age, through `Character::ageModifier`. **Unnatural aging is deliberately untouched**: an enemy's touch (the
+`agingImmune`-guarded path), item and event aging all still work. `playedYears` was never saved, so no save format
+change. `TechnologySkillTests` pins the new rule: forty game years leave the age at 18, and a touch of unnatural
+ageing still adds its 50.
+
+### Monster gold is collected on death
+
+Files: `game/gameplay/CorpseLootRuntime.h`, `game/gameplay/CorpseLootRuntime.cpp`,
+`game/indoor/IndoorWorldRuntime.cpp`, `game/outdoor/OutdoorWorldRuntime.cpp`.
+
+New `takeCorpseGoldOnDeath`, called from the indoor and outdoor death paths right after
+`addGuaranteedCorpseItems`. Gold reaches the party the moment a corpse is made, so a kill pays out without a click;
+**items still wait in the satchel**, which is a deliberate choice, as is excluding chests and placed world piles.
+
+The placement is the whole subtlety: it is at **corpse creation, not at the loot roll**. `rollMonsterCarriedLoot`
+also serves Telepathy's reveal (`m_mapActorRevealedLoot`), so crediting there would pay the party for merely scouting
+a monster that is still alive. Crediting at corpse creation also covers all four routes gold takes into a corpse:
+the loot table's dice, a drop the loot filter turned into gold, the ruleset's extra drops, and a Telepathy-revealed
+roll that is reused at the kill.
+
+It reuses `resolveFoundGold` and `creditFoundGold` rather than calling `addGold` directly, so the MM9 hireling gold
+bonus, a follower's share, co-op parties (which `creditFoundGold` also pays), playthrough statistics and the
+`gold_received` debug trace all stay correct. `m_pParty` is null-checked, because the loot roll takes a nullable
+`Party *` and the headless and co-op paths can reach here without one.
+
+## Imported upstream work
+
+- **PR #29, "Engine changes from the Amber Island port"** (branch `amber-core`, 24 commits, 95 files): merged clean.
+  It overlapped six files this fork had already changed — `game/party/Party.cpp`, `game/party/Party.h`,
+  `game/gameplay/GameplayScreenRuntime.cpp`, `tests/AssetFileSystemTests.cpp`,
+  `tests/HouseDialogueRegressionTests.cpp`, `tests/CMakeLists.txt` — so the merge was verified by invariant
+  afterwards: the aging removal, the rest-food removal, the test guards and the Windows test link all survived.
+  A clean `git merge-tree` only proves the text merged; it says nothing about whether the result still works.
+
+## Decided, not built
+
+- **Bank interest**, 1% per week compounding, in the shared weekly loop so it covers every continent. Open: rounding
+  (exact compounding needs a hundredths field and a save bump) and whether to override MM6-MM8 lore, which says
+  banks pay no interest.
+- **Remove projectile homing.** In the originals spells, arrows and the rest did not track their target, so skilled
+  play could dodge; a modded homing change appears baked in.
+- **Divine Intervention's caster aging.** Shipped `spells.txt` specifies aging the caster 10 years, but no spell in
+  the codebase ages its caster and the DI handler only resets conditions and restores HP/SP — this needs **adding**,
+  not preserving.
+- **Q cancels like Escape.** There is no central cancel key: 47 raw `SDL_SCANCODE_ESCAPE` references across 20 files
+  use at least five different input idioms, so this is a design choice, not an alias.
+
+## Landmines learned the hard way
+
+- `grep -c` exits 1 when the count is zero, which silently truncates an `&&` check chain mid-run.
+- Windows will not relink a binary that is still running; a suite in flight blocks the next build.
+- A backslash escape written into a patch tool's search or replacement text can arrive as a real control character
+  and split a C++ string literal across two lines. Keep escapes out of patch text, or end the search before them.
