@@ -96,6 +96,21 @@ bonus, a follower's share, co-op parties (which `creditFoundGold` also pays), pl
 `gold_received` debug trace all stay correct. `m_pParty` is null-checked, because the loot roll takes a nullable
 `Party *` and the headless and co-op paths can reach here without one.
 
+### Banks pay interest
+
+Files: `game/party/Party.h`, `game/party/Party.cpp`, `tests/PartyRegressionTests.cpp`.
+
+The banked balance earns 1% a week, credited into the bank so that it compounds. The hook is
+`Party::applyWeeklyItemEffects`, which the shared weekly loop in `Party::advanceTimedStates` calls once per elapsed
+whole week - so every continent is covered with no per-world code, and a long rest or a clock jump pays each week
+rather than once. It is **floor-only**: `m_bankGold / 100` is credited and no fractional remainder is kept, so a
+balance under 100 gold earns nothing. That was accepted deliberately, and it has a useful consequence: **no new
+field is saved and no save version changes.** The credit is recorded through the existing `GoldReason::Bank`.
+
+This deliberately overrides MM6-MM8 lore, which states that banks pay no interest; interest is wanted on every
+continent. `tests/PartyRegressionTests.cpp` pins all three behaviours: a balance under one hundred earns nothing,
+one week pays one percent, and a multi-week jump pays every whole week and compounds - 1000 becomes 1030 over three.
+
 ## Imported upstream work
 
 - **PR #29, "Engine changes from the Amber Island port"** (branch `amber-core`, 24 commits, 95 files): merged clean.

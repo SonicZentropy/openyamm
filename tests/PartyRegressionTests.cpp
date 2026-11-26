@@ -279,6 +279,39 @@ TEST_CASE("days without rest weaken, then starve the party at each 3 AM dawn")
     }
 }
 
+TEST_CASE("weekly bank interest compounds on the banked balance")
+{
+    OpenYAMM::Game::Party party = {};
+    party.seed(createRegressionPartySeed());
+    party.addGold(800);
+    REQUIRE(party.depositAllGoldToBank());
+    CHECK_EQ(party.bankGold(), 1000);
+    CHECK_EQ(party.gold(), 0);
+
+    SUBCASE("a banked balance under one hundred earns nothing")
+    {
+        OpenYAMM::Game::Party small = {};
+        small.seed(createRegressionPartySeed());
+        REQUIRE(small.depositGoldToBank(50));
+        small.advanceTimedStates(7.0f * 24.0f * 60.0f * 60.0f);
+        CHECK_EQ(small.bankGold(), 50);
+        CHECK_EQ(small.gold(), 150);
+    }
+
+    SUBCASE("one week pays one percent of the banked balance")
+    {
+        party.advanceTimedStates(7.0f * 24.0f * 60.0f * 60.0f);
+        CHECK_EQ(party.bankGold(), 1010);
+        CHECK_EQ(party.gold(), 0);
+    }
+
+    SUBCASE("a multi week jump pays each whole week and compounds")
+    {
+        party.advanceTimedStates(3.0f * 7.0f * 24.0f * 60.0f * 60.0f);
+        CHECK_EQ(party.bankGold(), 1030);
+    }
+}
+
 TEST_CASE("default party seed only creates the first test member")
 {
     OpenYAMM::Game::Party party = {};

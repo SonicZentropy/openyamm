@@ -1152,6 +1152,7 @@ private:
     void recordEverOwnedItemIfRelevant(const InventoryItem &item);
     void recordEverOwnedItemsFromCurrentState();
     void applyWeeklyItemEffects();
+    void applyWeeklyBankInterest();
     void queueSound(SoundId soundId);
     void queueSpeech(size_t memberIndex, SpeechId speechId);
     void pushSelfTextEvent(const SelfTextEvent &event);
