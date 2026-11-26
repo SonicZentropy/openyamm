@@ -1,6 +1,7 @@
 #include "game/app/KeyboardBindings.h"
 
 #include "engine/Localization.h"
+#include "game/gameplay/GameplayInputFrame.h"
 
 #include <algorithm>
 #include <array>
@@ -358,6 +359,43 @@ uint8_t parseMouseButtonNumber(const std::string &normalized, std::string_view p
 
     return static_cast<uint8_t>(parsed);
 }
+}
+
+bool isCancelScancode(SDL_Scancode scancode)
+{
+    // Escape is the menu's back key; Q is the same back-out, the letter the fork already binds to CastReady (the
+    // quick-cast hold), so the cast key and the back-out share one scancode.
+    return scancode == SDL_SCANCODE_ESCAPE || scancode == SDL_SCANCODE_Q;
+}
+
+bool isCancelScancodeHeld(const bool *pKeyboardState)
+{
+    // The cancel key is held when either of its scancodes is: Escape, or the Q the quick-cast hold rides on.
+    return pKeyboardState != nullptr && (pKeyboardState[SDL_SCANCODE_ESCAPE] || pKeyboardState[SDL_SCANCODE_Q]);
+}
+
+bool isCancelScancodeNewlyPressed(
+    const bool *pKeyboardState,
+    const std::array<uint8_t, SDL_SCANCODE_COUNT> &previousKeyboardState)
+{
+    if (pKeyboardState == nullptr)
+    {
+        return false;
+    }
+
+    // A fresh press of either cancel scancode backs out; the press that closed or cleared the screen is the fresh one.
+    const bool escapeNewlyPressed =
+        pKeyboardState[SDL_SCANCODE_ESCAPE] && previousKeyboardState[SDL_SCANCODE_ESCAPE] == 0;
+    const bool qNewlyPressed =
+        pKeyboardState[SDL_SCANCODE_Q] && previousKeyboardState[SDL_SCANCODE_Q] == 0;
+
+    return escapeNewlyPressed || qNewlyPressed;
+}
+
+bool isCancelScancodeNewlyPressed(const GameplayInputFrame &input, SDL_Scancode scancode)
+{
+    // The frame counts a key's presses, so a fresh Q (or Escape) is one press of the cancel key.
+    return isCancelScancode(scancode) && input.scancodePressCount(scancode) > 0;
 }
 
 size_t keyboardActionIndex(KeyboardAction action)

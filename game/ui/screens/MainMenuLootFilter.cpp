@@ -1,3 +1,4 @@
+#include "game/app/KeyboardBindings.h"
 #include "game/ui/screens/MainMenuScreen.h"
 
 #include "engine/Localization.h"
@@ -361,7 +362,8 @@ void MainMenuScreen::drawLootFilter()
         TextFont, 9.5f, drops.empty() ? MutedColor : AmountColor);
 
     // Done returns to Settings, where Apply keeps the choice.
-    if (button("loot-done", at(531, 334, 110, 24), Engine::tr("Done"), "button") || keyPressed(SDL_SCANCODE_ESCAPE))
+    if (button("loot-done", at(531, 334, 110, 24), Engine::tr("Done"), "button")
+        || isCancelScancodeNewlyPressed(inputFrame(), SDL_SCANCODE_ESCAPE))
     {
         m_lootFilterOpen = false;
     }
@@ -616,7 +618,8 @@ void MainMenuScreen::drawLootFilterRules()
                                 {"gold", withThousands(trial.gold)}, {"kept", trial.drops - trial.filtered}}),
         TextFont, 9.5f, drops.empty() ? MutedColor : AmountColor);
 
-    if (button("loot-done", at(531, 338, 110, 24), Engine::tr("Done"), "button") || keyPressed(SDL_SCANCODE_ESCAPE))
+    if (button("loot-done", at(531, 338, 110, 24), Engine::tr("Done"), "button")
+        || isCancelScancodeNewlyPressed(inputFrame(), SDL_SCANCODE_ESCAPE))
     {
         m_lootFilterOpen = false;
         m_lootFilterRules = false;

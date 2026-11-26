@@ -1,3 +1,4 @@
+#include "game/app/KeyboardBindings.h"
 #include "game/ui/screens/MainMenuScreen.h"
 
 #include "engine/Localization.h"
@@ -382,7 +383,8 @@ void MainMenuScreen::drawScreen(float deltaSeconds)
         {
             SDL_OpenURL("https://github.com/pjasicek/OpenYAMM");
         }
-        if (action("CreditsBackButton") || (!modalOpen() && keyPressed(SDL_SCANCODE_ESCAPE)))
+        if (action("CreditsBackButton")
+            || (!modalOpen() && isCancelScancodeNewlyPressed(inputFrame(), SDL_SCANCODE_ESCAPE)))
         {
             m_page = Page::Home;
         }
@@ -440,7 +442,8 @@ void MainMenuScreen::drawHome()
     {
         label("MenuTitle", m_location);
         label("MenuWorldAndDate", m_date);
-        if (action("MenuButtonReturn") || (!modalOpen() && keyPressed(SDL_SCANCODE_ESCAPE)))
+        if (action("MenuButtonReturn")
+            || (!modalOpen() && isCancelScancodeNewlyPressed(inputFrame(), SDL_SCANCODE_ESCAPE)))
         {
             m_actions.resume();
             return;
@@ -1210,7 +1213,8 @@ void MainMenuScreen::drawSettings(float deltaSeconds)
             revertDisplay();
         }
     }
-    if (!modalOpen() && !m_suppressEscape && keyPressed(SDL_SCANCODE_ESCAPE))
+    if (!modalOpen() && !m_suppressEscape && !textInputActive()
+        && isCancelScancodeNewlyPressed(inputFrame(), SDL_SCANCODE_ESCAPE))
     {
         leaveSettings();
         return;
