@@ -806,6 +806,53 @@ elements:
       asset:
         default: hud_x2/menus/omenu_toggle_off.png
         selected: hud_x2/menus/omenu_toggle_on.png
+    - id: SettingsGameRulesetEnemyHomingLabel
+      anchor: top_left
+      offset_x: 1.6
+      offset_y: 355.7133
+      width: 435.7333
+      height: 14.0752
+      z_index: 10
+      visible: true
+      interactive: false
+      text:
+        value: Enemy homing projectiles
+        font: menu_arrus
+        color: '#eadfc6'
+        align_x: left
+        align_y: middle
+        scale: 0.74105
+        pad_x: 0.0
+    - id: SettingsGameRulesetEnemyHomingDescription
+      anchor: top_left
+      offset_x: 1.6
+      offset_y: 371.9218
+      width: 435.7333
+      height: 11.5168
+      z_index: 10
+      visible: true
+      interactive: false
+      text:
+        value: Enemy missiles follow the party instead of flying straight.
+        font: menu_lucida
+        color: '#aeb5a5'
+        align_x: left
+        align_y: middle
+        scale: 0.60235
+        pad_x: 0.0
+    - id: SettingsGameRulesetEnemyHomingControl
+      anchor: top_left
+      offset_x: 453.3333
+      offset_y: 353.4969
+      width: 70.4
+      height: 32.158
+      z_index: 10
+      visible: true
+      interactive: true
+      asset:
+        default: hud_x2/menus/omenu_toggle_off.png
+        selected: hud_x2/menus/omenu_toggle_on.png
+
     - id: SettingsGameRulesetFriendlyFireLabel
       anchor: top_left
       offset_x: 1.6

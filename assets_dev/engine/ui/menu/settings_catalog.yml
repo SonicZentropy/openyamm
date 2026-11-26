@@ -777,6 +777,12 @@ settings:
   name: Homing projectiles
   type: toggle
   desc: Your missiles follow their target.
+- id: ruleset_enemy_homing
+  section: game
+  group: Preferences
+  name: Enemy homing projectiles
+  type: toggle
+  desc: Enemy missiles follow the party instead of flying straight, so this is the dodge setting.
 - id: ruleset_friendly_fire
   section: game
   group: Preferences

@@ -76,6 +76,10 @@ std::string rulesetSettingValue(const RulesetOptions &options, const std::string
     {
         return flag(options.preferences.homingProjectiles);
     }
+    if (id == "ruleset_enemy_homing")
+    {
+        return flag(options.preferences.enemyHomingProjectiles);
+    }
     if (id == "ruleset_friendly_fire")
     {
         return flag(options.preferences.friendlyFire);
@@ -118,6 +122,10 @@ void setRulesetSettingValue(RulesetOptions &options, const std::string &id, cons
     else if (id == "ruleset_homing")
     {
         options.preferences.homingProjectiles = value == "true";
+    }
+    else if (id == "ruleset_enemy_homing")
+    {
+        options.preferences.enemyHomingProjectiles = value == "true";
     }
     else if (id == "ruleset_friendly_fire")
     {

@@ -633,9 +633,30 @@ void erasePartyPouches(std::vector<uint8_t> &bytes, const OpenYAMM::Game::GameSa
 // a kind byte, an id and a quick item slot, between the six empty quick item slots and the spellbook page, -1 in these
 // saves), and every character's empty talent ranks (version 182) that end it. The first step for a save then stamped
 // with an older version, while the playthrough is still in the summary.
+// Saves before version 203 have no enemy homing preference: the ruleset block's last byte, after the loot
+// filter's Custom rules and before the playthrough id. Every test that stamps a version older than 203 has to
+// drop it, or the reader takes one byte fewer than was written and everything after it misaligns.
+void eraseEnemyHomingPreference(std::vector<uint8_t> &bytes, const OpenYAMM::Game::GameSaveData &save)
+{
+    constexpr size_t HeaderSize = 8 + sizeof(uint32_t);
+    constexpr size_t PlaythroughSize = sizeof(uint64_t) + sizeof(double);
+    uint32_t summarySize = 0;
+    std::memcpy(&summarySize, bytes.data() + HeaderSize, sizeof(summarySize));
+    const size_t nameAndPreviewSize =
+        sizeof(uint64_t) + save.saveName.size() + sizeof(uint64_t) + save.previewBmp.size();
+    const size_t enemyHomingOffset = HeaderSize + sizeof(summarySize) + summarySize - PlaythroughSize
+        - nameAndPreviewSize - sizeof(bool);
+    REQUIRE_EQ(bytes[enemyHomingOffset]
+        , uint8_t(save.ruleset.options.preferences.enemyHomingProjectiles ? 1 : 0));
+    eraseBytes(bytes, enemyHomingOffset, sizeof(bool));
+    summarySize -= uint32_t(sizeof(bool));
+    std::memcpy(bytes.data() + HeaderSize, &summarySize, sizeof(summarySize));
+}
+
 void eraseSoloRun(std::vector<uint8_t> &bytes, const OpenYAMM::Game::GameSaveData &save)
 {
     erasePartyPouches(bytes, save);
+    eraseEnemyHomingPreference(bytes, save);
     eraseMonsterHealthPlayers(bytes);
     constexpr size_t HeaderSize = 8 + sizeof(uint32_t);
     constexpr size_t PlaythroughSize = sizeof(uint64_t) + sizeof(double);
@@ -1891,6 +1912,7 @@ TEST_CASE("saves of version 192 load their two pouches, with an empty quest pouc
     // The quest pouch's empty count follows the two pouches' counts and their three items, the waiting given items'
     // (version 199) follows it and the loot pouch's (202) ends the party.
     eraseEmptyCounts(bytes, pouchesOffset + 2 * sizeof(uint64_t) + (bytes.size() - emptySize), 3);
+    eraseEnemyHomingPreference(bytes, save);
     eraseMonsterHealthPlayers(bytes);
     const uint32_t previousVersion = 192;
     std::memcpy(bytes.data() + 8, &previousVersion, sizeof(previousVersion));
@@ -1931,6 +1953,7 @@ TEST_CASE("saves keep the items an event gave that wait for room")
     std::vector<uint8_t> bytes = readBytes(path);
     // The waiting given items' empty count after the crafting, alchemy and quest pouches', and the loot pouch's (202).
     eraseEmptyCounts(bytes, pouchesOffset + 3 * sizeof(uint64_t), 2);
+    eraseEnemyHomingPreference(bytes, older);
     const uint32_t previousVersion = 198;
     std::memcpy(bytes.data() + 8, &previousVersion, sizeof(previousVersion));
     writeBytes(path, bytes);

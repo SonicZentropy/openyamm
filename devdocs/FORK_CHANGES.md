@@ -161,6 +161,33 @@ per-weather preset (Tier 2) can override it without re-plumbing. Keys under `[vi
 (0..2, default 1), `cinematic_saturation` (0..2, default 1), `cinematic_tonemap` (off/filmic),
 `cinematic_tonemap_strength` (0..1, default 0). They are ini-driven; the settings-menu UI is not extended yet.
 
+### Enemy homing is a toggle
+
+Files: `game/content/RulesetOptions.h`, `game/rules/maw/MawCombatRules.cpp/.h`, `game/maps/SaveGame.cpp`,
+`game/ui/screens/MainMenuScreen.cpp`, `game/ui/screens/NewGameScreen.cpp`,
+`assets_dev/engine/ui/menu/settings_catalog.yml`.
+
+Removing monster homing outright was too blunt: it is worth having both ways. The party's existing "Homing
+projectiles" setting could not be reused, because it governs your own missiles and defaults to on, so turning it
+off to stop enemy fire would also have stopped yours. Enemy homing is therefore its own preference,
+`enemyHomingProjectiles`, default off, with its own row in the settings catalog - reachable in game through Pause
+menu, Settings, Preferences, which is the same screen the main menu shows. While it is on, `MawCombatRules`
+restores MAW's 60 degree-per-second lock cone for ordinary monsters; off, their missiles fly the line they were
+fired on and are dodged by stepping out of it.
+
+The never-homing spell set (Meteor Shower, Sparks, Starburst, Poison Spray, Ice Blast, Shrapmetal) never homes
+whatever the toggle says, Standard rules still never home at all, and a monster authored with the `true_aim`
+modifier keeps leading its target either way. Savings: the field is saved behind `SaveVersionEnemyHoming` (203),
+so a save from before it reads as off and still loads.
+
+## Known technical debt
+
+- **Enemy homing has no co-op replication.** `enemyHomingProjectiles` is ruleset state, so a guest's replica derives
+  it from its own copy of the ruleset rather than from the host. If a host and guest disagree about the toggle, their
+  monster-missile behaviour can diverge. Nothing breaks and the default is off; the co-op projectile message
+  (`game/coop/ReplicaWorldCalls.cpp:242`) carries only weapon homing on party shots, so the toggle never crosses the
+  wire. Not worth fixing while co-op is unwanted, but it is a real gap and should be closed if co-op ever matters.
+
 ## Imported upstream work
 
 - **PR #29, "Engine changes from the Amber Island port"** (branch `amber-core`, 24 commits, 95 files): merged clean.

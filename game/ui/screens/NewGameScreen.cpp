@@ -2457,6 +2457,12 @@ void NewGameScreen::drawRulesPanel()
                              Engine::tr("Your missiles follow their target."), false,
                              preferences.homingProjectiles ? "On" : "Off", true, false, y, activated);
         preferences.homingProjectiles = preferences.homingProjectiles != activated;
+        y = drawRulesSetting("enemy-homing", Engine::tr("Enemy homing projectiles"),
+                             Engine::tr("Enemy missiles follow the party instead of flying straight, so this is the "
+                                        "dodge setting."),
+                             false,
+                             preferences.enemyHomingProjectiles ? "On" : "Off", true, false, y, activated);
+        preferences.enemyHomingProjectiles = preferences.enemyHomingProjectiles != activated;
         y = drawRulesSetting("friendly-fire", Engine::tr("Friendly fire"),
                              Engine::tr("Your attacks and spells can hurt peaceful townsfolk and guards."), false,
                              preferences.friendlyFire ? "On" : "Off", true, false, y, activated);

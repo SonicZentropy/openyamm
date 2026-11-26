@@ -27,7 +27,7 @@ namespace OpenYAMM::Game
 {
 namespace
 {
-constexpr uint32_t SaveVersion = 202;
+constexpr uint32_t SaveVersion = 203;
 constexpr uint32_t SaveVersionAttackSpell = 19;
 constexpr uint32_t SaveVersionIndoorCorpseViews = 21;
 constexpr uint32_t SaveVersionIndoorChestViews = 22;
@@ -361,6 +361,9 @@ constexpr uint32_t SaveVersionRegeneratingDamage = 201;
 // The party's loot pouch (ItemPouch::Loot, the leather pouch tab), after the items that wait for room; older saves have
 // none.
 constexpr uint32_t SaveVersionLootPouch = 202;
+// The ruleset's enemy missile homing preference (RulesetPreferences::enemyHomingProjectiles); older saves have it
+// off, with no homing at all.
+constexpr uint32_t SaveVersionEnemyHoming = 203;
 constexpr char SaveMagic[8] = {'O', 'Y', 'S', 'A', 'V', 'E', '1', '\0'};
 
 std::string toLowerCopy(const std::string &value)
@@ -5644,6 +5647,7 @@ void writeValue(BinaryWriter &writer, const RulesetSelection &value)
     writeValue(writer, value.options.soloRun);
     writeValue(writer, value.options.preferences.lootFilter.rules);
     writeValue(writer, value.options.preferences.lootFilter.otherwise);
+    writeValue(writer, value.options.preferences.enemyHomingProjectiles);
 }
 
 // The retired per-game loot choice of saves 172 to 177 (SaveVersionOtherWorldsLootRetired).
@@ -5698,6 +5702,8 @@ bool readValue(BinaryReader &reader, RulesetSelection &value)
         && (reader.version() < SaveVersionLootFilterRules
             || (readValue(reader, value.options.preferences.lootFilter.rules)
                 && readValue(reader, value.options.preferences.lootFilter.otherwise)))
+        && (reader.version() < SaveVersionEnemyHoming
+            || readValue(reader, value.options.preferences.enemyHomingProjectiles))
         && !value.id.empty()
         && rulesetOptionsValid(value.options);
 }
