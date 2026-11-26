@@ -51,7 +51,6 @@ modification time, so the incremental desktop cook the build runs (target openya
 a second. Android cooks on demand (tools/cook_android.sh).
 """
 import argparse
-import fcntl
 import fnmatch
 import hashlib
 import json
@@ -63,6 +62,8 @@ import tempfile
 
 from PIL import Image
 import yaml
+
+from asset_cook_lock import exclusive_file_lock
 
 import surface_materials
 
@@ -327,10 +328,7 @@ def main():
             raise SystemExit("run tools/cook_surface_textures.py --profile " + args.profile)
         return
     # Builds of several sessions may run the cook at once: one at a time per output root.
-    lock_path = receipts_path(output).with_suffix(".lock")
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with exclusive_file_lock(receipts_path(output).with_suffix(".lock")):
         cook(args.sources, output, args.profile, args.cooker, args.only, args.force, args.plan, world_names)
         if args.profile == "desktop":
             surface_materials.cook(args.sources, output, args.cooker, args.only, args.force, args.plan, world_names)

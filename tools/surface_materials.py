@@ -37,7 +37,6 @@ tools/cook_surface_textures.py runs the desktop cook and verify after its own, s
 (target openyamm_cook_surface_textures) keeps these current. Receipts: assets_source/.cook-cache/surface_materials/.
 """
 import argparse
-import fcntl
 import fnmatch
 import hashlib
 import json
@@ -50,6 +49,8 @@ import tempfile
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+
+from asset_cook_lock import exclusive_file_lock
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -504,10 +505,7 @@ def main():
         if verify(args.sources, args.output, worlds):
             raise SystemExit('run tools/surface_materials.py cook')
         return
-    lock_path = receipts_path(args.output).with_suffix('.lock')
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open('w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with exclusive_file_lock(receipts_path(args.output).with_suffix('.lock')):
         cook(args.sources, args.output, args.cooker, args.only, args.force, args.plan, worlds)
 
 
