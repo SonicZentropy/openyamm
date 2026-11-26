@@ -23355,6 +23355,12 @@ bool IndoorWorldRuntime::ensureMapActorCorpseView(size_t actorIndex)
 
     addGuaranteedCorpseItems(corpse, m_pItemTable, mapActorGuaranteedItemIds(actorIndex));
 
+    // The kill's gold is the party's at once; only the gear waits in the satchel.
+    if (m_pParty != nullptr)
+    {
+        takeCorpseGoldOnDeath(corpse, *m_pParty, *this);
+    }
+
     for (const GameplayChestItemState &item : corpse.items)
     {
         const uint32_t itemId = item.item.objectDescriptionId != 0 ? item.item.objectDescriptionId : item.itemId;
