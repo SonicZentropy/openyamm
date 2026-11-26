@@ -111,6 +111,21 @@ This deliberately overrides MM6-MM8 lore, which states that banks pay no interes
 continent. `tests/PartyRegressionTests.cpp` pins all three behaviours: a balance under one hundred earns nothing,
 one week pays one percent, and a multi-week jump pays every whole week and compounds - 1000 becomes 1030 over three.
 
+### Ordinary monsters fire straight, so their shots can be dodged
+
+Files: `game/rules/maw/MawCombatRules.cpp`, `game/rules/maw/MawCombatRules.h`, `tests/MawGapTests.cpp`.
+
+In the originals, a mage's fireball or an archer's arrow flew the line it was fired on, so stepping out of that
+line was where the player's skill showed. `MawCombatRules::monsterMissileHomingLockRate` instead gave every monster
+a 60-degree-per-second lock cone on the party (the base rules already return zero), which made ordinary enemy fire
+effectively undodgeable. The override now returns zero unconditionally and independently of the `homingProjectiles`
+preference, so an ordinary mage or archer cannot follow a party that moves out of the line.
+
+The steering machinery is deliberately left intact: the party's own missiles keep their 40 rad/s turn, a blaster's
+Grandmaster weapon homing is untouched, and a monster authored with the `true_aim` modifier still leads its target
+- that is how a turret is meant to behave, and the user asked to keep it. `MawGapTests` now pins the rules-level zero
+and still exercises the steering mechanism with an explicit rate, so that code stays covered rather than going dead.
+
 ## Imported upstream work
 
 - **PR #29, "Engine changes from the Amber Island port"** (branch `amber-core`, 24 commits, 95 files): merged clean.
