@@ -10292,6 +10292,12 @@ void GameApplication::handleSdlEvent(const SDL_Event &event)
 
     IScreen *pActiveScreen = m_screenManager.activeScreen();
 
+    if (isGamepadSdlEvent(event))
+    {
+        m_gameInputSystem.handleSdlEvent(event);
+        return;
+    }
+
     m_gameInputSystem.handleSdlEvent(event);
 
 #if defined(__ANDROID__) || defined(OPENYAMM_IOS)
