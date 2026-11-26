@@ -1,4 +1,6 @@
-#include "doctest/doctest.h"
+#include <doctest/doctest.h>
+
+#include "tests/PlatformTestSupport.h"
 
 #include "engine/TextTable.h"
 #include "game/app/GameSettings.h"
@@ -537,10 +539,13 @@ TEST_CASE("gameplay trace writes only when settings-backed sink is enabled")
     GAMEPLAY_DEBUG_TRACE("enabled gameplay message");
     OpenYAMM::Game::configureGameplayDebugTrace(false, path.string(), true);
 
-    std::ifstream input(path);
-    REQUIRE(input.good());
     std::ostringstream buffer;
-    buffer << input.rdbuf();
+    {
+        // Scoped so the stream is closed before the cleanup below: Windows will not remove an open file.
+        std::ifstream input(path);
+        REQUIRE(input.good());
+        buffer << input.rdbuf();
+    }
     CHECK(buffer.str().find("[GameplayTrace] enabled gameplay message") != std::string::npos);
     CHECK(buffer.str().find("disabled gameplay message") == std::string::npos);
 
@@ -561,10 +566,13 @@ TEST_CASE("combat trace writes only when settings-backed sink is enabled")
     GAMEPLAY_COMBAT_TRACE("enabled message");
     OpenYAMM::Game::configureGameplayCombatTrace(false, path.string(), true);
 
-    std::ifstream input(path);
-    REQUIRE(input.good());
     std::ostringstream buffer;
-    buffer << input.rdbuf();
+    {
+        // Scoped so the stream is closed before the cleanup below: Windows will not remove an open file.
+        std::ifstream input(path);
+        REQUIRE(input.good());
+        buffer << input.rdbuf();
+    }
     CHECK(buffer.str().find("[CombatTrace] enabled message") != std::string::npos);
     CHECK(buffer.str().find("disabled message") == std::string::npos);
 
@@ -713,6 +721,8 @@ TEST_CASE("outdoor minimap icons are world-owned")
     {
         const std::filesystem::path iconPath = entry.first / entry.second;
         CHECK(std::filesystem::exists(iconPath));
+        // Windows reports every writable file as rw-rw-rw-; see tests/PlatformTestSupport.h.
+        if (OpenYAMM::TestSupport::reportsPosixPermissionBits())
         CHECK_EQ(
             std::filesystem::status(iconPath).permissions() & std::filesystem::perms::all,
             std::filesystem::perms::owner_read
@@ -795,6 +805,8 @@ TEST_CASE("mm8 screen backgrounds remain the engine defaults")
         CHECK_FALSE(std::filesystem::exists(mm8Icons / expectedBackground.fileName));
         CHECK_EQ(std::filesystem::file_size(path), expectedBackground.fileSize);
         CHECK_EQ(fnv1a64(readSourceBinaryFile(path)), expectedBackground.fnvHash);
+        // Windows reports every writable file as rw-rw-rw-; see tests/PlatformTestSupport.h.
+        if (OpenYAMM::TestSupport::reportsPosixPermissionBits())
         CHECK_EQ(
             std::filesystem::status(path).permissions() & std::filesystem::perms::all,
             std::filesystem::perms::owner_read

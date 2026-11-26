@@ -6,6 +6,8 @@
 
 #include <doctest/doctest.h>
 
+#include "tests/PlatformTestSupport.h"
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -849,7 +851,12 @@ TEST_CASE("AssetFileSystem reads aliased package files case-insensitively")
         const std::optional<std::filesystem::path> physicalPath =
             assetFileSystem.resolvePhysicalPath("Videos/Houses/ntrhall.ogv");
         REQUIRE(physicalPath.has_value());
-        CHECK(physicalPath->generic_string().ends_with("assets_dev/worlds/mm8/videos/Houses/Ntrhall.ogv"));
+        // A case-insensitive host reports back whatever casing the directory holds, so the exact-case
+        // assertion only says something where case is significant.
+        if (!OpenYAMM::TestSupport::filesystemIsCaseInsensitive())
+        {
+            CHECK(physicalPath->generic_string().ends_with("assets_dev/worlds/mm8/videos/Houses/Ntrhall.ogv"));
+        }
     }
 
     std::filesystem::remove_all(temporaryRoot);
@@ -1536,6 +1543,14 @@ TEST_CASE("AssetFileSystem cached lookups refresh and follow changed mounts")
 TEST_CASE("AssetFileSystem rejects ambiguous case fallback while preserving exact names")
 {
     using namespace OpenYAMM::Engine;
+
+    // Two names differing only in case are one file on a case-insensitive host (Windows, and macOS by
+    // default), so the ambiguity this case rejects cannot be created there.
+    if (OpenYAMM::TestSupport::filesystemIsCaseInsensitive())
+    {
+        return;
+    }
+
     const std::filesystem::path temporaryRoot = makeTemporaryRoot();
     const std::filesystem::path assetRoot = temporaryRoot / "assets_dev";
     writeTextFile(assetRoot / "engine/ui/Icon.txt", "first");
