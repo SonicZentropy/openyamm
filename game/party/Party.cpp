@@ -4720,17 +4720,12 @@ void Party::addDayWithoutRest()
 void Party::setGameMinutes(float gameMinutes)
 {
     m_gameMinutes = std::max(0.0f, gameMinutes);
-    // The calendar's year: 12 months of 28 days (OY-349).
-    constexpr float MinutesPerYear = 12.0f * 28.0f * 24.0f * 60.0f;
-    const uint32_t playedYears = uint32_t(m_gameMinutes / MinutesPerYear);
 
     // Timed conditions (a monster spell's duration) wear off once the clock passes them; a time left on a condition
     // that something else cleared is dropped.
     for (size_t combatantIndex = 0; combatantIndex < combatantCount(); ++combatantIndex)
     {
         Character &member = *combatant(combatantIndex);
-        member.playedYears = playedYears;
-
         for (size_t index = 0; index < CharacterConditionCount; ++index)
         {
             float &expire = member.conditionExpireGameMinutes[index];

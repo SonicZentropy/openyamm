@@ -4128,8 +4128,8 @@ int GameMechanics::characterAge(const Character &character)
         return std::max(0, character.ageModifier);
     }
 
-    return std::max(0, CharacterAgeReferenceYear + int(character.playedYears) - int(character.birthYear)
-        + character.ageModifier);
+    // The calendar does not age the party: only magic, items and events do (Character::ageModifier).
+    return std::max(0, CharacterAgeReferenceYear - int(character.birthYear) + character.ageModifier);
 }
 
 bool GameMechanics::hasWetsuitEquipped(const Character &character)
