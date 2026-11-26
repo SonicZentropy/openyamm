@@ -1681,6 +1681,37 @@ std::optional<GameSettings> parseGameSettingsDocument(const IniDocument &documen
             settings.cinematicStrength = std::clamp(parsed, 0, 100);
         }
     }
+    if (const std::optional<std::string> value = getIniValue(document, "video", "cinematic_grade_contrast"))
+    {
+        float parsed = settings.cinematicGradeAdjustments.contrast;
+        if (parseFloatValue(*value, parsed) && std::isfinite(parsed))
+        {
+            settings.cinematicGradeAdjustments.contrast = std::clamp(parsed, 0.0f, 2.0f);
+        }
+    }
+    if (const std::optional<std::string> value = getIniValue(document, "video", "cinematic_saturation"))
+    {
+        float parsed = settings.cinematicGradeAdjustments.saturation;
+        if (parseFloatValue(*value, parsed) && std::isfinite(parsed))
+        {
+            settings.cinematicGradeAdjustments.saturation = std::clamp(parsed, 0.0f, 2.0f);
+        }
+    }
+    if (const std::optional<std::string> value = getIniValue(document, "video", "cinematic_tonemap"))
+    {
+        if (const std::optional<CinematicTonemap> tonemap = parseCinematicTonemapValue(*value))
+        {
+            settings.cinematicGradeAdjustments.tonemap = *tonemap;
+        }
+    }
+    if (const std::optional<std::string> value = getIniValue(document, "video", "cinematic_tonemap_strength"))
+    {
+        float parsed = settings.cinematicGradeAdjustments.tonemapStrength;
+        if (parseFloatValue(*value, parsed) && std::isfinite(parsed))
+        {
+            settings.cinematicGradeAdjustments.tonemapStrength = std::clamp(parsed, 0.0f, 1.0f);
+        }
+    }
     if (const std::optional<std::string> value = getIniValue(document, "video", "sharpening"))
     {
         int parsed = settings.sharpening;
@@ -2883,6 +2914,10 @@ std::vector<SettingsEntry> serializeGameSettings(const GameSettings &settings)
     serializer.add("bloom_strength", settings.bloomStrength);
     serializer.add("cinematic_grading", boolValue(settings.cinematicGrading));
     serializer.add("cinematic_strength", settings.cinematicStrength);
+    serializer.add("cinematic_grade_contrast", settings.cinematicGradeAdjustments.contrast);
+    serializer.add("cinematic_saturation", settings.cinematicGradeAdjustments.saturation);
+    serializer.add("cinematic_tonemap", cinematicTonemapValue(settings.cinematicGradeAdjustments.tonemap));
+    serializer.add("cinematic_tonemap_strength", std::clamp(settings.cinematicGradeAdjustments.tonemapStrength, 0.0f, 1.0f));
     serializer.add("sharpening", settings.sharpening);
     serializer.add("antialiasing", antialiasingValue(settings.antialiasing));
     serializer.add("lightmaps", boolValue(settings.lightmaps));

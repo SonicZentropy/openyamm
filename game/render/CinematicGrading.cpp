@@ -1,6 +1,7 @@
 #include "game/render/CinematicGrading.h"
 #include "game/render/RuntimeShader.h"
 #include "game/render/WaterMath.h"
+#include "game/app/GameSettings.h"
 #include "engine/BgfxContext.h"
 
 #include <bx/math.h>
@@ -41,6 +42,7 @@ bool CinematicGrading::initialize()
     m_params = bgfx::createUniform("u_gradeParams", bgfx::UniformType::Vec4);
     m_gradeBloomSampler = bgfx::createUniform("s_gradeBloom", bgfx::UniformType::Sampler);
     m_gradeBloom = bgfx::createUniform("u_gradeBloom", bgfx::UniformType::Vec4);
+    m_gradeAdjust = bgfx::createUniform("u_gradeAdjust", bgfx::UniformType::Vec4);
     const uint32_t black = 0;
     m_noBloom = bgfx::createTexture2D(1, 1, false, 1, bgfx::TextureFormat::RGBA8,
         BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP, bgfx::copy(&black, sizeof(black)));
@@ -50,7 +52,7 @@ bool CinematicGrading::initialize()
         .end();
     return bgfx::isValid(m_program) && bgfx::isValid(m_sceneSampler) && bgfx::isValid(m_params)
         && bgfx::isValid(m_gradeBloomSampler)
-        && bgfx::isValid(m_gradeBloom) && bgfx::isValid(m_noBloom);
+        && bgfx::isValid(m_gradeBloom) && bgfx::isValid(m_gradeAdjust) && bgfx::isValid(m_noBloom);
 }
 
 bool CinematicGrading::initializeAmbientOcclusion()
@@ -313,13 +315,15 @@ void CinematicGrading::resetViews()
 }
 
 bool CinematicGrading::begin(int width, int height, bool enabled, int strength, bool ambientOcclusion, int aoStrength,
-    int sharpening, int antialiasing, bool bloom, int bloomStrength, bool reflections)
+    int sharpening, int antialiasing, bool bloom, int bloomStrength, bool reflections,
+    const CinematicGradeAdjustments &adjustments)
 {
     const bool grading = enabled && strength > 0;
     const bool sharpen = sharpening > 0;
     bool ao = ambientOcclusion && aoStrength > 0;
     bool reflect = reflections;
     bool glow = bloom && bloomStrength > 0;
+    const bool gradeAdjustments = gradeAdjustmentsActive(adjustments);
     uint8_t samples = antialiasing >= 4 ? 4 : antialiasing >= 2 ? 2 : 0;
 #if defined(__ANDROID__)
     // Android renders without multisampling or ambient occlusion, and its menu offers neither: a phone crashed at the
@@ -333,10 +337,12 @@ bool CinematicGrading::begin(int width, int height, bool enabled, int strength, 
     m_glowDrawn = false;
     m_reflectionActive = false;
     m_reflectionPrepared = false;
-    if ((!grading && !sharpen && !ao && !glow && !reflect && samples == 0) || width <= 0 || height <= 0 || m_failed
+    if ((!grading && !sharpen && !ao && !glow && !reflect && !gradeAdjustments && samples == 0) || width <= 0
+        || height <= 0 || m_failed
         || bgfx::getRendererType() == bgfx::RendererType::Noop)
     {
-        if (!grading && !sharpen && !ao && !glow && !reflect && samples == 0 && bgfx::isValid(m_frameBuffer))
+        if (!grading && !sharpen && !ao && !glow && !reflect && !gradeAdjustments && samples == 0
+            && bgfx::isValid(m_frameBuffer))
         {
             destroyTargets();
         }
@@ -392,7 +398,7 @@ bool CinematicGrading::begin(int width, int height, bool enabled, int strength, 
             m_msaaUnsupportedLogged = true;
         }
     }
-    if (!ao && !grading && !sharpen && !glow && !reflect && samples == 0)
+    if (!ao && !grading && !sharpen && !glow && !reflect && !gradeAdjustments && samples == 0)
     {
         destroyTargets();
         return false;
@@ -440,6 +446,7 @@ bool CinematicGrading::begin(int width, int height, bool enabled, int strength, 
     m_strength = grading ? float(std::clamp(strength, 0, 100)) / 70.0f : 0.0f;
     m_aoStrength = float(std::clamp(aoStrength, 0, 100)) / 100.0f;
     m_sharpening = float(std::clamp(sharpening, 0, 100)) / 100.0f;
+    m_adjustments = adjustments;
     m_aoActive = ao;
     m_aoPrepared = false;
     m_reflectionActive = reflect;
@@ -458,6 +465,13 @@ bool CinematicGrading::begin(int width, int height, bool enabled, int strength, 
         m_loggedSamples = samples;
     }
     return true;
+}
+
+bool CinematicGrading::gradeAdjustmentsActive(const CinematicGradeAdjustments &adjustments) const
+{
+    // The final grade's dials are no-ops at the neutral values, so the authored grade stands until one is turned.
+    return adjustments.contrast != 1.0f || adjustments.saturation != 1.0f
+        || (adjustments.tonemap == CinematicTonemap::Filmic && adjustments.tonemapStrength > 0.0f);
 }
 
 void CinematicGrading::prepareWorldView(const float *pView, const float *pProjection)
@@ -644,7 +658,7 @@ void CinematicGrading::submit(bgfx::FrameBufferHandle target)
     {
         submitBloom();
     }
-    const bool filtered = m_strength > 0.0f || m_sharpening > 0.0f || bloom;
+    const bool filtered = m_strength > 0.0f || m_sharpening > 0.0f || bloom || gradeAdjustmentsActive(m_adjustments);
     bgfx::setViewName(GradingView, filtered ? "Cinematic grading" : "World presentation");
     bgfx::setViewFrameBuffer(GradingView, target);
     bgfx::setViewRect(GradingView, 0, 0, m_width, m_height);
@@ -654,6 +668,9 @@ void CinematicGrading::submit(bgfx::FrameBufferHandle target)
     bgfx::setTexture(0, m_sceneSampler, bgfx::getTexture(m_frameBuffer));
     const float bloomValues[4] = {bloom ? m_bloomStrength : 0.0f, 0.0f, 0.0f, 0.0f};
     bgfx::setUniform(m_gradeBloom, bloomValues);
+    const float adjustmentsValues[4] = {m_adjustments.contrast, m_adjustments.saturation,
+        m_adjustments.tonemap == CinematicTonemap::Filmic ? 1.0f : 0.0f, m_adjustments.tonemapStrength};
+    bgfx::setUniform(m_gradeAdjust, adjustmentsValues);
     bgfx::setTexture(2, m_gradeBloomSampler, bloom ? bgfx::getTexture(m_bloomFrameBuffers[0]) : m_noBloom);
     bgfx::setVertexBuffer(0, &m_vertices);
     bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A);
@@ -692,7 +709,7 @@ void CinematicGrading::shutdown()
     }
     for (bgfx::UniformHandle handle : {m_depthSampler, m_aoSampler, m_aoLinearDepthSampler, m_aoRay,
         m_aoInverseProjection, m_aoParams, m_aoDepthParams, m_aoTexel, m_bloomSourceSampler, m_bloomTexel,
-        m_gradeBloomSampler, m_gradeBloom, m_reflectionSceneSampler, m_reflectionInverseView,
+        m_gradeBloomSampler, m_gradeBloom, m_gradeAdjust, m_reflectionSceneSampler, m_reflectionInverseView,
         m_reflectionHistoryCamera})
     {
         if (bgfx::isValid(handle))
@@ -743,6 +760,11 @@ void CinematicGrading::shutdown()
     {
         bgfx::destroy(m_params);
     }
+    if (bgfx::isValid(m_gradeAdjust))
+    {
+        bgfx::destroy(m_gradeAdjust);
+    }
+    m_gradeAdjust = BGFX_INVALID_HANDLE;
     m_frameBuffer = BGFX_INVALID_HANDLE;
     m_program = BGFX_INVALID_HANDLE;
     m_sceneSampler = BGFX_INVALID_HANDLE;

@@ -145,6 +145,50 @@ struct SettingsFileState
     std::vector<SettingsEntry> unknownEntries;
 };
 
+// The final colour grade's tone map for the player's dials (the authored grade itself is tuned by cinematic_grading
+// and cinematic_strength; this adds the player's final adjustments on top of it).
+enum class CinematicTonemap
+{
+    Off,
+    Filmic
+};
+
+// The final colour grade's own dials - contrast, saturation and a tone map - that a player sets on top of the
+// authored grade (cinematic_grading, cinematic_strength). Neutral values keep the authored look, so the pass is
+// unchanged until a dial is turned; a future per-world or per-weather grade preset overrides this instead of adding
+// loose globals.
+struct CinematicGradeAdjustments
+{
+    // Contrast multiplier about the authored tone's mid-grey: 1 the authored tone, less compresses and more expands it.
+    float contrast = 1.0f;
+    // Saturation multiplier about luminance: 1 the authored colour, 0 greys it out and more saturates it.
+    float saturation = 1.0f;
+    // The tone map the dials pick: Off keeps the authored tone, Filmic applies the cheap fit.
+    CinematicTonemap tonemap = CinematicTonemap::Off;
+    // How much of the selected tone map is applied, 0 to 1; 0 with Off does nothing.
+    float tonemapStrength = 0.0f;
+
+    bool operator==(const CinematicGradeAdjustments &other) const = default;
+};
+
+inline const char *cinematicTonemapValue(CinematicTonemap tonemap)
+{
+    return tonemap == CinematicTonemap::Filmic ? "filmic" : "off";
+}
+
+inline std::optional<CinematicTonemap> parseCinematicTonemapValue(std::string_view value)
+{
+    if (value == "filmic")
+    {
+        return CinematicTonemap::Filmic;
+    }
+    if (value == "off")
+    {
+        return CinematicTonemap::Off;
+    }
+    return std::nullopt;
+}
+
 struct GameSettings
 {
     struct KeyboardSettings
@@ -303,6 +347,9 @@ struct GameSettings
     int bloomStrength = 65;
     bool cinematicGrading = true;
     int cinematicStrength = 60;
+    // The final colour grade's own dials (contrast, saturation, tone map) on top of the authored grade; see
+    // CinematicGradeAdjustments.
+    CinematicGradeAdjustments cinematicGradeAdjustments;
     // Contrast-adaptive sharpening of the 3D view, 0 (off) to 100; the interface is unaffected.
     int sharpening = 0;
     // Multisample anti-aliasing of the 3D view (samples: 0 off, 2 or 4); off costs nothing.
