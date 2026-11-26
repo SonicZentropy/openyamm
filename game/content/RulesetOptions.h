@@ -140,6 +140,9 @@ struct RulesetLootFilter
 struct RulesetPreferences
 {
     bool homingProjectiles = true;
+    // Enemy missiles re-aim at the party while they fly, when this is on; off by default, unlike the party's own
+    // homing above, because the fork's point is dodging enemy fire.
+    bool enemyHomingProjectiles = false;
     bool friendlyFire = false;
     // Road to Insanity and Beyond Madness: a deep overkill dismisses the member (MAW's enableDisintegrate).
     bool disintegration = true;

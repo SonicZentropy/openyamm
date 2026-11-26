@@ -47,7 +47,10 @@ public:
     // A monster's missile flies the line it was fired on, so an ordinary mage or archer is dodged by stepping out
     // of that line. MAW instead re-aims at the party while it moves across the flight slower than 60 degrees a
     // second (COMBAT.md 2.10, DEVIATIONS.md #181), which is a modded change this fork does not take. A monster
-    // given the true_aim modifier still homes.
+    // Enemy homing: with the enemy homing preference on, a monster's missile re-aims at the party while it moves
+    // across the flight slower than 60 degrees a second (MAW's lock, COMBAT.md 2.10, DEVIATIONS.md #181); off, the
+    // missile flies the line it was fired on, so the party dodges by stepping out of it, which is the fork's point.
+    // A monster given the true_aim modifier still homes, and the party's own missiles keep their homing turn rate.
 float monsterMissileHomingLockRate(uint32_t spellId) const override;
     // Traps and hazards hit as hard as a monster of the party's banked level (Damage.lua stage 4), less with
     // Perception and legendaries 18 and 22; outdoor falls and drowning keep their own numbers. Dimension affix 2

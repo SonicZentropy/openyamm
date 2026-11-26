@@ -2706,16 +2706,24 @@ bool MawCombatRules::bowDisabled() const
     return m_rules.options().preferences.bowDisabled;
 }
 
-float MawCombatRules::monsterMissileHomingLockRate(uint32_t) const
+float MawCombatRules::monsterMissileHomingLockRate(uint32_t spellId) const
 {
-    // An ordinary monster's missile flies the line it was fired on, so a player who steps out of that line is
-    // missed: dodging enemy fire is where the player's skill shows, and a fireball that follows you makes it luck
-    // instead. MAW grips a missile fired within half a degree of the party (its author, 2026-11-16: a strafe is
-    // hit, a run straight across the flight escapes); that grip is a modded change this fork does not take, so no
-    // ordinary mage or archer homes. A monster authored with the true_aim modifier still does, which is how a
-    // turret is meant to lead its target, and the party's own missiles and a blaster's shots keep the homing their
-    // rules and their weapon give them.
-    return 0.0f;
+    // The enemy homing preference turns MAW's lock back on for the ordinary monsters' missiles: while it is on, a
+    // missile fired within half a degree of the party re-aims at the party while it moves across the flight slower
+    // than 60 degrees a second (its author, 2026-11-16: a strafe is hit, a run straight across the flight escapes).
+    // Off, the missile flies the line it was fired on, so the party dodges by stepping out of it, which is the
+    // fork's point. The never-homing spells never home, whatever the preference says, and a monster authored with
+    // the true_aim modifier still leads its target; the party's own missiles and a blaster's shots keep the homing
+    // their rules and their weapon give them.
+    constexpr float LockRadiansPerSecond = 60.0f * 3.14159265f / 180.0f;
+    constexpr std::array<uint32_t, 6> NeverHoming = {9, 15, 22, 24, 32, 93};
+
+    if (std::find(NeverHoming.begin(), NeverHoming.end(), spellId) != NeverHoming.end())
+    {
+        return 0.0f;
+    }
+
+    return m_rules.options().preferences.enemyHomingProjectiles ? LockRadiansPerSecond : 0.0f;
 }
 
 void MawCombatRules::applyRetaliation(CharacterAttackResult &attack, const CharacterAttackOnMonster &context) const
