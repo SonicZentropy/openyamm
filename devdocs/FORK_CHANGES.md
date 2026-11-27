@@ -230,6 +230,32 @@ taken after.
   (`game/coop/ReplicaWorldCalls.cpp:242`) carries only weapon homing on party shots, so the toggle never crosses the
   wire. Not worth fixing while co-op is unwanted, but it is a real gap and should be closed if co-op ever matters.
 
+## Known technical debt
+
+### The scenario runner's heap corruption is papered over, not fixed
+
+The scenario context in `game/scenario/ScenarioRunner.cpp` is heap-allocated and deliberately never
+freed. **This is a workaround for real heap corruption, not a design choice** — the reasoning is
+written at the allocation so nobody "tidies it up" back into a crash.
+
+What is known, from probes rather than theory:
+
+- Every headless scenario ran all its steps and reported them, then segfaulted while the run's
+  context was freed. Twenty of twenty exited 139, so no caller could read a result from the status.
+- **No destructor is at fault.** Instrumenting each step of the runtime driver's and the game
+  application's teardown showed every one completing. Releasing the driver's *allocation* is what
+  faults, meaning the allocator already considered the heap corrupt by then.
+- Leaking that allocation made the run exit 0 and print `Scenario passed`; a run that never builds
+  a `GameApplication` (`--headless-validate-scenario`) does not corrupt anything.
+- **Interactive play is unaffected** — quitting from in-game shuts down cleanly. That is what
+  scoped this to the scenario path and made the workaround acceptable.
+
+So something during a scripted run writes outside an allocation. It has not been found. The
+workaround is right for a batch command that exits immediately, but the corruption is still there,
+and anything that later runs many scenarios in one process (a suite driver, a test harness that
+loops) will meet it as a crash or as silently damaged state. Finding it wants a page-heap or an
+Application Verifier run, which has not been done.
+
 ## Imported upstream work
 
 - **PR #29, "Engine changes from the Amber Island port"** (branch `amber-core`, 24 commits, 95 files): merged clean.
