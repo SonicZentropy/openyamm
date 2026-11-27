@@ -2905,21 +2905,6 @@ const MapEncounterInfo *mapEncounterInfoBySlot(const MapStatsEntry &map, int enc
     }
 }
 
-int16_t resolveMapDeltaActorMonsterId(const MapDeltaActor &actor)
-{
-    if (actor.monsterInfoId > 0)
-    {
-        return actor.monsterInfoId;
-    }
-
-    if (actor.monsterId > 0)
-    {
-        return actor.monsterId;
-    }
-
-    return 0;
-}
-
 std::array<uint16_t, 8> buildMonsterActionSpriteFrameIndices(
     const SpriteFrameTable &spriteFrameTable,
     const MonsterEntry *pMonsterEntry

@@ -127,6 +127,11 @@ struct GameplayWorldItemInspectState
     bool isGold = false;
     // The party dropped or threw it (SpriteAttrDroppedByPlayer): its own item, which the loot filter never takes.
     bool droppedByPlayer = false;
+    // Where it lies, and which monster it fell from (0: none, -1: a corpse the party did not make). The atlas
+    // records where a find came from, so these travel with the inspect state even though loot does not need them.
+    std::optional<std::array<float, 3>> position;
+    int16_t lootMonsterId = 0;
+    int32_t uniqueNameIndex = 0;
 };
 
 enum class ActorAiAnimationState : uint8_t
@@ -173,6 +178,9 @@ struct GameplayActorRulesView
     uint16_t radius = 0;
     bool isDead = false;
     bool isInvisible = false;
+    // Which unique name the actor's monster row carries (0: none, -1: not known), so the atlas can record what it
+    // met under the name the player saw rather than the row's generic one.
+    int32_t uniqueNameIndex = -1;
     bool hostileToParty = false;
     bool hasDetectedParty = false;
     // Fights for the party (a summon, a reanimated or controlled monster: ally 999).
@@ -1293,6 +1301,13 @@ public:
     }
     virtual size_t mapActorCount() const = 0;
     virtual bool actorRuntimeState(size_t actorIndex, GameplayRuntimeActorState &state) const = 0;
+
+    // Whether nothing solid stands between two points. The atlas asks before it records a monster it may have seen;
+    // a world that does not answer keeps the sighting, which is the older behaviour.
+    virtual bool hasLineOfSight(float, float, float, float, float, float) const
+    {
+        return false;
+    }
     // A walker's centre over deep water with no deck under its body (the outdoor water rule's test; scenario checks).
     virtual bool actorStandsOverWater(size_t actorIndex) const
     {

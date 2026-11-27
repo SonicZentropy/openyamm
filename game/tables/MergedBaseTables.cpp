@@ -1843,6 +1843,11 @@ MergedCharacterSelectionTable::continents() const
     return m_characterSelectionContinents;
 }
 
+const std::unordered_map<uint32_t, std::string> &MergedCharacterSelectionTable::raceNames() const
+{
+    return m_characterSelectionRaceNamesById;
+}
+
 std::optional<std::string> MergedCharacterSelectionTable::raceNameForId(uint32_t raceId) const
 {
     const std::unordered_map<uint32_t, std::string>::const_iterator it =

@@ -27,7 +27,7 @@ namespace OpenYAMM::Game
 {
 namespace
 {
-constexpr uint32_t SaveVersion = 203;
+constexpr uint32_t SaveVersion = 204;
 constexpr uint32_t SaveVersionAttackSpell = 19;
 constexpr uint32_t SaveVersionIndoorCorpseViews = 21;
 constexpr uint32_t SaveVersionIndoorChestViews = 22;
@@ -364,6 +364,9 @@ constexpr uint32_t SaveVersionLootPouch = 202;
 // The ruleset's enemy missile homing preference (RulesetPreferences::enemyHomingProjectiles); older saves have it
 // off, with no homing at all.
 constexpr uint32_t SaveVersionEnemyHoming = 203;
+
+// What the party has actually met, kept so the atlas can still show it after a reload.
+constexpr uint32_t SaveVersionAtlasObservations = 204;
 constexpr char SaveMagic[8] = {'O', 'Y', 'S', 'A', 'V', 'E', '1', '\0'};
 
 std::string toLowerCopy(const std::string &value)
@@ -3514,6 +3517,70 @@ bool readValue(BinaryReader &reader, EventRuntimeState::TransportRouteOverride &
         && readValue(reader, value.useMapStartPosition);
 }
 
+void writeValue(BinaryWriter &writer, const WorldNpcActorLocation &value)
+{
+    writeValue(writer, value.mapId);
+    writeValue(writer, value.actorIndex);
+    writeValue(writer, value.x);
+    writeValue(writer, value.y);
+    writeValue(writer, value.z);
+    writeValue(writer, value.gameMinutes);
+}
+
+bool readValue(BinaryReader &reader, WorldNpcActorLocation &value)
+{
+    return readValue(reader, value.mapId)
+        && readValue(reader, value.actorIndex)
+        && readValue(reader, value.x)
+        && readValue(reader, value.y)
+        && readValue(reader, value.z)
+        && readValue(reader, value.gameMinutes);
+}
+
+void writeValue(BinaryWriter &writer, const WorldGeneratedNpcObservation &value)
+{
+    writeValue(writer, value.actorKey);
+    writeValue(writer, value.npcId);
+    writeValue(writer, value.name);
+    writeValue(writer, value.pictureId);
+    writeValue(writer, value.professionId);
+    writeValue(writer, value.location);
+    writeValue(writer, value.teacherTopics);
+}
+
+bool readValue(BinaryReader &reader, WorldGeneratedNpcObservation &value)
+{
+    return readValue(reader, value.actorKey)
+        && readValue(reader, value.npcId)
+        && readValue(reader, value.name)
+        && readValue(reader, value.pictureId)
+        && readValue(reader, value.professionId)
+        && readValue(reader, value.location)
+        && readValue(reader, value.teacherTopics);
+}
+
+void writeValue(BinaryWriter &writer, const WorldMercenaryObservation &value)
+{
+    writeValue(writer, value.npcId);
+    writeValue(writer, value.rosterId);
+    writeValue(writer, value.houseId);
+    writeValue(writer, value.name);
+    writeValue(writer, value.pictureId);
+    writeValue(writer, value.mapId);
+    writeValue(writer, value.gameMinutes);
+}
+
+bool readValue(BinaryReader &reader, WorldMercenaryObservation &value)
+{
+    return readValue(reader, value.npcId)
+        && readValue(reader, value.rosterId)
+        && readValue(reader, value.houseId)
+        && readValue(reader, value.name)
+        && readValue(reader, value.pictureId)
+        && readValue(reader, value.mapId)
+        && readValue(reader, value.gameMinutes);
+}
+
 void writeValue(BinaryWriter &writer, const EventRuntimeState &value)
 {
     writeValue(writer, value.variables);
@@ -3590,6 +3657,8 @@ void writeValue(BinaryWriter &writer, const EventRuntimeState &value)
     writeValue(writer, value.processedMapRespawnCount);
     writeValue(writer, value.legacyCampFireDecorVars);
     writeValue(writer, value.legacySmallBarrelDecorVars);
+    writeValue(writer, value.observedGeneratedNpcs);
+    writeValue(writer, value.observedMercenaries);
 }
 
 bool readValue(BinaryReader &reader, EventRuntimeState &value)
@@ -3676,7 +3745,11 @@ bool readValue(BinaryReader &reader, EventRuntimeState &value)
         && (reader.version() < SaveVersionMMergeCampfireDecorVars
             || readValue(reader, value.legacyCampFireDecorVars))
         && (reader.version() < SaveVersionSmallStatBarrels
-            || readValue(reader, value.legacySmallBarrelDecorVars));
+            || readValue(reader, value.legacySmallBarrelDecorVars))
+        && (reader.version() < SaveVersionAtlasObservations
+            || readValue(reader, value.observedGeneratedNpcs))
+        && (reader.version() < SaveVersionAtlasObservations
+            || readValue(reader, value.observedMercenaries));
 
     if (!ok)
     {

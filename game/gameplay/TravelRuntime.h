@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 
@@ -7,6 +9,12 @@ namespace OpenYAMM::Game
 {
 class IGameplayWorldRuntime;
 class Party;
+
+struct MapEdgeTransition;
+// Whether a walking route's quest gate is open. The atlas database asks this of a route it holds without a
+// party in hand, so the quest bits are read through a callback rather than off a Party.
+bool walkingTravelQuestRequirementsMet(const MapEdgeTransition &transition,
+    const std::function<bool(uint32_t)> &hasQuestBit);
 
 // What a trip to another map costs: a ride's fare and the wait for its day, the days on the road and the food of the
 // road. A game of one party pays it as the trip is chosen. In a world shared with other players the move waits for

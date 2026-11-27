@@ -167,6 +167,27 @@ const std::vector<JournalQuestEntry> &JournalQuestTable::entries() const
     return m_entries;
 }
 
+bool JournalQuestTable::locationAvailable(const JournalQuestLocation &location, const QBitReader &hasQBit) const
+{
+    return std::all_of(location.requiredQBitIds.begin(), location.requiredQBitIds.end(), hasQBit)
+        && std::none_of(location.forbiddenQBitIds.begin(), location.forbiddenQBitIds.end(), hasQBit);
+}
+
+std::string JournalQuestTable::discoveryKey(uint32_t qbitId)
+{
+    return "openyamm.discovery.quest/" + std::to_string(qbitId);
+}
+
+std::string JournalQuestTable::locationDiscoveryKey(uint32_t qbitId, const JournalQuestLocation &location)
+{
+    const char *pRole = location.role == JournalQuestLocation::Role::Giver ? "giver"
+        : location.role == JournalQuestLocation::Role::Return ? "return" : "objective";
+    const char *pKind = location.kind == JournalQuestLocation::Kind::Map ? "map"
+        : location.kind == JournalQuestLocation::Kind::Npc ? "npc"
+        : location.kind == JournalQuestLocation::Kind::House ? "house" : "item";
+    return discoveryKey(qbitId) + "/location/" + pRole + "/" + pKind + "/" + location.target;
+}
+
 bool JournalQuestTable::hasQuestText(uint32_t qbitId) const
 {
     const std::vector<JournalQuestEntry>::const_iterator iterator = std::lower_bound(

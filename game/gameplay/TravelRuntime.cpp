@@ -10,6 +10,14 @@
 
 namespace OpenYAMM::Game
 {
+bool walkingTravelQuestRequirementsMet(const MapEdgeTransition &transition,
+    const std::function<bool(uint32_t)> &hasQuestBit)
+{
+    return transition.requiredQuestBitsAny.empty()
+        || std::any_of(transition.requiredQuestBitsAny.begin(), transition.requiredQuestBitsAny.end(),
+            hasQuestBit);
+}
+
 namespace
 {
 constexpr float MinutesPerDay = 24.0f * 60.0f;

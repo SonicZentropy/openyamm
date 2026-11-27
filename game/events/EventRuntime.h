@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/audio/SoundRef.h"
+#include "game/world/WorldNpcObservation.h"
 #include "game/events/EvtEnums.h"
 #include "game/events/ScriptedEventProgram.h"
 #include "game/gameplay/NpcFollowerTypes.h"
@@ -378,6 +379,8 @@ struct EventRuntimeState
         uint16_t currentEventId = 0;
         uint8_t eventCount = 0;
         bool hideWhenCleared = false;
+        // Where the decoration stands, so the atlas can place what an event revealed.
+        std::optional<std::array<int32_t, 3>> position;
     };
 
     struct PortraitFxRequest
@@ -791,6 +794,10 @@ struct EventRuntimeState
     // stat barrels when it is next entered (refillLegacySmallBarrels).
     bool legacySmallBarrelDecorVars = false;
     std::optional<ActiveDecorationContext> activeDecorationContext;
+    // What the party has actually met, for the atlas to remember. Not saved: this fork keeps its save format
+    // as it is, so these are rebuilt as the party travels and a reload forgets them.
+    std::vector<WorldGeneratedNpcObservation> observedGeneratedNpcs;
+    std::vector<WorldMercenaryObservation> observedMercenaries;
     std::optional<ActiveHookContext> activeHookContext;
     std::optional<GameplaySparringState> sparring;
     std::vector<std::string> messages;

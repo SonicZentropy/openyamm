@@ -690,6 +690,12 @@ public:
     void addFood(int amount);
     void requestSound(SoundId soundId);
     void requestDamageImpactSoundForMember(size_t memberIndex);
+    // Whether the campaign has taken a quest bit. The bits live on the campaign, not the party, so this is the
+    // read the atlas guide needs next to the writes it already does through campaign().setQuestBit.
+    bool hasQuestBit(uint32_t questBitId) const;
+    // Which item types the party has handled already identified, so the atlas can name a find the party has
+    // met before. Ours has no such history yet: identification is a per-item flag, so this starts empty.
+    void recordIdentifiedItem(uint32_t objectDescriptionId);
     void requestSpeech(size_t memberIndex, SpeechId speechId);
     // The Hum where the party is (world.yml hum, set on each map load): its nodes' QBits and shares, and the map's own
     // share if it has one (0: a null field). spellDamagePercentFor: the caster's share of a damage spell's damage
@@ -1280,6 +1286,8 @@ private:
     std::array<const std::vector<InventoryItem> *, ItemPouchCount> pouchStorages() const;
     std::unordered_set<uint64_t> m_chosenMm9RudeRows;
     std::unordered_set<uint32_t> m_teacherLedgers;
+    // Item types handled while already identified (the atlas names a find the party has met).
+    std::unordered_set<uint32_t> m_identifiedItemIds;
     std::unordered_set<uint64_t> m_explosiveMixes;
     std::vector<InventoryItem> m_waitingGivenItems;
     uint64_t m_dialogueEligibilityRevision = 1;
