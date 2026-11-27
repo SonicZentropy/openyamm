@@ -31,6 +31,14 @@ struct GenericActorDialogResolution
 
 void refreshGenericActorNpcRoster(EventRuntimeState &runtimeState, float gameMinutes);
 
+// Whether an NPC id belongs to the generated-NPC slot range (the town rosters the game creates at runtime).
+bool isGeneratedNpcSlot(uint32_t npcId);
+
+// The actor key of a generated NPC, when the roster still holds it for that slot on this map: the atlas names
+// who the party met rather than the slot, and the slot alone can identify somebody else on another map.
+const std::string *generatedNpcActorKey(const EventRuntimeState &state, uint32_t npcId,
+    const std::string &mapFileName, uint32_t actorGroup, uint32_t actorIndex);
+
 std::optional<GenericActorDialogResolution> resolveGenericActorDialog(
     const std::string &mapFileName,
     const std::string &actorName,

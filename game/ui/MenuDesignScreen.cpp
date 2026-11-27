@@ -323,7 +323,7 @@ std::vector<std::string> MenuDesignScreen::wrapParagraph(const std::string &para
 }
 
 void MenuDesignScreen::textInRect(const Rect &rect, const std::string &text, const std::string &font, float logicalSize,
-                                  uint32_t color, bool centered)
+                                  uint32_t color, bool centered, bool wrap, float *pMeasuredHeight)
 {
     const int faceHeight = std::max(1, fontHeight(font));
     float scale = designScale() * logicalSize / faceHeight;
@@ -375,6 +375,12 @@ void MenuDesignScreen::textInRect(const Rect &rect, const std::string &text, con
         const float x = centered ? rect.x + (rect.width - measureTextWidth(font, line, scale)) / 2 : rect.x;
         drawText(font, line, x, y, color, scale);
         y += lineHeight;
+    }
+
+    // How tall the text came out (pixels below rect.y), for a caller placing something under a wrapped block.
+    if (pMeasuredHeight != nullptr)
+    {
+        *pMeasuredHeight = y - rect.y;
     }
 }
 
@@ -522,7 +528,7 @@ MenuDesignScreen::Hotspot MenuDesignScreen::hotspot(const std::string &id, const
 }
 
 bool MenuDesignScreen::button(const std::string &id, const Rect &rect, const std::string &text, const std::string &name,
-                              bool enabled, bool selected, const std::string &font)
+                              bool enabled, bool selected, const std::string &font, const Rect *pIconRect)
 {
     const bool available = enabled && (!modalOpen() || m_drawingConfirmation);
     const Hotspot input = hotspot(id, rect, enabled);
@@ -538,6 +544,17 @@ bool MenuDesignScreen::button(const std::string &id, const Rect &rect, const std
     {
         outline(rect, 0xff8dc5e1u);
     }
+    if (pIconRect != nullptr)
+    {
+        // A mark inside the button (a map pin, a badge), already placed in pixels by the caller.
+        const float markX = pIconRect->x + pIconRect->width / 2;
+        const float markY = pIconRect->y + pIconRect->height / 2;
+        const float markRadius = std::max(2.0f, pIconRect->width / 2);
+        const uint32_t markColor = !enabled ? 0xff6b777au : hovered ? 0xffe8fbffu : 0xffa4d1e8u;
+        drawTextureColor(ArtRoot + "disk.png",
+            {markX - markRadius, markY - markRadius, markRadius * 2, markRadius * 2}, markColor);
+    }
+
     if (!text.empty())
     {
         Rect textRect = rect;

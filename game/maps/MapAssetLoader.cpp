@@ -4373,6 +4373,30 @@ bool ActorPreviewBillboardSet::drawsModel(int16_t monsterId) const
     return actorModels != nullptr && actorModels->bindsMonster(monsterId);
 }
 
+std::optional<DecorationTable> MapAssetLoader::loadDecorationTable(const Engine::AssetFileSystem &assetFileSystem)
+{
+    // The same two steps the full map load runs: read the rows, then let the table parse them. The active ruleset's
+    // patches are applied by the caller that owns the ruleset, so a reader with no ruleset gets the engine table.
+    std::vector<std::vector<std::string>> rows;
+    std::string error;
+
+    if (!loadDecorationTableRows(assetFileSystem, rows, error))
+    {
+        std::cerr << "Failed to load the decoration table: " << error << '\n';
+        return std::nullopt;
+    }
+
+    DecorationTable table;
+
+    if (!table.loadRows(rows))
+    {
+        std::cerr << "Failed to parse the decoration table\n";
+        return std::nullopt;
+    }
+
+    return table;
+}
+
 std::optional<MapAssetInfo> MapAssetLoader::load(
     const Engine::AssetFileSystem &assetFileSystem,
     const MapStatsEntry &map,

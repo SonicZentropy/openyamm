@@ -1357,6 +1357,46 @@ void MenuScreenBase::drawSolidRect(const Rect &rect, uint32_t colorAbgr)
     drawPixelsBgra("menu-solid-" + std::to_string(colorAbgr), 1, 1, pixel, rect);
 }
 
+void MenuScreenBase::drawLine(float x1, float y1, float x2, float y2, float thickness, uint32_t colorAbgr)
+{
+    // One solid rect per segment: an axis-aligned line is a single rect, a slope is stepped. Thin segments drawn as a
+    // rect keep this on the same pixel path as every other flat colour in the menus.
+    thickness = std::max(1.0f, thickness);
+    const float dx = x2 - x1;
+    const float dy = y2 - y1;
+    const float length = std::sqrt(dx * dx + dy * dy);
+
+    if (length <= 0.0f)
+    {
+        drawSolidRect({x1 - thickness / 2, y1 - thickness / 2, thickness, thickness}, colorAbgr);
+        return;
+    }
+
+    // Walk the longer axis in thickness-sized steps so no gap shows on a slope.
+    if (std::fabs(dx) >= std::fabs(dy))
+    {
+        const float step = dx >= 0.0f ? thickness : -thickness;
+
+        for (float x = x1; dx >= 0.0f ? x <= x2 : x >= x2; x += step)
+        {
+            const float t = (x - x1) / dx;
+            const float y = y1 + dy * t;
+            drawSolidRect({x - thickness / 2, y - thickness / 2, thickness, thickness}, colorAbgr);
+        }
+    }
+    else
+    {
+        const float step = dy >= 0.0f ? thickness : -thickness;
+
+        for (float y = y1; dy >= 0.0f ? y <= y2 : y >= y2; y += step)
+        {
+            const float t = (y - y1) / dy;
+            const float x = x1 + dx * t;
+            drawSolidRect({x - thickness / 2, y - thickness / 2, thickness, thickness}, colorAbgr);
+        }
+    }
+}
+
 void MenuScreenBase::drawEllipseOutline(const Rect &rect, float thickness, uint32_t colorAbgr)
 {
     constexpr int Segments = 128;

@@ -245,6 +245,9 @@ struct GameplayRuntimeActorState
     bool heldItemsHidden = false;
     bool isDead = false;
     bool isInvisible = false;
+    // Which unique name the actor's monster row carries (0: none, -1: not known). The atlas records what the
+    // party met under the name it saw, rather than the row's generic one.
+    int32_t uniqueNameIndex = -1;
     bool hostileToParty = false;
     bool hasDetectedParty = false;
     bool combatTargetingParty = false;

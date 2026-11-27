@@ -103,6 +103,11 @@ public:
         uint32_t npcId,
         const std::unordered_map<uint32_t, uint32_t> *pTopicOverrides = nullptr
     ) const;
+    // Just the ids of getTopicsForNpc, for callers that record which topics an NPC offers.
+    std::vector<uint32_t> getTopicIdsForNpc(
+        uint32_t npcId,
+        const std::unordered_map<uint32_t, uint32_t> *pTopicOverrides = nullptr
+    ) const;
     std::vector<uint32_t> getNpcIdsForHouse(
         uint32_t houseId,
         const std::unordered_map<uint32_t, uint32_t> *pHouseOverrides = nullptr

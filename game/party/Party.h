@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/audio/SoundIds.h"
+#include <map>
 #include "game/audio/SoundRef.h"
 #include "game/gameplay/NpcFollowerTypes.h"
 #include "game/items/ItemEnchantTables.h"
@@ -739,6 +740,16 @@ public:
     // Which item types the party has handled already identified, so the atlas can name a find the party has
     // met before. Ours has no such history yet: identification is a per-item flag, so this starts empty.
     void recordIdentifiedItem(uint32_t objectDescriptionId);
+    // Whether the party has handled this item type while it was identified. The store is filled by
+    // recordIdentifiedItem; until the identify path calls it, this answers false for everything.
+    bool hasIdentifiedItem(uint32_t objectDescriptionId) const;
+    // How many of each carried item the party holds, by object description id, for the atlas's site records.
+    // Ordered by id and 64-bit: WorldSiteValueSnapshot stores it as an ordered map, and a party can carry
+    // more than four billion of something in a stack across its members in principle.
+    std::map<uint32_t, uint64_t> carriedItemQuantities() const;
+    // The campaign's side of these: event variables and Arcomage wins are campaign state, not party state.
+    int32_t eventVariableValue(uint16_t variableId) const;
+    bool hasArcomageWinAt(uint32_t houseId) const;
     void requestSpeech(size_t memberIndex, SpeechId speechId);
     // The Hum where the party is (world.yml hum, set on each map load): its nodes' QBits and shares, and the map's own
     // share if it has one (0: a null field). spellDamagePercentFor: the caster's share of a damage spell's damage

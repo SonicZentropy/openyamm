@@ -726,6 +726,23 @@ std::vector<NpcDialogTable::ResolvedTopic> NpcDialogTable::getTopicsForNpc(
     return resolvedTopics;
 }
 
+std::vector<uint32_t> NpcDialogTable::getTopicIdsForNpc(
+    uint32_t npcId,
+    const std::unordered_map<uint32_t, uint32_t> *pTopicOverrides) const
+{
+    const std::vector<ResolvedTopic> resolved = getTopicsForNpc(npcId, pTopicOverrides);
+    std::vector<uint32_t> ids;
+    ids.reserve(resolved.size());
+
+    for (const ResolvedTopic &topic : resolved)
+    {
+        ids.push_back(topic.id);
+    }
+
+    return ids;
+}
+
+
 std::optional<std::string> NpcDialogTable::getText(uint32_t textId) const
 {
     const std::unordered_map<uint32_t, std::string>::const_iterator textIt = m_texts.find(textId);
