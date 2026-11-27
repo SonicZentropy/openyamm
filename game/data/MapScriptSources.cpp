@@ -102,6 +102,17 @@ bool isLuaMapOverlayFileName(const std::string &entryName, const std::string &ba
         return false;
     }
 
+#ifndef OPENYAMM_WITH_ATLAS
+    // The Atlas ships generated reference tables - Global_00_autonote_refs.lua, out01_00_site_refs.lua and their
+    // siblings - whose whole job is to call the atlas registration API. Without the Atlas they call functions
+    // this engine does not have, and one nil call fails the script that carries it: the global program, or a
+    // map's, which a player meets as a save or a map that will not load. Only a build with that API loads them.
+    if (lowerEntryName.starts_with("global_00_") || lowerEntryName.find("_00_") != std::string::npos)
+    {
+        return false;
+    }
+#endif
+
     return lowerEntryName.starts_with(lowerBaseName + "_")
         || lowerEntryName == lowerBaseName + ".fixup.lua";
 }
@@ -153,10 +164,12 @@ std::vector<std::string> buildLuaGlobalScriptOverlayPathCandidates(
     {
         for (const std::string &entryName : assetFileSystem.enumerate(directory))
         {
-            if (isLuaMapOverlayFileName(entryName, "Global"))
+            if (!isLuaMapOverlayFileName(entryName, "Global"))
             {
-                candidates.push_back(directory + "/" + entryName);
+                continue;
             }
+
+            candidates.push_back(directory + "/" + entryName);
         }
     }
 
