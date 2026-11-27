@@ -180,6 +180,20 @@ whatever the toggle says, Standard rules still never home at all, and a monster 
 modifier keeps leading its target either way. Savings: the field is saved behind `SaveVersionEnemyHoming` (203),
 so a save from before it reads as off and still loads.
 
+### Enemy homing's co-op authority is the host
+
+Files: `game/indoor/IndoorWorldRuntime.h/.cpp`, `game/outdoor/OutdoorWorldRuntime.h/.cpp`.
+
+The enemy-homing toggle from the entry above is per-party preference, so a co-op guest carrying its own world
+copy could resolve a monster's missile lock from its own copy of it. The world's runtime now resolves that lock
+through `monsterMissileHomingLockRate`, which honours a lock a co-op host decided on the runtime via
+`setMonsterMissileHomingLockRate` and otherwise falls back to the acting party's combat rules, which during the
+world's AI updates are the host's party. The host publishes the lock it decides while attaching a monster's
+missile, so a guest replica steers with the host's enemy-homing rather than its own copy of the preference.
+
+Steering itself was already host-owned - the homing a guest steers with arrives on the projectile from the host - so
+the gap was in who resolved the lock, and that is what this closes. No ruleset, settings or save change.
+
 ### Divine Intervention ages the caster
 
 Files: `game/party/PartySpellSystem.cpp`, `tests/SpellRegressionTests.cpp`.

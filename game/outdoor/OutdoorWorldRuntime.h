@@ -1550,6 +1550,11 @@ private:
     // A monster's missile homes: a true_aim monster's at its target, the rules' cone at the party (MAW).
     void attachTrueAim(uint32_t firstProjectileId, const MapActorState &actor, ActorAiTargetKind targetKind,
         size_t targetActorIndex, uint32_t spellId);
+    // The lock a monster's missile takes while aiming at the party, as the rules decided it, or as a co-op host
+    // decided it on this runtime, which then steers with the host's enemy-homing rather than its own copy of it.
+    float monsterMissileHomingLockRate(uint32_t spellId) const;
+    // The co-op host sets the lock it decided on this runtime, which steers with it.
+    void setMonsterMissileHomingLockRate(bool valid, float lockRate);
     // One step of a homing projectile toward its target's current position; true when it is to expire.
     bool steerOutdoorHomingProjectile(ProjectileState &projectile, float deltaSeconds, float partyX, float partyY,
         float partyZ);
@@ -1889,6 +1894,10 @@ private:
     const ItemTable *m_pItemTable = nullptr;
     Party *m_pParty = nullptr;
     OutdoorPartyRuntime *m_pPartyRuntime = nullptr;
+    // The enemy-missile homing lock a co-op host decided on this runtime, if any (MAW's monsterMissileHomingLockRate);
+    // -1 means the acting party's combat rules decide it.
+    bool m_enemyMissileHomingLockOverrideValid = false;
+    float m_enemyMissileHomingLockOverride = -1.0f;
     const Party *missileParty(const GameplayProjectileService::ProjectileState &projectile) const;
     // That player's party in this map: the world's own for the local player, a guest's for its player.
     Party *playerParty(PlayerId player) const;

@@ -14577,6 +14577,24 @@ void IndoorWorldRuntime::applyIndoorMeteorShowerRule(ActorAiFrameFacts &facts) c
     }
 }
 
+float IndoorWorldRuntime::monsterMissileHomingLockRate(uint32_t spellId) const
+{
+    // The lock a monster's missile takes while aiming at the party, as the rules decided it, or as a co-op host
+    // decided it on this runtime, which then steers with the host's enemy-homing rather than its own copy of it.
+    if (m_enemyMissileHomingLockOverrideValid)
+    {
+        return m_enemyMissileHomingLockOverride;
+    }
+
+    return gameRulesFor(m_pParty).combat.monsterMissileHomingLockRate(spellId);
+}
+
+void IndoorWorldRuntime::setMonsterMissileHomingLockRate(bool valid, float lockRate)
+{
+    m_enemyMissileHomingLockOverrideValid = valid;
+    m_enemyMissileHomingLockOverride = lockRate;
+}
+
 void IndoorWorldRuntime::attachTrueAim(
     uint32_t firstProjectileId,
     const MapActorAiState &source,
@@ -14596,7 +14614,15 @@ void IndoorWorldRuntime::attachTrueAim(
     // Without true aim, the rules may let missiles at the party keep their aim while it moves slowly (MAW).
     if (pModifiers == nullptr || !pModifiers->trueAim)
     {
-        const float lockRate = gameRulesFor(m_pParty).combat.monsterMissileHomingLockRate(spellId);
+        float lockRate = monsterMissileHomingLockRate(spellId);
+
+        // A co-op host is the authority for the enemy's homing, so it decides the lock its own missiles steer with;
+        // a guest replica's runtime takes that host's lock rather than its own copy of the preference.
+        if (!m_replica)
+        {
+            m_enemyMissileHomingLockOverrideValid = true;
+            m_enemyMissileHomingLockOverride = lockRate;
+        }
 
         if (lockRate > 0.0f && targetKind == ActorAiTargetKind::Party)
         {
