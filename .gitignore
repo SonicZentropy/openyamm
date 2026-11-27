@@ -1,4 +1,5 @@
 /build/
+/build-atlas/
 /build-vulkan/
 /build-gprof/
 /build-prof/
