@@ -2761,9 +2761,12 @@ GameplayInteractionController::updateWorldInteractionFrame(
             .updateTickNanoseconds = currentTickNanoseconds,
         };
 
-    result.hover = updateHoverState(standardHoverInput, pWorldRuntime);
+    if (input.refreshWorldHover)
+    {
+        result.hover = updateHoverState(standardHoverInput, pWorldRuntime);
+    }
 
-    if (runtime.settingsSnapshot().contextActionPopup && pWorldRuntime != nullptr)
+    if (runtime.settingsSnapshot().contextActionPopup && pWorldRuntime != nullptr && input.refreshWorldHover)
     {
         GameplayWorldHit contextActionHit = {};
         std::optional<std::string> contextActionEventStatusText;
@@ -2825,7 +2828,7 @@ GameplayInteractionController::updateWorldInteractionFrame(
             }
         }
     }
-    else
+    else if (!runtime.settingsSnapshot().contextActionPopup)
     {
         runtime.clearContextActionState();
     }
@@ -2995,7 +2998,17 @@ GameplayInteractionController::updateWorldInteractionFrame(
                 .hasReadyMember = hasReadyMember,
                 .turnBased = runtime.turnBasedCombatRuntime().active(),
                 .fastRepeat = runtime.settingsSnapshot().fastAttackRepeat,
+                // Asked only while the key is held: a scan of the members, nothing more.
+                .quickRecoveryMember = worldAttackPressed && pParty != nullptr
+                    ? pParty->quickRecoveryReadyMember(GameplayActionController::HeldActionRepeatDebounceSeconds)
+                    : std::nullopt,
             });
+
+    // A quick member's own attack between the repeats (the user, 2026-11-26): it is the one who acts.
+    if (attackActionDecision.quickRecoveryMember && pWorldRuntime != nullptr && pWorldRuntime->party() != nullptr)
+    {
+        pWorldRuntime->party()->setActiveMemberIndex(*attackActionDecision.quickRecoveryMember);
+    }
 
     const auto runPartyAttack = [&](const GameplayActionController::AttackActionDecision &decision, bool swingShown)
     {

@@ -7,6 +7,7 @@
 #include "game/gameplay/GameMechanics.h"
 #include "game/gameplay/MonsterSpellSupport.h"
 #include "game/items/ItemEnchantRuntime.h"
+#include "game/maps/MapRuntimeRestrictions.h"
 #include "game/party/Party.h"
 #include "game/SpriteObjectDefs.h"
 #include "game/party/SkillData.h"
@@ -622,6 +623,17 @@ GameplayProjectileService::ProjectileSpawnResult GameplayProjectileService::spaw
     projectile.z = request.sourceZ + directionZ * spawnForwardOffset;
     float speed = request.definition.speed;
     projectile.lifetimeTicks = request.definition.lifetimeTicks;
+
+    if (!request.eventMissile && request.speedMultiplier > 1.0f)
+    {
+        speed *= request.speedMultiplier;
+
+        if (projectile.lifetimeTicks > 0)
+        {
+            projectile.lifetimeTicks = std::max<uint32_t>(
+                1, uint32_t(std::ceil(float(projectile.lifetimeTicks) / request.speedMultiplier)));
+        }
+    }
 
     if (request.eventMissile)
     {
@@ -1667,9 +1679,24 @@ int GameplayProjectileService::resolveProjectilePartyImpactDamage(
 
     if (input.eventSource)
     {
-        // An event's missile carries its own damage; an event's spell rolls the spell's.
+        // An event's missile carries its own damage; an event's spell rolls the spell's, at the map's share (D-193).
         return input.spellId == 0 ? std::max(0, input.projectileDamage)
-                                  : resolveEventProjectileDamage(input.spellId, input.skillLevel);
+                                  : MapRuntimeRestrictions::scaledSpellDamage(
+                                      resolveEventProjectileDamage(input.spellId, input.skillLevel),
+                                      input.spellDamagePercent);
+    }
+
+    // Every monster spell's damage, to the party or to another actor, comes through here: the map's share applies once.
+    const bool monsterSpell = input.sourceKind == ProjectileState::SourceKind::Actor
+        && (input.monsterAbility == MonsterAttackAbility::Spell1
+            || input.monsterAbility == MonsterAttackAbility::Spell2);
+
+    if (monsterSpell && input.spellDamagePercent != 100)
+    {
+        ProjectilePartyImpactDamageInput fullInput = input;
+        fullInput.spellDamagePercent = 100;
+        return MapRuntimeRestrictions::scaledSpellDamage(
+            resolveProjectilePartyImpactDamage(fullInput), input.spellDamagePercent);
     }
 
     if (input.sourceKind == ProjectileState::SourceKind::Actor && input.projectileDamage > 0)
@@ -1716,14 +1743,15 @@ int GameplayProjectileService::partyWorldSpellDamage(
     int spellId,
     uint32_t skillLevel,
     uint32_t skillMastery,
-    int trapRoll)
+    int trapRoll,
+    int mapSpellDamagePercent)
 {
     const Character *pCaster = pParty != nullptr ? pParty->member(sourcePartyMemberIndex) : nullptr;
     const SpellEntry *pSpell = pSpellTable != nullptr ? pSpellTable->findById(spellId) : nullptr;
 
     if (pCaster == nullptr || pSpell == nullptr)
     {
-        return trapRoll;
+        return MapRuntimeRestrictions::scaledSpellDamage(trapRoll, mapSpellDamagePercent);
     }
 
     CharacterSpellCast cast;
@@ -1735,7 +1763,8 @@ int GameplayProjectileService::partyWorldSpellDamage(
     cast.mastery = SkillMastery(skillMastery);
     cast.skillLevel = skillLevel;
     cast.partyCount = int(std::max<size_t>(1, pParty->members().size()));
-    return pParty->rules().combat.worldSpellDamage(cast).value_or(trapRoll);
+    return MapRuntimeRestrictions::scaledSpellDamage(
+        pParty->rules().combat.worldSpellDamage(cast).value_or(trapRoll), mapSpellDamagePercent);
 }
 
 int GameplayProjectileService::resolvePartyProjectileDamageMultiplier(
@@ -3028,6 +3057,8 @@ PartyMissileSource GameplayProjectileService::partyMissileSource(
         // The flight from where it left to where it is now, at the monster (a solo run's Long Shot).
         source.flightDistance = std::hypot(projectile.x - projectile.sourceX, projectile.y - projectile.sourceY,
             projectile.z - projectile.sourceZ);
+        source.carnageArrow = projectile.spellId == 0 && projectile.explosionRadius > 0.0f
+            && projectile.damageType == CombatDamageType::Fire;
     }
 
     return source;

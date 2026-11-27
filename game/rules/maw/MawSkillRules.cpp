@@ -1,4 +1,5 @@
 #include "game/rules/maw/MawSkillRules.h"
+#include "game/tables/ItemTable.h"
 #include "engine/Localization.h"
 
 #include "game/gameplay/GameMechanics.h"
@@ -366,7 +367,8 @@ bool MawSkillRules::resetSkills(Character &character) const
     {
         const std::string canonical = canonicalSkillName(skill.name);
 
-        if (skill.level == 0 || isTechnologySkill(canonical))
+        // Taught-only skills (technology, Implants) keep their levels through a respec and refund nothing.
+        if (skill.level == 0 || isTaughtOnlySkill(canonical))
         {
             continue;
         }
@@ -737,9 +739,11 @@ SkillTooltipText MawSkillRules::skillTooltip(
         {
             armorItems = "\n\n"
                 + Engine::tr("Current Armor Class from items: <value>{items}</>\nBonus Armor Class: <value>{armor}</>\n"
-                             "Bonus resistances: <value>{resistances}</>",
+                             "Bonus resistances: <value>{resistances}</>\n"
+                             "Bonus to the items' own resistances: <value>+{percent} %</>",
                     {{"items", number(mawRound(armor.pieces))}, {"armor", number(armor.bodySkillArmor)},
-                        {"resistances", number(armor.bodySkillResistance)}});
+                        {"resistances", number(armor.bodySkillResistance)},
+                        {"percent", number(mawRound(armor.bodySkillResistanceShare * 100))}});
         }
         else if (canonicalSkill == "Shield" && armor.shield > 0)
         {
@@ -788,10 +792,7 @@ SkillTooltipText MawSkillRules::skillTooltip(
         }
     }
 
-    const RulesetChallengeMode mode = m_rules.options().challengeMode;
-    values["supreme_level"] = mode == RulesetChallengeMode::BeyondMadness ? 70
-        : mode == RulesetChallengeMode::RoadToInsanity                    ? 50
-                                                                           : 30;
+    values["supreme_level"] = int(mawSupremeArmsmasterLevel(m_rules.options().challengeMode));
     const auto state = [](bool off)
     {
         return Engine::tr(off ? "<bad>Currently disabled</>" : "<good>Currently enabled</>");
@@ -1642,6 +1643,16 @@ uint32_t MawSkillRules::masteryRequiredLevel(const std::string &canonicalSkill, 
     }
 
     return mawMasteryRequiredLevel(skillMode(), mastery);
+}
+
+float MawSkillRules::implantEvolveFactor() const
+{
+    return float(m_rules.mapLevels().implantScale().evolveFactor);
+}
+
+const ImplantShare &MawSkillRules::implantShare(const ImplantComponent &component) const
+{
+    return component.maw;
 }
 
 SkillMastery MawSkillRules::masteryCap(

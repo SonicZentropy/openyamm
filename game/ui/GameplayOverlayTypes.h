@@ -303,6 +303,10 @@ struct GameplayMinimapState
     float worldMaxX = 32768.0f;
     float worldMinY = -32768.0f;
     float worldMaxY = 32768.0f;
+    // The outdoor journal reveal mask: cells per side over the terrain frame's half extent (88 over 32768 on a
+    // classic map; an ODM v2 map keeps the cell size).
+    int revealSide = 88;
+    float revealHalfExtent = 32768.0f;
     bool flipU = false;
     bool flipV = true;
     bool revealEntireMap = false;
@@ -433,14 +437,19 @@ struct GameplayTownPortalContinent
     std::string label;
     std::string backgroundTextureName;
     std::vector<GameplayTownPortalDestination> destinations;
+    // The Web of Worlds page (the star chart, GameplayWebOfWorlds), always the last; no destinations of its own.
+    bool webOfWorlds = false;
 };
+
+inline constexpr const char *WebOfWorldsTownPortalGroupName = "WebOfWorlds";
 
 // The Town Portal screen's continent buttons, `TownPortalContinentButton1`, `...2` and on in town_portal.yml, one per
 // continent in GameplayUiRuntime's order, as many as the layout has; a continent with no unlocked town shows its map
 // with nothing to choose.
-inline std::string townPortalContinentButtonId(size_t slot)
+// The Web of Worlds layout uses TownPortalCompactButton1, TownPortalCompactButton2, etc. beside TownPortalWebButton.
+inline std::string townPortalContinentButtonId(size_t slot, bool compact = false)
 {
-    return "TownPortalContinentButton" + std::to_string(slot + 1);
+    return (compact ? "TownPortalCompactButton" : "TownPortalContinentButton") + std::to_string(slot + 1);
 }
 
 enum class GameplayUtilitySpellPointerTargetType
@@ -449,6 +458,9 @@ enum class GameplayUtilitySpellPointerTargetType
     Close,
     TownPortalDestination,
     TownPortalContinent,
+    // The Town Portal's Web of Worlds tab, and a target on its chart (GameplayWebOfWorlds::pointerTarget).
+    TownPortalWebTab,
+    WebOfWorlds,
     LloydSetTab,
     LloydRecallTab,
     LloydSlot,
@@ -485,6 +497,8 @@ enum class GameplayCharacterPointerTargetType
     BagOverviewItem,
     BagOverviewCell,
     MagnifyButton,
+    // Hesper's implants overlay toggle beside the magnifier (a character with Implants or an implant).
+    ImplantsButton,
     AdventurersInnHireButton,
     AdventurersInnScrollUpButton,
     AdventurersInnScrollDownButton,
@@ -498,8 +512,10 @@ enum class GameplayCharacterPointerTargetType
     InventoryCell,
     EquipmentSlot,
     DollPanel,
-    // An implant socket of the Augment row (implantSocket).
-    ImplantSocket
+    // An implant socket of the implants overlay (implantSocket: an ImplantSocket), and the rest of the open overlay
+    // under a held item (it goes to that implant's own socket).
+    ImplantSocket,
+    ImplantsPanel
 };
 
 struct GameplayCharacterPointerTarget

@@ -462,6 +462,8 @@ private:
         uint32_t runClip = UINT32_MAX;
         // actors.yml `animation.sprint`: optional longer-strided clip for speeds the run would only play too fast.
         uint32_t sprintClip = UINT32_MAX;
+        // A mounted actor holds its placement yaw and turns this joint with its gameplay heading.
+        std::optional<uint32_t> traverseNode;
         // actors.yml `animation.look`: nodes, root to tip (neck, head), that share a turn toward the party's eyes over
         // the clip, and the turn's limits in radians. Empty when the model does not look.
         std::vector<uint32_t> lookNodes;
@@ -556,6 +558,9 @@ private:
         // and upright hover). `animation.death_blend_seconds`: blend into the death clip (default none).
         float blendSeconds = -1.0f;
         float deathBlendSeconds = 0.0f;
+        // actors.yml `death_rate`: playback rate of the death clip relative to authored (default 1), for a clip
+        // authored slower than the game's deaths; its clip events, sounds and the corpse's Dead clip follow it.
+        float deathRate = 1.0f;
         std::shared_ptr<const std::vector<float>> upperBodyMask;
         // The sockets named `eye_left` and `eye_right`, lit with eyeColorAbgr; missing eyes have no glow.
         std::array<std::optional<Socket>, 2> eyes;
@@ -641,6 +646,7 @@ private:
         // Current head look relative to the body's facing (radians), eased toward the party on its own clock.
         float lookYaw = 0.0f;
         float lookPitch = 0.0f;
+        float traverseYaw = 0.0f;
         float lookClock = 0.0f;
         bool lookStarted = false;
         // A marked action (ActionEvent) in progress: its clip, marker, wind-up length (the native action up to the
@@ -810,8 +816,21 @@ private:
         // later); empty for the body's middle.
         std::string socket;
         float scale = 1.0f;
+        // Above 0 for a timed effect: its scale at the end, reached evenly over totalSeconds.
+        float endScale = 0.0f;
         bool timed = false;
         float remainingSeconds = 0.0f;
+        float totalSeconds = 0.0f;
+        // The scale drawn now.
+        float currentScale() const
+        {
+            if (endScale <= 0.0f || totalSeconds <= 0.0f)
+            {
+                return scale;
+            }
+            const float share = 1.0f - remainingSeconds / totalSeconds;
+            return scale + (endScale - scale) * (share < 0.0f ? 0.0f : share > 1.0f ? 1.0f : share);
+        }
     };
     std::vector<ScriptedActorEffect> m_scriptedActorEffects;
     // Where a scripted actor effect is now; empty when its actor is gone.
@@ -832,7 +851,7 @@ private:
     // Colour, glow and effect of a charge that just started (chargeResolved), from the projectile it will release.
     void resolveActorCharge(ActorModelInstance &model) const;
     // talking: the actor is the party's dialogue partner (an MM9 one looks at the party only then or when it holds it).
-    void updateActorLook(ActorModelInstance &model, const GameplayRuntimeActorState &state,
+    bool updateActorLook(ActorModelInstance &model, const GameplayRuntimeActorState &state,
         const IGameplayWorldRuntime &world, float scale, float partyDistance, float deltaSeconds, bool canLook,
         bool talking);
     // The frame syncActorModels is about to sample, for the animation trace: a crossfade starts when sampleBlended

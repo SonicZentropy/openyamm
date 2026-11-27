@@ -3565,20 +3565,20 @@ std::optional<std::vector<uint8_t>> buildOutdoorLandMask(
     const std::array<bool, 256> shallow = shallowLiquidTiles(*tileDescriptors, pLiquidTable);
 
     std::vector<uint8_t> landMask(
-        static_cast<size_t>(OutdoorMapData::TerrainWidth - 1) * static_cast<size_t>(OutdoorMapData::TerrainHeight - 1),
+        static_cast<size_t>(outdoorMapData.terrainSide - 1) * static_cast<size_t>(outdoorMapData.terrainSide - 1),
         0
     );
 
-    for (int gridY = 0; gridY < (OutdoorMapData::TerrainHeight - 1); ++gridY)
+    for (int gridY = 0; gridY < (outdoorMapData.terrainSide - 1); ++gridY)
     {
-        for (int gridX = 0; gridX < (OutdoorMapData::TerrainWidth - 1); ++gridX)
+        for (int gridX = 0; gridX < (outdoorMapData.terrainSide - 1); ++gridX)
         {
             const size_t tileMapIndex =
-                static_cast<size_t>(gridY * OutdoorMapData::TerrainWidth + gridX);
+                static_cast<size_t>(gridY * outdoorMapData.terrainSide + gridX);
             const uint8_t rawTileId = outdoorMapData.tileMap[tileMapIndex];
             const bool isWaterTile =
                 hasTerrainTileFlag((*tileDescriptors)[rawTileId], TerrainTileFlagWater) && !shallow[rawTileId];
-            landMask[static_cast<size_t>(gridY * (OutdoorMapData::TerrainWidth - 1) + gridX)] = isWaterTile ? 0 : 1;
+            landMask[static_cast<size_t>(gridY * (outdoorMapData.terrainSide - 1) + gridX)] = isWaterTile ? 0 : 1;
         }
     }
 
@@ -3599,19 +3599,19 @@ std::optional<std::vector<uint32_t>> buildOutdoorTileColors(
     }
 
     std::vector<uint32_t> tileColors(
-        static_cast<size_t>(OutdoorMapData::TerrainWidth - 1) * static_cast<size_t>(OutdoorMapData::TerrainHeight - 1),
+        static_cast<size_t>(outdoorMapData.terrainSide - 1) * static_cast<size_t>(outdoorMapData.terrainSide - 1),
         makeAbgr(96, 96, 96)
     );
 
-    for (int gridY = 0; gridY < (OutdoorMapData::TerrainHeight - 1); ++gridY)
+    for (int gridY = 0; gridY < (outdoorMapData.terrainSide - 1); ++gridY)
     {
-        for (int gridX = 0; gridX < (OutdoorMapData::TerrainWidth - 1); ++gridX)
+        for (int gridX = 0; gridX < (outdoorMapData.terrainSide - 1); ++gridX)
         {
             const size_t tileMapIndex =
-                static_cast<size_t>(gridY * OutdoorMapData::TerrainWidth + gridX);
+                static_cast<size_t>(gridY * outdoorMapData.terrainSide + gridX);
             const uint8_t rawTileId = outdoorMapData.tileMap[tileMapIndex];
             const std::string &textureName = (*tileDescriptors)[rawTileId].textureName;
-            tileColors[static_cast<size_t>(gridY * (OutdoorMapData::TerrainWidth - 1) + gridX)] =
+            tileColors[static_cast<size_t>(gridY * (outdoorMapData.terrainSide - 1) + gridX)] =
                 colorFromTextureName(textureName);
         }
     }
@@ -3714,6 +3714,9 @@ OutdoorBitmapTexture liquidFaceTexture(const std::string &textureName, const Liq
     texture.physicalHeight = PlaceholderSize;
     texture.liquid = liquid.kind;
     texture.waterColorAbgr = liquidFaceColorAbgr(liquid);
+    texture.lavaPatternScale = liquid.lavaPatternScale;
+    texture.lavaCrust = liquid.lavaCrust;
+    texture.lavaTinted = liquid.lavaTinted;
     const std::array<uint8_t, 4> bgra = {
         uint8_t(liquid.colorAbgr >> 16), uint8_t(liquid.colorAbgr >> 8), uint8_t(liquid.colorAbgr), 255};
     for (int pixel = 0; pixel < PlaceholderSize * PlaceholderSize; ++pixel)

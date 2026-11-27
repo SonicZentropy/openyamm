@@ -239,6 +239,7 @@ public:
         // The monster that last hit it; it fights that one back (not saved).
         std::optional<uint32_t> lastActorAttackerId;
         int16_t monsterId = 0;
+        bool anchored = false; // From current monster modifiers, including when loading a saved actor.
         int16_t npcId = 0;
         int32_t mm9RudeId = 0;
         bool usesMm9ActorRules = false;
@@ -258,6 +259,8 @@ public:
         std::string displayName;
         uint32_t uniqueNameId = 0;
         bool spawnedAtRuntime = false;
+        // The original heading of a runtime spawn. A map placement keeps its heading in MapDeltaActor.
+        float spawnYawRadians = 0.0f;
         // A runtime spawn's MM9 placement (an arena's mm9_ai, a death spawn's ScriptParams 1); a map actor's is the
         // map's (MapDeltaActor::mm9Ai, OutdoorWorldRuntime::mm9Placement).
         std::optional<Mm9AiPlacementRecord> mm9Ai;
@@ -758,6 +761,8 @@ public:
     bool allowsTownPortal() const override;
     bool allowsRest() const override;
     bool allowsSpellcasting() const override;
+    bool allowsMonsterSpellcasting() const override;
+    int spellDamagePercent() const override;
     Snapshot snapshot() const;
     void restoreSnapshot(const Snapshot &snapshot);
     void stampLastVisitTime();
@@ -784,6 +789,7 @@ public:
         std::optional<GameplayChestViewState> chestView,
         std::optional<GameplayCorpseViewState> corpseView) override;
     void setReplicaGameMinutes(float gameMinutes) override;
+    void applyReplicaMechanisms(std::unordered_map<uint32_t, RuntimeMechanismState> mechanisms) override;
     std::optional<GameplayPlayerBody> takeActingBodyOrder() override;
     std::vector<std::vector<uint8_t>> takeReplicaWorldCalls() override;
     void setReplicaDryRun(bool dryRun) override;
@@ -844,6 +850,7 @@ public:
     bool setMm9ActorCanReceiveDamage(size_t actorIndex, bool canReceiveDamage) override;
     bool isMapActorHostile(size_t actorIndex) const override;
     bool isMapActorDead(size_t actorIndex) const override;
+    bool mapActorHp(size_t actorIndex, int &hp, int &maxHp) const override;
     bool reviveMapActor(size_t actorIndex) override;
     bool isMapActorWithinPartyDistance(size_t actorIndex, float distance) const override;
     bool searchLootProp(const std::string &sourceId) override;
@@ -903,7 +910,7 @@ public:
     // hitReaction false: no flinch and no knockback (IGameplayWorldRuntime::applyPartyAttackMeleeDamage).
     bool applyPartyAttackToMapActor(size_t actorIndex, int damage, float partyX, float partyY, float partyZ,
         ShieldAttackTier shieldTier = ShieldAttackTier::Physical, const ShieldHitModifiers &shieldModifiers = {},
-        bool critical = false, bool hitReaction = true);
+        bool critical = false, bool hitReaction = true, bool melee = false);
     bool applyPartyAttackMeleeDamage(
         size_t actorIndex,
         int damage,
@@ -1166,6 +1173,11 @@ public:
     void advanceTurnBasedWorldTime(float seconds) override;
     void setGameSpeed(float speed) override;
     void setTurnBasedActorMode(ActorTurnBasedMode mode) override;
+    ActorTurnBasedMode turnBasedActorMode() const override
+    {
+        return m_turnBasedActorFacts.mode;
+    }
+    std::optional<float> eventFloorHeight(float x, float y, std::optional<float> z) const override;
     void grantTurnBasedActorAction(size_t actorIndex) override;
     bool turnBasedActorActionGrantPending() const override;
     int turnBasedActorRecoveryTicks(size_t actorIndex) const override;
@@ -1189,6 +1201,8 @@ public:
         uint16_t eventId,
         size_t &previousMessageCount,
         std::optional<uint8_t> continueStep = std::nullopt) override;
+    // evt.CallMapHook's requests: each runs the map's event titled "hook:<name>" (none: nothing).
+    void runMapHookRequests();
     bool executeMapEvent(
         uint16_t eventId,
         size_t &previousMessageCount,
@@ -1320,6 +1334,7 @@ public:
     }
     bool chargeActor(size_t actorIndex) override;
     bool frenzyActor(size_t actorIndex) override;
+    bool detonateActor(size_t actorIndex) override;
     std::optional<GameplayChargeCounts> chargeCounts() const override;
     // Moves a living actor to (x, y) for a blink or a charge's step when the spot is free: a floor within
     // maxHeightChange of its own (no water or steep slope for walkers), no wall, decoration, other actor or the party
@@ -1510,11 +1525,14 @@ private:
         uint32_t sourceActorId,
         ShieldAttackTier shieldTier,
         bool emitAudio = true,
-        bool allowZeroDamageHit = false);
+        bool allowZeroDamageHit = false,
+        bool melee = false);
     // Energy shields: regeneration and presentation per actor step, and the QBit-switched relations of the world
     // add-on (MonsterRelationAddOns) applied to the map's actors whenever they change and after every load.
     void updateActorShields(float deltaSeconds);
     void refreshConditionalMonsterRelations();
+    // weather.yml's until_qbit chain of this map: re-resolved after events (a QBit the story just set), never per frame.
+    void refreshStoryWeather();
     // A hit through the actor's shield (GameplayActorShields::applyHit), the ripple at the source's side of the body.
     GameplayActorShieldHit applyActorShieldHit(size_t actorIndex, int damage, ShieldAttackTier shieldTier,
         float sourceX, float sourceY, float sourceZ, const ShieldHitModifiers &shieldModifiers = {});
@@ -1526,6 +1544,9 @@ private:
     GameplayActorModifiers::ChargeWorld chargeWorld();
     GameplayActorModifiers::ChargeActorFacts chargeActorFacts(size_t actorIndex) const;
     void handleChargeEvent(const GameplayActorModifiers::ChargeEvent &event);
+    // Before the AI each fixed actor step: detonations' charges and blasts (MonsterModifierSet::detonate).
+    void updateActorDetonations(float deltaSeconds);
+    void handleDetonateEvent(const GameplayActorModifiers::DetonateEvent &event);
     // A monster's missile homes: a true_aim monster's at its target, the rules' cone at the party (MAW).
     void attachTrueAim(uint32_t firstProjectileId, const MapActorState &actor, ActorAiTargetKind targetKind,
         size_t targetActorIndex, uint32_t spellId);
@@ -1572,7 +1593,8 @@ private:
         bool positional = true,
         SoundScope soundScope = SoundScope::Engine);
     void pushOutdoorMonsterSound(size_t actorIndex, uint32_t soundId, const char *pReason);
-    bool beginMapActorHitReaction(size_t actorIndex, bool force = false, bool emitAudio = true);
+    // melee: a blow, the party's or a monster's, which the rules' hit-reaction gate always lets through.
+    bool beginMapActorHitReaction(size_t actorIndex, bool force = false, bool emitAudio = true, bool melee = false);
     // A hit on an MM9 walker (ActorMm9WorldFacts): its attacker (the party, or the actor at attackerActorIndex), the
     // largest hit and the count its AI reacts to. Nothing for any other actor.
     void noteMm9ActorHit(size_t actorIndex, ActorAiTargetKind attackerKind, size_t attackerActorIndex, int damage);

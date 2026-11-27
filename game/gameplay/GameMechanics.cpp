@@ -38,6 +38,9 @@ constexpr const char *ScatterBlasterContentFlag = "ScatterBlaster";
 constexpr uint8_t ScatterBlasterProjectileCount = 7;
 constexpr float ScatterBlasterSpreadArcRadians = 3.14159265358979323846f / 3.0f;
 constexpr int ScatterBlasterExtraRecoveryTicks = 20;
+// Blasters flagged BlastBlaster (Hesper's Blaster Cannon) fire a Carnage-style shot: it bursts where it strikes and
+// deals every monster in the burst the shot's damage, keeping the blaster's own damage type (a Carnage arrow is fire).
+constexpr const char *BlastBlasterContentFlag = "BlastBlaster";
 // Hesper's Kreegan weapons: their classic weapon skill as usual (Blaster for the guns, Sword, Axe... for the blades),
 // plus Energy Guns or Energy Blades on top, like Armsmaster: a share of the weapon's own damage per rank by mastery.
 constexpr const char *EnergyBladeContentFlag = "EnergyBlade";
@@ -875,6 +878,13 @@ bool isWeaponItem(const ItemDefinition &itemDefinition)
 
 bool requiresLearnedSkillToEquip(const ItemDefinition &itemDefinition)
 {
+    // A world's special item any character may wield whatever their skills (Xeen's Slayer Sword, U-17); the skill still
+    // counts for those who have it.
+    if (itemDefinition.hasContentFlag("EquipWithoutSkill"))
+    {
+        return false;
+    }
+
     const std::string skillName = canonicalSkillName(itemDefinition.skillGroup);
 
     // Anyone can wield a club: it has no skill of its own (MM7, MM8 and MMerge).
@@ -2556,7 +2566,9 @@ CharacterSheetSummary GameMechanics::buildCharacterSheetSummary(
             + resolveArmorSkillBonus(character, equippedItems)
             + dragonArmorBonus
             + character.permanentBonuses.armorClass;
-    const int armorActual = std::max(0, armorBase + character.magicalBonuses.armorClass);
+    // Hesper's Chitin Graft: per cent of the total, last (DECISIONS H-91).
+    const int armorTotal = std::max(0, armorBase + character.magicalBonuses.armorClass);
+    const int armorActual = armorTotal + implantShareOf(armorTotal, character.implantArmorClassPercent);
     summary.armorClass = makeSheetValue(std::max(0, armorBase), armorActual);
 
     const int levelBonus = character.levelModifier + character.equippedLevelBonus;
@@ -2571,7 +2583,23 @@ CharacterSheetSummary GameMechanics::buildCharacterSheetSummary(
         && skillMastery(character, "LeatherArmor") >= SkillMastery::Grandmaster;
     const int leatherElementalResistanceBonus =
         leatherGrandmaster && !rulesetRows ? std::max(0, skillLevel(character, "LeatherArmor")) : 0;
-    const CharacterResistanceSet skillResistances = rulesetRows ? rulesetRows->resistances : CharacterResistanceSet{};
+    CharacterResistanceSet skillResistances = rulesetRows ? rulesetRows->resistances : CharacterResistanceSet{};
+
+    // Rules that scale the items' own resistances (MAW's body armour skill) add the scaled share as theirs.
+    if (rulesetRows && rulesetRows->itemResistanceScale != 0)
+    {
+        const double scale = rulesetRows->itemResistanceScale;
+        const auto share = [scale](int resistance)
+        {
+            return int(std::floor(resistance * scale + 0.5));
+        };
+        skillResistances.fire += share(equippedItemBonuses.resistances.fire);
+        skillResistances.air += share(equippedItemBonuses.resistances.air);
+        skillResistances.water += share(equippedItemBonuses.resistances.water);
+        skillResistances.earth += share(equippedItemBonuses.resistances.earth);
+        skillResistances.mind += share(equippedItemBonuses.resistances.mind);
+        skillResistances.body += share(equippedItemBonuses.resistances.body);
+    }
 
     const int fireBase = character.baseResistances.fire
         + character.permanentBonuses.resistances.fire
@@ -2602,9 +2630,11 @@ CharacterSheetSummary GameMechanics::buildCharacterSheetSummary(
         + equippedItemBonuses.resistances.body
         + skillResistances.body;
 
-    const int fireActual = fireBase
+    // Hesper's Ember Lattice: per cent of the total, last; nothing of 0 or less (DECISIONS H-91).
+    const int fireTotal = fireBase
         + character.magicalBonuses.resistances.fire
         - equippedItemBonuses.resistances.fire;
+    const int fireActual = fireTotal + implantShareOf(fireTotal, character.implantFireResistancePercent);
     const int airActual = airBase
         + character.magicalBonuses.resistances.air
         - equippedItemBonuses.resistances.air;
@@ -2826,6 +2856,15 @@ CharacterAttackProfile GameMechanics::buildCharacterAttackProfile(
     {
         scale(profile.rangedMinDamage, character.rangedDamagePercent);
         scale(profile.rangedMaxDamage, character.rangedDamagePercent);
+    }
+    // Hesper's Berserker's Seed: all the wearer's damage while a hostile is in melee reach (DECISIONS H-91).
+    if (character.implantBerserkActive)
+    {
+        const int berserk = int(std::lround(character.implantBerserkDamagePercent));
+        scale(profile.meleeMinDamage, berserk);
+        scale(profile.meleeMaxDamage, berserk);
+        scale(profile.rangedMinDamage, berserk);
+        scale(profile.rangedMaxDamage, berserk);
     }
 
     // A world's own weapon enchantments (Hesper's): more to shields (with the rest at most +100 %) and to bodies
@@ -3339,6 +3378,11 @@ void GameMechanics::applyExplosiveArrows(const Character &character, CharacterAt
     {
         attack.explosiveArrow = true;
         attack.damageType = CombatDamageType::Fire;
+    }
+    else if (attack.mode == CharacterAttackMode::Blaster
+        && character.equippedItemEffectFlags.contains(BlastBlasterContentFlag))
+    {
+        attack.explosiveArrow = true;
     }
 }
 

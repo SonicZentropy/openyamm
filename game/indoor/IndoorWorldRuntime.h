@@ -82,6 +82,7 @@ public:
         // The monster that last hit it; it fights that one back (not saved).
         std::optional<uint32_t> lastActorAttackerId;
         int16_t monsterId = 0;
+        bool anchored = false; // From current monster modifiers, including when loading a saved actor.
         std::string displayName;
         uint16_t spriteFrameIndex = 0;
         std::array<uint16_t, 8> actionSpriteFrameIndices = {};
@@ -370,6 +371,8 @@ public:
     bool allowsTownPortal() const override;
     bool allowsRest() const override;
     bool allowsSpellcasting() const override;
+    bool allowsMonsterSpellcasting() const override;
+    int spellDamagePercent() const override;
     float currentGameMinutes() const override;
     const MapDeltaData *mapDeltaData() const override;
     MapDeltaData *mapDeltaData() override;
@@ -379,6 +382,7 @@ public:
     std::optional<bool> indoorMoverSpinStartsOn(uint32_t doorId) const override;
     bool isMapActorHostile(size_t actorIndex) const override;
     bool isMapActorDead(size_t actorIndex) const override;
+    bool mapActorHp(size_t actorIndex, int &hp, int &maxHp) const override;
     bool isMapActorWithinPartyDistance(size_t actorIndex, float distance) const override;
     bool searchLootProp(const std::string &sourceId) override;
     bool useMm9Barrel(const std::string &sourceId) override;
@@ -445,6 +449,11 @@ public:
     void advanceTurnBasedWorldTime(float seconds) override;
     void setGameSpeed(float speed) override;
     void setTurnBasedActorMode(ActorTurnBasedMode mode) override;
+    ActorTurnBasedMode turnBasedActorMode() const override
+    {
+        return m_turnBasedActorFacts.mode;
+    }
+    std::optional<float> eventFloorHeight(float x, float y, std::optional<float> z) const override;
     void grantTurnBasedActorAction(size_t actorIndex) override;
     bool turnBasedActorActionGrantPending() const override;
     int turnBasedActorRecoveryTicks(size_t actorIndex) const override;
@@ -462,6 +471,8 @@ public:
         uint16_t eventId,
         size_t &previousMessageCount,
         std::optional<uint8_t> continueStep = std::nullopt) override;
+    // evt.CallMapHook's requests: each runs the map's event titled "hook:<name>" (none: nothing).
+    void runMapHookRequests();
     bool executeMapEvent(
         uint16_t eventId,
         size_t &previousMessageCount,
@@ -507,6 +518,7 @@ public:
     ) override;
     bool specialJump(uint32_t encodedHorizontalVelocity, uint32_t verticalVelocity) override;
     size_t mapActorCount() const override;
+    bool actorRoomMatchesPlace(size_t actorIndex) const override;
     const MapActorAiState *mapActorAiState(size_t actorIndex) const;
     std::vector<int16_t> activatedIndoorSectorIds() const;
     // The map's sector face grid (IndoorSectorFaceGrid.h): built with the map state, valid for any door pose, so a
@@ -628,6 +640,7 @@ public:
     }
     bool chargeActor(size_t actorIndex) override;
     bool frenzyActor(size_t actorIndex) override;
+    bool detonateActor(size_t actorIndex) override;
     std::optional<GameplayChargeCounts> chargeCounts() const override;
     // Moves a living actor to (x, y) for a blink or a charge's step when the spot is free: a floor in a sector within
     // maxHeightChange of its own (walkable for walkers) with headroom, no wall within its radius, no other actor or
@@ -853,6 +866,9 @@ public:
         std::optional<GameplayChestViewState> chestView,
         std::optional<GameplayCorpseViewState> corpseView) override;
     void setReplicaGameMinutes(float gameMinutes) override;
+    void applyReplicaMechanisms(std::unordered_map<uint32_t, RuntimeMechanismState> mechanisms) override;
+    // The host's doors that came since the scene last moved its doors (IndoorSceneRuntime::advanceMechanisms).
+    std::optional<std::unordered_map<uint32_t, RuntimeMechanismState>> takeReplicaMechanisms();
     std::optional<GameplayPlayerBody> takeActingBodyOrder() override;
     std::vector<std::vector<uint8_t>> takeReplicaWorldCalls() override;
     void setReplicaDryRun(bool dryRun) override;
@@ -1198,11 +1214,13 @@ private:
         const MapDeltaActor &actor,
         const MonsterTable::MonsterStatsEntry &stats) const;
     void pushIndoorMonsterSound(size_t actorIndex, uint32_t soundId);
+    // melee: a blow, the party's or a monster's, which the rules' hit-reaction gate always lets through.
     void beginMapActorHitReaction(
         size_t actorIndex,
         MapDeltaActor &actor,
         const GameplayWorldPoint *pSource,
-        bool force = false);
+        bool force = false,
+        bool melee = false);
     void beginMapActorDyingState(size_t actorIndex, MapDeltaActor &actor);
     // Damage from a monster's splash or blast (not the party's): shields, event hooks, death and a kill reward for
     // sourceActorId when it is an actor.
@@ -1261,6 +1279,9 @@ private:
     GameplayActorModifiers::ChargeWorld chargeWorld();
     GameplayActorModifiers::ChargeActorFacts chargeActorFacts(size_t actorIndex) const;
     void handleChargeEvent(const GameplayActorModifiers::ChargeEvent &event);
+    // Before the AI each fixed actor step: detonations' charges and blasts (MonsterModifierSet::detonate).
+    void updateActorDetonations(float deltaSeconds);
+    void handleDetonateEvent(const GameplayActorModifiers::DetonateEvent &event);
     // A monster's missile homes: a true_aim monster's at its target, the rules' cone at the party (MAW).
     void attachTrueAim(uint32_t firstProjectileId, const MapActorAiState &source, ActorAiTargetKind targetKind,
         size_t targetActorIndex, uint32_t spellId);
@@ -1340,6 +1361,7 @@ private:
     // A co-op guest's replica of the host's map (IGameplayWorldRuntime::setReplica).
     bool m_replica = false;
     std::vector<ReplicaActorSmoothing> m_replicaActorSmoothing;
+    std::optional<std::unordered_map<uint32_t, RuntimeMechanismState>> m_replicaMechanisms;
     std::vector<ReplicaPositionTrigger> m_replicaPositionTriggers;
     std::vector<std::vector<uint8_t>> m_replicaWorldCalls;
     bool m_replicaDryRun = false;

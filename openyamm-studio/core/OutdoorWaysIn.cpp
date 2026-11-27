@@ -2,6 +2,7 @@
 
 #include "core/CoreMath.h"
 #include "core/Json.h"
+#include "core/OutdoorGrid.h"
 #include "core/SketchRead.h"
 
 #include <algorithm>
@@ -39,7 +40,12 @@ namespace OpenYAMM::Studio
 namespace
 {
 constexpr double Pi = 3.14159265358979323846;
-constexpr int Nodes = 128;
+// The map's samples along each side (core/OutdoorGrid).
+int sideNodes()
+{
+    return outdoorNodeCount();
+}
+
 constexpr double Cell = 512.0;
 constexpr double Step = 32.0;
 const char *SketchFile = "sketch.yml";
@@ -507,6 +513,28 @@ std::vector<CaveFace> caveFaces(const OutdoorCavePlan &cave)
         }
     }
 
+    // The shell is one surface: every triangle keeps the grid's own order (a->b->c->d round each quad, on either
+    // diagonal), so neighbours share each edge once each way. One sign then turns the whole shell out: the sum over
+    // its triangles of the area normal against a guess that leans up and out. Chosen per triangle, a triangle a
+    // shake tilted down faced into the rock and the bake lit it from behind (F71, X7's Sablewing cave).
+    std::vector<std::vector<Point3>> shell;
+    double outwardSum = 0.0;
+    const auto addShell = [&shell, &outwardSum, &cave](std::vector<Point3> points)
+    {
+        const Point3 normal = newell(points);
+
+        if (oy::hypot(normal[0], normal[1], normal[2]) < 1.0)
+        {
+            return;
+        }
+
+        const Point3 middle = {(points[0][0] + points[1][0] + points[2][0]) / 3.0,
+            (points[0][1] + points[1][1] + points[2][1]) / 3.0, (points[0][2] + points[1][2] + points[2][2]) / 3.0};
+        const Point3 guess = {middle[0] * 0.5, middle[1] - cave.depth * 0.5, middle[2] + cave.depth};
+        outwardSum += normal[0] * guess[0] + normal[1] * guess[1] + normal[2] * guess[2];
+        shell.push_back(std::move(points));
+    };
+
     for (size_t ring = 0; ring + 1 < grid.size(); ++ring)
     {
         for (size_t index = 0; index + 1 < shares.size(); ++index)
@@ -515,25 +543,30 @@ std::vector<CaveFace> caveFaces(const OutdoorCavePlan &cave)
             const Point3 &b = grid[ring][index + 1];
             const Point3 &c = grid[ring + 1][index + 1];
             const Point3 &d = grid[ring + 1][index];
-            const auto outward = [&cave](const Point3 &p, const Point3 &q, const Point3 &r)
-            {
-                return Point3{(p[0] + q[0] + r[0]) / 3.0 * 0.5, (p[1] + q[1] + r[1]) / 3.0 - cave.depth * 0.5,
-                    (p[2] + q[2] + r[2]) / 3.0 + cave.depth};
-            };
             // The left half splits its quads on the mirrored diagonal, so both ends of the front close alike: one
             // diagonal everywhere gave the right end an upright cheek and laid a left-end triangle along the land's
             // front edge and through the hill at the jamb (X1's shaft-head hatch).
             if (grid[0][index][0] + grid[0][index + 1][0] < 0.0)
             {
-                addFacing(faces, {a, b, d}, outward(a, b, d), 0);
-                addFacing(faces, {b, c, d}, outward(b, c, d), 0);
+                addShell({a, b, d});
+                addShell({b, c, d});
             }
             else
             {
-                addFacing(faces, {a, b, c}, outward(a, b, c), 0);
-                addFacing(faces, {a, c, d}, outward(a, c, d), 0);
+                addShell({a, b, c});
+                addShell({a, c, d});
             }
         }
+    }
+
+    for (std::vector<Point3> &points : shell)
+    {
+        if (outwardSum < 0.0)
+        {
+            std::reverse(points.begin(), points.end());
+        }
+
+        faces.push_back({std::move(points), 0});
     }
 
     return faces;
@@ -704,14 +737,15 @@ std::vector<OutdoorCavePlan> readOutdoorCaves(
         double cellY = 0.0;
 
         if (!at.IsDefined() || !at.IsSequence() || at.size() != 2 || !numberOfNode(at[0], cellX)
-            || !numberOfNode(at[1], cellY) || cellX < 0.0 || cellY < 0.0 || cellX > Nodes - 1 || cellY > Nodes - 1)
+            || !numberOfNode(at[1], cellY) || cellX < 0.0 || cellY < 0.0 || cellX > sideNodes() - 1
+            || cellY > sideNodes() - 1)
         {
             add(".at", "`at` is the middle of the footprint [x, y] in cells (fractions allowed), inside the map");
             continue;
         }
 
-        cave.x = (cellX - Nodes / 2) * Cell;
-        cave.y = (Nodes / 2 - cellY) * Cell;
+        cave.x = (cellX - sideNodes() / 2) * Cell;
+        cave.y = (sideNodes() / 2 - cellY) * Cell;
         cave.turn = numberOr(node, "turn", 0.0);
         const YAML::Node mouth = childOf(node, "mouth");
         const YAML::Node size = childOf(node, "size");
@@ -906,15 +940,15 @@ void shapeOutdoorCaveLand(
         const auto landAt = [&ground, &cave](double u, double v)
         {
             const Point3 place = toWorld(cave, {u, v, 0.0});
-            const double fx = std::clamp(place[0] / Cell + Nodes / 2, 0.0, Nodes - 1.0);
-            const double fy = std::clamp(Nodes / 2 - place[1] / Cell, 0.0, Nodes - 1.0);
-            const int x0 = std::min(Nodes - 2, static_cast<int>(fx));
-            const int y0 = std::min(Nodes - 2, static_cast<int>(fy));
+            const double fx = std::clamp(place[0] / Cell + sideNodes() / 2, 0.0, sideNodes() - 1.0);
+            const double fy = std::clamp(sideNodes() / 2 - place[1] / Cell, 0.0, sideNodes() - 1.0);
+            const int x0 = std::min(sideNodes() - 2, static_cast<int>(fx));
+            const int y0 = std::min(sideNodes() - 2, static_cast<int>(fy));
             const double tx = fx - x0;
             const double ty = fy - y0;
             const auto at = [&ground](int x, int y)
             {
-                return ground[static_cast<size_t>(y) * Nodes + x];
+                return ground[static_cast<size_t>(y) * sideNodes() + x];
             };
             return (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty)
                 + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
@@ -999,12 +1033,13 @@ void shapeOutdoorCaveLand(
                 || std::fabs(place[1] / Cell - std::round(place[1] / Cell)) > 0.01;
         }
 
-        for (int y = 0; y < Nodes; ++y)
+        for (int y = 0; y < sideNodes(); ++y)
         {
-            for (int x = 0; x < Nodes; ++x)
+            for (int x = 0; x < sideNodes(); ++x)
             {
-                const size_t node = static_cast<size_t>(y) * Nodes + x;
-                const std::array<double, 2> local = toLocal(cave, (x - Nodes / 2) * Cell, (Nodes / 2 - y) * Cell);
+                const size_t node = static_cast<size_t>(y) * sideNodes() + x;
+                const std::array<double, 2> local =
+                    toLocal(cave, (x - sideNodes() / 2) * Cell, (sideNodes() / 2 - y) * Cell);
                 const double u = local[0];
                 const double v = local[1];
                 constexpr double Near = 1.0;

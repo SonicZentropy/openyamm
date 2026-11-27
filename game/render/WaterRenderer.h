@@ -34,7 +34,8 @@ struct WaterVertex
     float layer;
     float shoreline;
     uint32_t colorAbgr;
-    // liquidShaderValue: 0 water, 1 tar, 2 lava.
+    // liquidShaderValue: 0 water, 1 tar, 2 lava, 3 mirror; indoors 4 is lava in its liquid's own colours (liquids.yml
+    // tint).
     float liquid = 0.0f;
 };
 
@@ -146,6 +147,9 @@ private:
         bgfx::OcclusionQueryHandle occlusionQuery = BGFX_INVALID_HANDLE;
         bool queried = false;
         bool occluded = false;
+        // When the answers began to find it hidden: only water hidden for a while gives up its capture to other
+        // water, so one late or wrong answer cannot move the capture away and back (flicker).
+        float occludedSince = 0.0f;
     };
 
     bool resizeReflection(size_t index, uint16_t size);

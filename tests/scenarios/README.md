@@ -133,6 +133,8 @@ the step passes only then; `assert: {food: N}` checks the party's food (`maw_sav
 saved states record another layout identity), so loading it resets them (`release/rebuilt_map_save.yml`,
 [saved map states](../../devdocs/SAVED_MAP_STATE_IDENTITY.md)).
 `assert: {game_hour: N}` checks the clock's hour of the day, 0-23 (`mm7/stone_city_inn_rest.yml`).
+`assert: {music_track: N}` checks the track the map plays for the party where it stands: its world.yml
+`musicAreas` area's (with their `qbit`/`until_qbit`), else the map's own; battle music aside (`GameApplication::musicTrackAt`).
 `quick_load: {save, expect: loaded | warned, expect_status}` presses the quick load key (F10) once with a scenario save
 as the quicksave, from a scratch working folder so the real `saves/quicksave.oysav` is never read
 (`maw_quick_load_warning.yml`).
@@ -202,6 +204,8 @@ out), the drowning ticks taken on this map and its feet's height; the swim keys 
 `fly_up`, `fly_down` with the pitch from `start` (Verhoffin Ruins' `scenario_swim.yml`).
 `assert: {actor_visible: {actor_index, over_water: bool}}` checks whether an outdoor walker's centre stands over deep
 water with no deck under it, as the water rule tests it (`xeen/x1_bridge_walkers.yml`).
+`assert: {actor_visible: {actor_index, room_matches_place: bool}}` checks indoors whether the room a monster is drawn
+by is the room its place lies in (`coop/net_replica_monsters_indoor.yml`).
 
 For monster AI (AI arenas, [mm9/ai/README.md](mm9/ai/README.md)): `ai_arena: {path, log}` sets an arena up (the map's
 actors hidden, the arena's monsters spawned, the party placed, the decision trace on), `assert: {ai_trace:

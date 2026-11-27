@@ -574,7 +574,7 @@ bool outdoorActorIsTerminalCorpse(const OutdoorWorldRuntime::MapActorState &acto
 
 bool outdoorActorCorpsePhysicsNeedsStep(const OutdoorWorldRuntime::MapActorState &actor)
 {
-    if (!outdoorActorIsTerminalCorpse(actor) || actor.isInvisible)
+    if (actor.anchored || !outdoorActorIsTerminalCorpse(actor) || actor.isInvisible)
     {
         return false;
     }
@@ -634,19 +634,21 @@ bx::Vec3 actorKnockbackVelocityFromMagnitude(
 }
 
 bx::Vec3 actorKnockbackVelocity(
-    float actorX,
-    float actorY,
-    float actorZ,
+    const OutdoorWorldRuntime::MapActorState &actor,
     float sourceX,
     float sourceY,
     float sourceZ,
     int damage,
     int maxHp)
 {
+    if (actor.anchored)
+    {
+        return {0.0f, 0.0f, 0.0f};
+    }
     return actorKnockbackVelocityFromMagnitude(
-        actorX,
-        actorY,
-        actorZ,
+        actor.preciseX,
+        actor.preciseY,
+        actor.preciseZ + static_cast<float>(actor.height) * 0.5f,
         sourceX,
         sourceY,
         sourceZ,
@@ -749,14 +751,16 @@ constexpr float OutdoorActorWaterRestrictionStepReach = 8.0f;
 constexpr float MaxAccumulatedActorUpdateSeconds = 0.1f;
 constexpr float ProjectileUpdateStepSeconds = 1.0f / 60.0f;
 constexpr int MaxProjectileUpdateStepsPerFrame = 4;
-constexpr int JournalRevealWidth = 88;
-constexpr int JournalRevealHeight = 88;
-constexpr int JournalRevealBytesPerRow = 11;
-constexpr float JournalMapWorldHalfExtent = 32768.0f;
-
-void ensureJournalRevealMaskSize(std::vector<uint8_t> &bytes)
+// The journal reveal mask: side x side cells (88 on a classic map, 968 bytes) as packed bits, over the terrain frame
+// (+/-32768 on a classic map).
+size_t journalRevealMaskBytes(int side)
 {
-    const size_t expectedSize = JournalRevealHeight * JournalRevealBytesPerRow;
+    return size_t(side) * size_t((side + 7) / 8);
+}
+
+void ensureJournalRevealMaskSize(std::vector<uint8_t> &bytes, int side)
+{
+    const size_t expectedSize = journalRevealMaskBytes(side);
 
     if (bytes.size() != expectedSize)
     {
@@ -764,14 +768,14 @@ void ensureJournalRevealMaskSize(std::vector<uint8_t> &bytes)
     }
 }
 
-void setPackedRevealBit(std::vector<uint8_t> &bytes, int cellX, int cellY)
+void setPackedRevealBit(std::vector<uint8_t> &bytes, int side, int cellX, int cellY)
 {
-    if (cellX < 0 || cellX >= JournalRevealWidth || cellY < 0 || cellY >= JournalRevealHeight)
+    if (cellX < 0 || cellX >= side || cellY < 0 || cellY >= side)
     {
         return;
     }
 
-    const size_t index = static_cast<size_t>(cellY * JournalRevealWidth + cellX);
+    const size_t index = static_cast<size_t>(cellY * side + cellX);
     const size_t byteIndex = index / 8;
 
     if (byteIndex >= bytes.size())
@@ -783,22 +787,26 @@ void setPackedRevealBit(std::vector<uint8_t> &bytes, int cellX, int cellY)
     bytes[byteIndex] |= mask;
 }
 
-void updateOutdoorJournalRevealMask(const OutdoorPartyRuntime &partyRuntime, MapDeltaData &outdoorMapDeltaData)
+void updateOutdoorJournalRevealMask(
+    int side,
+    float halfExtent,
+    const OutdoorPartyRuntime &partyRuntime,
+    MapDeltaData &outdoorMapDeltaData)
 {
-    ensureJournalRevealMaskSize(outdoorMapDeltaData.fullyRevealedCells);
-    ensureJournalRevealMaskSize(outdoorMapDeltaData.partiallyRevealedCells);
+    ensureJournalRevealMaskSize(outdoorMapDeltaData.fullyRevealedCells, side);
+    ensureJournalRevealMaskSize(outdoorMapDeltaData.partiallyRevealedCells, side);
 
     const OutdoorMoveState &moveState = partyRuntime.movementState();
     const float centerU = std::clamp(
-        (moveState.x + JournalMapWorldHalfExtent) / (JournalMapWorldHalfExtent * 2.0f),
+        (moveState.x + halfExtent) / (halfExtent * 2.0f),
         0.0f,
         0.999999f);
     const float centerV = std::clamp(
-        (JournalMapWorldHalfExtent - moveState.y) / (JournalMapWorldHalfExtent * 2.0f),
+        (halfExtent - moveState.y) / (halfExtent * 2.0f),
         0.0f,
         0.999999f);
-    const int centerCellX = static_cast<int>(std::floor(centerU * static_cast<float>(JournalRevealWidth)));
-    const int centerCellY = static_cast<int>(std::floor(centerV * static_cast<float>(JournalRevealHeight)));
+    const int centerCellX = static_cast<int>(std::floor(centerU * static_cast<float>(side)));
+    const int centerCellY = static_cast<int>(std::floor(centerV * static_cast<float>(side)));
 
     for (int offsetY = -10; offsetY < 10; ++offsetY)
     {
@@ -814,11 +822,11 @@ void updateOutdoorJournalRevealMask(const OutdoorPartyRuntime &partyRuntime, Map
                 continue;
             }
 
-            setPackedRevealBit(outdoorMapDeltaData.partiallyRevealedCells, cellX, cellY);
+            setPackedRevealBit(outdoorMapDeltaData.partiallyRevealedCells, side, cellX, cellY);
 
             if (distanceSquared <= 49)
             {
-                setPackedRevealBit(outdoorMapDeltaData.fullyRevealedCells, cellX, cellY);
+                setPackedRevealBit(outdoorMapDeltaData.fullyRevealedCells, side, cellX, cellY);
             }
         }
     }
@@ -1724,18 +1732,22 @@ bool isWithinRange3d(float x, float y, float z, float range)
     return range > 0.0f && lengthSquared3d(x, y, z) <= range * range;
 }
 
-bool isOutdoorLandMaskWater(const std::optional<std::vector<uint8_t>> &outdoorLandMask, float x, float y)
+bool isOutdoorLandMaskWater(
+    const OutdoorMapData &outdoorMapData,
+    const std::optional<std::vector<uint8_t>> &outdoorLandMask,
+    float x,
+    float y)
 {
     if (!outdoorLandMask || outdoorLandMask->empty())
     {
         return false;
     }
 
-    const float gridX = outdoorWorldToGridXFloat(x);
-    const float gridY = outdoorWorldToGridYFloat(y);
-    const int tileX = std::clamp(static_cast<int>(std::floor(gridX)), 0, OutdoorMapData::TerrainWidth - 2);
-    const int tileY = std::clamp(static_cast<int>(std::floor(gridY)), 0, OutdoorMapData::TerrainHeight - 2);
-    const int landMaskWidth = OutdoorMapData::TerrainWidth - 1;
+    const float gridX = outdoorWorldToGridXFloat(outdoorMapData, x);
+    const float gridY = outdoorWorldToGridYFloat(outdoorMapData, y);
+    const int tileX = std::clamp(static_cast<int>(std::floor(gridX)), 0, outdoorMapData.terrainSide - 2);
+    const int tileY = std::clamp(static_cast<int>(std::floor(gridY)), 0, outdoorMapData.terrainSide - 2);
+    const int landMaskWidth = outdoorMapData.terrainSide - 1;
     const size_t tileIndex = static_cast<size_t>(tileY * landMaskWidth + tileX);
 
     if (tileIndex >= outdoorLandMask->size())
@@ -1752,7 +1764,8 @@ bool isOutdoorMonsterWaterTile(
     float x,
     float y)
 {
-    return isOutdoorTerrainWater(outdoorMapData, x, y) || isOutdoorLandMaskWater(outdoorLandMask, x, y);
+    return isOutdoorTerrainWater(outdoorMapData, x, y)
+        || isOutdoorLandMaskWater(outdoorMapData, outdoorLandMask, x, y);
 }
 
 bool canMonsterWalkOnWater(const MonsterTable::MonsterStatsEntry *pStats)
@@ -1760,11 +1773,11 @@ bool canMonsterWalkOnWater(const MonsterTable::MonsterStatsEntry *pStats)
     return pStats != nullptr && pStats->hasKind(MonsterKind::Swimmer);
 }
 
-bx::Vec3 outdoorTerrainTileCenter(int tileX, int tileY)
+bx::Vec3 outdoorTerrainTileCenter(const OutdoorMapData &outdoorMapData, int tileX, int tileY)
 {
     return {
-        outdoorGridCornerWorldX(tileX) + static_cast<float>(OutdoorMapData::TerrainTileSize) * 0.5f,
-        outdoorGridCornerWorldY(tileY) - static_cast<float>(OutdoorMapData::TerrainTileSize) * 0.5f,
+        outdoorGridCornerWorldX(outdoorMapData, tileX) + static_cast<float>(OutdoorMapData::TerrainTileSize) * 0.5f,
+        outdoorGridCornerWorldY(outdoorMapData, tileY) - static_cast<float>(OutdoorMapData::TerrainTileSize) * 0.5f,
         0.0f
     };
 }
@@ -1777,28 +1790,28 @@ bool findNearbyLandDirection(
     float &directionX,
     float &directionY)
 {
-    const float gridX = outdoorWorldToGridXFloat(actorX);
-    const float gridY = outdoorWorldToGridYFloat(actorY);
-    const int tileX = std::clamp(static_cast<int>(std::floor(gridX)), 0, OutdoorMapData::TerrainWidth - 2);
-    const int tileY = std::clamp(static_cast<int>(std::floor(gridY)), 0, OutdoorMapData::TerrainHeight - 2);
+    const float gridX = outdoorWorldToGridXFloat(outdoorMapData, actorX);
+    const float gridY = outdoorWorldToGridYFloat(outdoorMapData, actorY);
+    const int tileX = std::clamp(static_cast<int>(std::floor(gridX)), 0, outdoorMapData.terrainSide - 2);
+    const int tileY = std::clamp(static_cast<int>(std::floor(gridY)), 0, outdoorMapData.terrainSide - 2);
     float bestDistanceSquared = std::numeric_limits<float>::max();
     bool found = false;
 
     for (int candidateY = tileY - 1; candidateY <= tileY + 1; ++candidateY)
     {
-        if (candidateY < 0 || candidateY >= OutdoorMapData::TerrainHeight - 1)
+        if (candidateY < 0 || candidateY >= outdoorMapData.terrainSide - 1)
         {
             continue;
         }
 
         for (int candidateX = tileX - 1; candidateX <= tileX + 1; ++candidateX)
         {
-            if (candidateX < 0 || candidateX >= OutdoorMapData::TerrainWidth - 1)
+            if (candidateX < 0 || candidateX >= outdoorMapData.terrainSide - 1)
             {
                 continue;
             }
 
-            const bx::Vec3 center = outdoorTerrainTileCenter(candidateX, candidateY);
+            const bx::Vec3 center = outdoorTerrainTileCenter(outdoorMapData, candidateX, candidateY);
 
             if (isOutdoorMonsterWaterTile(outdoorMapData, outdoorLandMask, center.x, center.y))
             {
@@ -1955,13 +1968,21 @@ OutdoorWaterRestrictionResult applyOutdoorWaterRestriction(
         return OutdoorWaterRestrictionResult::RedirectedToLand;
     }
 
+    // A walker keeps off the void past the world's edge (terrain.void) as off water, unless a deck carries it there
+    // (F75, X6 p14: Xeen's sand worms walked off the land into the Sphinx cove).
+    const auto barred = [&outdoorMapData, &outdoorLandMask](float x, float y)
+    {
+        const int cellX = static_cast<int>(std::floor(outdoorWorldToGridXFloat(outdoorMapData, x)));
+        const int cellY = static_cast<int>(std::floor(outdoorWorldToGridYFloat(outdoorMapData, y)));
+        return isOutdoorMonsterWaterTile(outdoorMapData, outdoorLandMask, x, y)
+            || isOutdoorVoidCell(outdoorMapData, cellX, cellY);
+    };
     const float moveDeltaX = desiredMoveX * moveSpeed * ActorUpdateStepSeconds;
     const float moveDeltaY = desiredMoveY * moveSpeed * ActorUpdateStepSeconds;
     const float candidateX = actor.preciseX + moveDeltaX;
     const float candidateY = actor.preciseY + moveDeltaY;
 
-    if (!isOutdoorMonsterWaterTile(outdoorMapData, outdoorLandMask, candidateX, candidateY)
-        || hasNonFluidBModelSupport(candidateX, candidateY))
+    if (!barred(candidateX, candidateY) || hasNonFluidBModelSupport(candidateX, candidateY))
     {
         return OutdoorWaterRestrictionResult::None;
     }
@@ -1984,7 +2005,7 @@ OutdoorWaterRestrictionResult applyOutdoorWaterRestriction(
     const float rotatedCandidateY = actor.preciseY + desiredMoveY * moveSpeed * ActorUpdateStepSeconds;
 
     if (length2d(desiredMoveX, desiredMoveY) <= 0.001f
-        || (isOutdoorMonsterWaterTile(outdoorMapData, outdoorLandMask, rotatedCandidateX, rotatedCandidateY)
+        || (barred(rotatedCandidateX, rotatedCandidateY)
             && !hasNonFluidBModelSupport(rotatedCandidateX, rotatedCandidateY)))
     {
         desiredMoveX = 0.0f;
@@ -2784,6 +2805,12 @@ void populateOutdoorActorStaticCombatFacts(
     }
 
     state.aiType = gameplayActorAiTypeFromMonster(pStats->aiType);
+    state.anchored = pModifiers != nullptr && pModifiers->anchored;
+    if (state.anchored)
+    {
+        state.velocityX = state.velocityY = state.velocityZ = state.intendedSpeed = 0.0f;
+        state.movementState.verticalVelocity = 0.0f;
+    }
     state.canFly = pStats->canFly;
     state.attack1DamageType = GameMechanics::parseCombatDamageType(pStats->attack1Type);
     state.attack2DamageType = GameMechanics::parseCombatDamageType(pStats->attack2Type);
@@ -4663,7 +4690,7 @@ void OutdoorWorldRuntime::pushOutdoorMonsterSound(size_t actorIndex, uint32_t so
     m_pendingAudioEvents.push_back(std::move(event));
 }
 
-bool OutdoorWorldRuntime::beginMapActorHitReaction(size_t actorIndex, bool force, bool emitAudio)
+bool OutdoorWorldRuntime::beginMapActorHitReaction(size_t actorIndex, bool force, bool emitAudio, bool melee)
 {
     MapActorState &actor = m_mapActors[actorIndex];
     const Mm9AiProfile *pMm9Profile = m_actorBehaviors.mm9LoopProfile(actor.monsterId);
@@ -4698,6 +4725,14 @@ bool OutdoorWorldRuntime::beginMapActorHitReaction(size_t actorIndex, bool force
     }
     else if ((!force && monsterNeverStaggers(actor.monsterId))
         || (!force && !m_actorModifiers.allowsStagger(actorIndex, actor.monsterId, actor.actorId, actor.maxHp)))
+    {
+        return false;
+    }
+
+    // The rules may refuse a missile's or a spell's (MAW: once per 3 game minutes per monster); asked last, so a refusal
+    // above never counts as a reaction.
+    if (!force && !gameRulesFor(m_pParty).monsters.allowsHitReaction(mapActorKey(mapName(), actorIndex), melee,
+            gameMinutes()))
     {
         return false;
     }
@@ -5094,14 +5129,8 @@ void OutdoorWorldRuntime::detonatePendingDeathExplosions()
 
         if (result.hitsParty && m_pGameplayCombatController != nullptr)
         {
-            m_pGameplayCombatController->recordPartyProjectileImpact(
-                explosion.actorId,
-                result.partyDamage,
-                0,
-                0,
-                true,
-                result.partyDamageType,
-                GameplayActorAttackAbility::Attack1);
+            m_pGameplayCombatController->recordMonsterBlastImpact(
+                explosion.actorId, result.partyDamage, result.partyDamageType, !explosion.detonation);
         }
 
         // The other players of a co-op session, each where they stand.
@@ -5123,14 +5152,8 @@ void OutdoorWorldRuntime::detonatePendingDeathExplosions()
             if (guestDamage)
             {
                 m_pGameplayCombatController->setRecordingPlayer(guest.player);
-                m_pGameplayCombatController->recordPartyProjectileImpact(
-                    explosion.actorId,
-                    *guestDamage,
-                    0,
-                    0,
-                    true,
-                    result.partyDamageType,
-                    GameplayActorAttackAbility::Attack1);
+                m_pGameplayCombatController->recordMonsterBlastImpact(
+                    explosion.actorId, *guestDamage, result.partyDamageType, !explosion.detonation);
                 m_pGameplayCombatController->setRecordingPlayer(LocalPlayer);
             }
         }
@@ -7049,7 +7072,8 @@ void OutdoorWorldRuntime::applyFireSpikeTrapTriggerResult(
         const size_t triggeredActorIndex = result.actorIndex;
         const int damage = trap.sourceKind == ProjectileState::SourceKind::Party
             ? GameplayProjectileService::partyWorldSpellDamage(m_pParty, m_pSpellTable,
-                  trap.sourcePartyMemberIndex, trap.spellId, trap.skillLevel, trap.skillMastery, result.damage)
+                  trap.sourcePartyMemberIndex, trap.spellId, trap.skillLevel, trap.skillMastery, result.damage,
+                  spellDamagePercent())
             : result.damage;
         const int beforeHp = m_mapActors[triggeredActorIndex].currentHp;
 
@@ -7095,6 +7119,7 @@ void OutdoorWorldRuntime::applyFireSpikeTrapTriggerResult(
                     trap.sourcePartyMemberIndex,
                     m_mapActors[triggeredActorIndex].actorId,
                     appliedDamage,
+                    damageType,
                     trap.spellId,
                     true,
                     beforeHp > 0 && m_mapActors[triggeredActorIndex].currentHp <= 0);
@@ -7383,6 +7408,8 @@ void OutdoorWorldRuntime::updateActorShields(float deltaSeconds)
             .alive = !actor.isDead && actor.currentHp > 0,
             .center = {actor.preciseX, actor.preciseY, actor.preciseZ + static_cast<float>(actor.height) * 0.5f},
             .hostileToParty = actor.hostileToParty,
+            .group = actor.group,
+            .maxHp = actor.maxHp,
         };
     });
 
@@ -7732,7 +7759,7 @@ bool OutdoorWorldRuntime::pushActor(size_t actorIndex, float directionX, float d
     }
 
     if (actorIndex >= m_mapActors.size() || distance <= 0.0f || isActorUnavailableForCombat(m_mapActors[actorIndex])
-        || m_mapActors[actorIndex].currentHp <= 0)
+        || m_mapActors[actorIndex].currentHp <= 0 || m_mapActors[actorIndex].anchored)
     {
         return false;
     }
@@ -8095,6 +8122,7 @@ GameplayActorModifiers::ChargeActorFacts OutdoorWorldRuntime::chargeActorFacts(s
         && actor.paralyzeRemainingSeconds <= 0.0f;
     facts.alive = !actor.isDead && actor.currentHp > 0 && actor.aiState != ActorAiState::Dying
         && actor.aiState != ActorAiState::Dead;
+    facts.incapacitated = actor.aiState == ActorAiState::Stunned || actor.paralyzeRemainingSeconds > 0.0f;
     facts.healthShare = actor.maxHp > 0 ? float(actor.currentHp) / float(actor.maxHp) : 1.0f;
     facts.hostileToParty = actor.hostileToParty && actor.controlMode == ActorControlMode::None;
     facts.engagesParty = facts.hostileToParty && actor.hasDetectedParty;
@@ -8143,6 +8171,7 @@ GameplayActorModifiers::ChargeWorld OutdoorWorldRuntime::chargeWorld()
         return GameplayActorModifiers::ChargeStepResult::Moved;
     };
     world.handle = [this](const GameplayActorModifiers::ChargeEvent &event) { handleChargeEvent(event); };
+    world.detonated = [this](const GameplayActorModifiers::DetonateEvent &event) { handleDetonateEvent(event); };
     world.frenzyRoared = [this](size_t actorIndex, const FrenzyModifier &frenzy)
     {
         const MapActorState &actor = m_mapActors[actorIndex];
@@ -8215,6 +8244,62 @@ void OutdoorWorldRuntime::handleChargeEvent(const GameplayActorModifiers::Charge
     }
 }
 
+void OutdoorWorldRuntime::updateActorDetonations(float deltaSeconds)
+{
+    if (!m_actorModifiers.detonateActive())
+    {
+        return;
+    }
+
+    // Turn-based: a charge starts on the monster's turn and explodes at the start of its next.
+    const std::vector<size_t> *pGrants = m_turnBasedActorFacts.mode != ActorTurnBasedMode::RealTime
+        ? &m_turnBasedActorFacts.actionGrantActorIndices
+        : nullptr;
+    m_actorModifiers.updateDetonations(deltaSeconds, m_mapActors.size(),
+        [this](size_t actorIndex) { return chargeActorFacts(actorIndex); }, chargeWorld(), pGrants);
+}
+
+void OutdoorWorldRuntime::handleDetonateEvent(const GameplayActorModifiers::DetonateEvent &event)
+{
+    if (event.actorIndex >= m_mapActors.size() || event.pDetonate == nullptr)
+    {
+        return;
+    }
+
+    const MapActorState &actor = m_mapActors[event.actorIndex];
+    const std::array<float, 3> center = {actor.preciseX, actor.preciseY, actor.preciseZ + float(actor.height) * 0.5f};
+
+    // The blast strikes on the next update, as a death blast does (MonsterDeathExplosion.h).
+    if (event.kind == GameplayActorModifiers::DetonateEventKind::Exploded)
+    {
+        if (std::optional<PendingMonsterDeathExplosion> blast = monsterDetonationFor(*this, event.actorIndex))
+        {
+            m_pendingDeathExplosions.push_back(*blast);
+        }
+    }
+
+    if (!m_eventRuntimeState)
+    {
+        return;
+    }
+
+    switch (event.kind)
+    {
+        case GameplayActorModifiers::DetonateEventKind::ChargeStarted:
+            GameplayActorModifiers::queueDetonateChargePresentation(
+                *m_eventRuntimeState, *event.pDetonate, event.actorIndex, center, float(actor.height));
+            break;
+        case GameplayActorModifiers::DetonateEventKind::Exploded:
+            GameplayActorModifiers::queueDetonateBlastPresentation(
+                *m_eventRuntimeState, *event.pDetonate, event.actorIndex, center);
+            break;
+        case GameplayActorModifiers::DetonateEventKind::Cancelled:
+            GameplayActorModifiers::queueDetonateStopPresentation(
+                *m_eventRuntimeState, *event.pDetonate, event.actorIndex);
+            break;
+    }
+}
+
 bool OutdoorWorldRuntime::chargeActor(size_t actorIndex)
 {
     if (actorIndex >= m_mapActors.size())
@@ -8251,10 +8336,28 @@ bool OutdoorWorldRuntime::frenzyActor(size_t actorIndex)
     return m_actorModifiers.startFrenzy(actorIndex, actor.monsterId, actor.actorId, chargeWorld());
 }
 
+bool OutdoorWorldRuntime::detonateActor(size_t actorIndex)
+{
+    if (actorIndex >= m_mapActors.size())
+    {
+        return false;
+    }
+
+    const MapActorState &actor = m_mapActors[actorIndex];
+
+    if (actor.isDead || actor.currentHp <= 0)
+    {
+        return false;
+    }
+
+    return m_actorModifiers.startDetonation(actorIndex, actor.monsterId, actor.actorId, chargeWorld());
+}
+
 std::optional<GameplayChargeCounts> OutdoorWorldRuntime::chargeCounts() const
 {
     return GameplayChargeCounts{m_actorModifiers.chargeCount(), m_actorModifiers.chargeHitCount(),
-        m_actorModifiers.chargeMissCount(), m_actorModifiers.frenzyCount()};
+        m_actorModifiers.chargeMissCount(), m_actorModifiers.frenzyCount(), m_actorModifiers.detonationCount(),
+        m_actorModifiers.detonationBlastCount(), m_actorModifiers.detonationCancelCount()};
 }
 
 bool OutdoorWorldRuntime::blinkMapActorTo(
@@ -8331,11 +8434,10 @@ std::optional<float> OutdoorWorldRuntime::checkMapActorSpot(
     const bool canFly = pStats != nullptr ? pStats->canFly : actor.canFly;
     const float radius = static_cast<float>(actor.radius > 0 ? actor.radius : 40);
     const float height = static_cast<float>(actor.height > 0 ? actor.height : 120);
-    constexpr float MapHalfExtent =
-        static_cast<float>(OutdoorMapData::TerrainWidth * OutdoorMapData::TerrainTileSize) * 0.5f;
+    const float mapHalfExtent = m_pOutdoorMapData->terrainHalfExtent();
     const MapBounds &bounds = m_map.outdoorBounds;
 
-    if (std::abs(x) > MapHalfExtent - radius - 512.0f || std::abs(y) > MapHalfExtent - radius - 512.0f
+    if (std::abs(x) > mapHalfExtent - radius - 512.0f || std::abs(y) > mapHalfExtent - radius - 512.0f
         || (bounds.enabled
             && (x - radius < float(bounds.minX) || x + radius > float(bounds.maxX)
                 || y - radius < float(bounds.minY) || y + radius > float(bounds.maxY))))
@@ -8371,7 +8473,8 @@ std::optional<float> OutdoorWorldRuntime::checkMapActorSpot(
     }
 
     if (!canFly && !destinationOnBModel
-        && (isOutdoorTerrainWater(*m_pOutdoorMapData, x, y) || isOutdoorLandMaskWater(m_outdoorLandMask, x, y)
+        && (isOutdoorTerrainWater(*m_pOutdoorMapData, x, y)
+            || isOutdoorLandMaskWater(*m_pOutdoorMapData, m_outdoorLandMask, x, y)
             || outdoorTerrainSlopeTooHigh(*m_pOutdoorMapData, x, y)))
     {
         return std::nullopt;
@@ -8893,7 +8996,12 @@ void OutdoorWorldRuntime::updateWorld(float deltaSeconds)
 
     if (m_pOutdoorMapDeltaData != nullptr && m_pPartyRuntime != nullptr)
     {
-        updateOutdoorJournalRevealMask(*m_pPartyRuntime, *m_pOutdoorMapDeltaData);
+        const OutdoorMapData *pMap = m_pOutdoorMapData;
+        updateOutdoorJournalRevealMask(
+            pMap != nullptr ? pMap->journalRevealSide() : OutdoorMapData::ClassicJournalRevealSide,
+            pMap != nullptr ? pMap->terrainHalfExtent() : 32768.0f,
+            *m_pPartyRuntime,
+            *m_pOutdoorMapDeltaData);
     }
 
     updateWorldItemSpotting(deltaSeconds);
@@ -9106,6 +9214,7 @@ void OutdoorWorldRuntime::burnWithImmolation(PlayerId player, const Party &party
                 pBuff->casterMemberIndex,
                 actor.actorId,
                 appliedDamage,
+                damageType,
                 static_cast<int>(spellId),
                 true,
                 beforeHp > 0 && actor.currentHp <= 0);
@@ -9243,7 +9352,17 @@ bool OutdoorWorldRuntime::allowsRest() const
 
 bool OutdoorWorldRuntime::allowsSpellcasting() const
 {
-    return m_map.runtimeRestrictions.allowSpellcasting;
+    return m_map.runtimeRestrictions.allowsSpellcasting(m_pParty != nullptr && m_pParty->soloRun());
+}
+
+bool OutdoorWorldRuntime::allowsMonsterSpellcasting() const
+{
+    return m_map.runtimeRestrictions.allowsMonsterSpellcasting(m_pParty != nullptr && m_pParty->soloRun());
+}
+
+int OutdoorWorldRuntime::spellDamagePercent() const
+{
+    return m_map.runtimeRestrictions.spellDamagePercent(m_pParty != nullptr && m_pParty->soloRun());
 }
 
 const std::vector<uint8_t> *OutdoorWorldRuntime::journalMapFullyRevealedCells() const
@@ -9767,7 +9886,15 @@ WeatherMapSettings OutdoorWorldRuntime::weatherMapSettings() const
         settings.ashEnabled = map.ashEnabled;
         settings.ashChancePercent = map.ashChancePercent;
         settings.ashLook = map.ashLook;
+        settings.emberLook = map.emberLook;
         settings.dryLightningPercent = map.dryLightningPercent;
+
+        // Ash that never stops (weather.yml `always: ash`) needs no rain or snow weather.
+        if (map.always == PrecipitationKind::Ash)
+        {
+            settings.always = map.always;
+            settings.alwaysPeak = map.alwaysPeak;
+        }
         settings.rainColor = map.rainColor;
     }
 
@@ -10658,6 +10785,7 @@ ActorAiFrameFacts OutdoorWorldRuntime::collectOutdoorActorAiFrameFacts(
     facts.meleeVerticalReach =
         m_pGameplayActorService != nullptr ? m_pGameplayActorService->meleeVerticalReach() : 0.0f;
     facts.partyHitReach = partyHitReach();
+    facts.monsterSpellcastingAllowed = allowsMonsterSpellcasting();
     facts.deltaSeconds = deltaSeconds;
     facts.fixedStepSeconds = ActorUpdateStepSeconds;
     facts.party.position = GameplayWorldPoint{partyX, partyY, partyZ};
@@ -11190,7 +11318,7 @@ std::optional<ActorAiFacts> OutdoorWorldRuntime::collectOutdoorActorAiFacts(
         std::max(0.0f, facts.movement.distanceToParty - static_cast<float>(actor.radius) - m_partyCollisionRadius);
     facts.movement.allowIdleWander = m_pGameplayActorService != nullptr;
     facts.movement.movementAllowed =
-        pStats->movementType != MonsterTable::MonsterMovementType::Stationary
+        !actor.anchored && pStats->movementType != MonsterTable::MonsterMovementType::Stationary
         && (!actor.immobile || actor.mm9FleeingFromParty);
     facts.movement.movementBlocked = false;
     facts.movement.dormant = actor.dormant;
@@ -11680,7 +11808,7 @@ void OutdoorWorldRuntime::ensureOutdoorActorMovementState(
     MapActorState &actor,
     const MonsterTable::MonsterStatsEntry &stats)
 {
-    if (!m_outdoorMovementController || actor.movementStateInitialized)
+    if (!m_outdoorMovementController || actor.movementStateInitialized || actor.anchored)
     {
         return;
     }
@@ -11700,7 +11828,7 @@ void OutdoorWorldRuntime::applyOeOutdoorActorFloorCorrection(
     MapActorState &actor,
     const MonsterTable::MonsterStatsEntry &stats)
 {
-    if (m_pOutdoorMapData == nullptr || actor.moveSpeed == 0)
+    if (m_pOutdoorMapData == nullptr || actor.moveSpeed == 0 || actor.anchored)
     {
         return;
     }
@@ -11928,7 +12056,7 @@ void OutdoorWorldRuntime::applyOutdoorActorMovementIntent(
 
     actor.intendedSpeed = 0.0f;
 
-    if (!movementIntent.applyMovement || pStats == nullptr)
+    if (!movementIntent.applyMovement || pStats == nullptr || actor.anchored)
     {
         return;
     }
@@ -12218,6 +12346,12 @@ bool OutdoorWorldRuntime::applyOutdoorActorPhysicsStep(
     }
 
     MapActorState &actor = m_mapActors[actorIndex];
+    if (actor.anchored)
+    {
+        actor.velocityX = actor.velocityY = actor.velocityZ = actor.intendedSpeed = 0.0f;
+        actor.movementState.verticalVelocity = 0.0f;
+        return false;
+    }
     ensureOutdoorActorMovementState(actor, stats);
 
     const bool terminalCorpse = outdoorActorIsTerminalCorpse(actor);
@@ -13841,6 +13975,8 @@ void OutdoorWorldRuntime::updateMapActors(float deltaSeconds, float partyX, floa
 
         m_actorModifiers.applyChargeHolds(actorAiFacts);
         m_actorModifiers.applyFrenzies(actorAiFacts);
+        updateActorDetonations(ActorUpdateStepSeconds);
+        m_actorModifiers.applyDetonationHolds(actorAiFacts);
 
         if (m_pActorAiTrace != nullptr)
         {
@@ -14449,6 +14585,13 @@ bool OutdoorWorldRuntime::spawnSpellProjectile(
     spawnRequest.sourceKind = projectileSourceKindFromSpellSource(request.sourceKind);
     spawnRequest.sourceId = request.sourceId;
     spawnRequest.sourcePartyMemberIndex = request.sourcePartyMemberIndex;
+
+    // Hesper's Kinetic Coil: the wearer's spells fly faster.
+    if (spawnRequest.sourceKind == ProjectileState::SourceKind::Party && m_pParty != nullptr)
+    {
+        spawnRequest.speedMultiplier =
+            implantProjectileSpeedMultiplier(m_pParty->member(request.sourcePartyMemberIndex));
+    }
     spawnRequest.sourceMonsterId = request.sourceMonsterId;
     spawnRequest.fromSummonedMonster = request.fromSummonedMonster;
     spawnRequest.ability = request.ability;
@@ -14601,8 +14744,9 @@ bool OutdoorWorldRuntime::projectileSourceIsFriendlyToActor(
 
 int OutdoorWorldRuntime::resolveProjectilePartyImpactDamage(const ProjectileState &projectile) const
 {
-    const GameplayProjectileService::ProjectilePartyImpactDamageInput input =
+    GameplayProjectileService::ProjectilePartyImpactDamageInput input =
         buildProjectilePartyImpactDamageInput(projectile, m_pMonsterTable, m_pSpellTable, m_mapActors);
+    input.spellDamagePercent = spellDamagePercent();
     return projectileService().resolveProjectilePartyImpactDamage(input);
 }
 
@@ -15001,6 +15145,8 @@ std::shared_ptr<const PathMap> OutdoorWorldRuntime::outdoorPathMap(bool landOnly
                 << "\" mode=" << (landOnly ? "land" : "full")
                 << " terrain_triangles=" << buildResult.terrainTriangleCount
                 << " skipped_water_triangles=" << buildResult.skippedWaterTerrainTriangleCount
+                << " skipped_void_triangles=" << buildResult.skippedVoidTerrainTriangleCount
+                << " void_rim_walls=" << buildResult.voidRimWallCount
                 << " source_bmodel_faces=" << buildResult.sourceBModelFaceCount
                 << " bmodel_facets=" << buildResult.bModelPathFacetCount
                 << " cooked_facets=" << buildResult.cookedNavigationFacetCount
@@ -16218,7 +16364,7 @@ OutdoorWorldRuntime::ProjectileCollisionFacts OutdoorWorldRuntime::buildProjecti
     {
         best.waterTerrainImpact =
             isOutdoorTerrainWater(*m_pOutdoorMapData, best.point.x, best.point.y)
-            || isOutdoorLandMaskWater(m_outdoorLandMask, best.point.x, best.point.y);
+            || isOutdoorLandMaskWater(*m_pOutdoorMapData, m_outdoorLandMask, best.point.x, best.point.y);
     }
 
     return best;
@@ -16618,6 +16764,7 @@ void OutdoorWorldRuntime::applyProjectileFrameResult(
                     projectile.sourcePartyMemberIndex,
                     impact.actorId,
                     impact.applyPartyProjectileDamage ? appliedDamage : impact.damage,
+                    projectile.damageType,
                     projectile.spellId,
                     impact.hit,
                     killed,
@@ -16870,6 +17017,7 @@ void OutdoorWorldRuntime::applyProjectileFrameResult(
                         projectile.sourcePartyMemberIndex,
                         m_mapActors[actorHit.actorIndex].actorId,
                         appliedDamage,
+                        projectile.damageType,
                         projectile.spellId,
                         true,
                         killed,
@@ -17148,12 +17296,61 @@ void OutdoorWorldRuntime::updateProjectiles(float deltaSeconds, float partyX, fl
     projectileService().eraseExpiredProjectiles();
 }
 
+void OutdoorWorldRuntime::runMapHookRequests()
+{
+    EventRuntimeState *pEventRuntimeState = eventRuntimeState();
+
+    // Without its view a map event cannot run here: the requests wait for the next event (executeMapEvent).
+    if (pEventRuntimeState == nullptr || pEventRuntimeState->mapHookRequests.empty()
+        || m_pLocalEventProgram == nullptr || !*m_pLocalEventProgram || m_pInteractionView == nullptr)
+    {
+        return;
+    }
+
+    std::vector<std::string> requests;
+    requests.swap(pEventRuntimeState->mapHookRequests);
+
+    for (const std::string &name : requests)
+    {
+        if (const std::optional<uint16_t> eventId = (*m_pLocalEventProgram)->findEventByTitle("hook:" + name))
+        {
+            size_t previousMessageCount = 0;
+            executeMapEvent(*eventId, previousMessageCount);
+        }
+    }
+}
+
+void OutdoorWorldRuntime::refreshStoryWeather()
+{
+    if (!m_outdoorWeatherProfile || m_outdoorWeatherProfile->weatherMap.conditionQBits.empty() || m_pParty == nullptr)
+    {
+        return;
+    }
+
+    const Party *pParty = m_pParty;
+    std::optional<WeatherMapSettings> settings = reresolveWeatherMapSettings(m_outdoorWeatherProfile->weatherRules,
+        m_outdoorWeatherProfile->weatherMap,
+        [pParty](uint32_t questBitId)
+        {
+            return pParty->campaign().hasQuestBit(questBitId);
+        });
+
+    if (settings)
+    {
+        m_outdoorWeatherProfile->weatherMap = std::move(*settings);
+        m_cachedWetnessMinute = -1;
+    }
+}
+
 void OutdoorWorldRuntime::applyEventRuntimeState(bool syncPersistentHostilityMasks)
 {
     if (!m_eventRuntimeState)
     {
         return;
     }
+
+    runMapHookRequests();
+    refreshStoryWeather();
 
     if (m_pOutdoorMapDeltaData != nullptr)
     {
@@ -17670,6 +17867,10 @@ bool OutdoorWorldRuntime::actorRuntimeState(size_t actorIndex, GameplayRuntimeAc
     state.npcId = uint32_t(std::max<int16_t>(0, pActor->npcId));
     state.group = pActor->group;
     state.yawRadians = pActor->yawRadians;
+    state.placementYawRadians = !pActor->spawnedAtRuntime && m_pOutdoorMapDeltaData != nullptr
+        && actorIndex < m_pOutdoorMapDeltaData->actors.size()
+        ? static_cast<float>(m_pOutdoorMapDeltaData->actors[actorIndex].initialYawUnits % 2048u) * (Pi * 2.0f / 2048.0f)
+        : pActor->spawnYawRadians;
     state.animationState = ActorAiAnimationState(pActor->animation);
     state.animationTimeTicks = pActor->animationTimeTicks;
     state.hitFlash = m_actorHitFeedback.flashAmount(actorIndex);
@@ -17959,6 +18160,20 @@ bool OutdoorWorldRuntime::isMapActorDead(size_t actorIndex) const
 {
     const MapActorState *pActor = mapActorState(actorIndex);
     return pActor != nullptr && (pActor->isDead || pActor->currentHp <= 0);
+}
+
+bool OutdoorWorldRuntime::mapActorHp(size_t actorIndex, int &hp, int &maxHp) const
+{
+    const MapActorState *pActor = mapActorState(actorIndex);
+
+    if (pActor == nullptr)
+    {
+        return false;
+    }
+
+    hp = pActor->currentHp;
+    maxHp = pActor->maxHp;
+    return true;
 }
 
 bool OutdoorWorldRuntime::isMapActorWithinPartyDistance(size_t actorIndex, float distance) const
@@ -18727,9 +18942,7 @@ bool OutdoorWorldRuntime::applyReflectedDamageToActor(
             actor.killedByParty = true;
             beginOutdoorActorDeath(actorIndex);
             const bx::Vec3 knockback = actorKnockbackVelocity(
-                actor.preciseX,
-                actor.preciseY,
-                actor.preciseZ + static_cast<float>(actor.height) * 0.5f,
+                actor,
                 partyX(),
                 partyY(),
                 partyFootZ(),
@@ -19185,6 +19398,18 @@ bool OutdoorWorldRuntime::setMapActorDead(size_t actorIndex, bool isDead, bool e
     if (!wasDead && isDead && m_pMonsterTable != nullptr)
     {
         recordMonsterDeathStatistics(party(), m_pMonsterTable, actor.monsterId, actor.killedByParty);
+
+        // Hesper's evolving implants (H-83): a party-credited kill counts 1 (Hesper's script adds a boss's 9).
+        if (actor.killedByParty && party() != nullptr)
+        {
+            for (std::string &line : party()->creditImplantKills(1))
+            {
+                if (m_eventRuntimeState)
+                {
+                    m_eventRuntimeState->statusMessages.push_back(std::move(line));
+                }
+            }
+        }
         markRuntimeBountyHuntMonsterKilled(
             *this, actor.monsterId, m_pMonsterTable, actor.rulesetFacts, actor.killedByParty);
         actor.killedByParty = false;
@@ -19350,6 +19575,7 @@ bool OutdoorWorldRuntime::applyMonsterActorMeleeAttackToMapActor(
         sourceActorId,
         shieldAttackTierForDamageType(damageType, false),
         true,
+        true,
         true);
 }
 
@@ -19359,7 +19585,8 @@ bool OutdoorWorldRuntime::applyMonsterAttackToMapActor(
     uint32_t sourceActorId,
     ShieldAttackTier shieldTier,
     bool emitAudio,
-    bool allowZeroDamageHit)
+    bool allowZeroDamageHit,
+    bool melee)
 {
     if (actorIndex >= m_mapActors.size() || isSparringOpponent(this, actorIndex)
         || isSparringSource(this, sourceActorId)
@@ -19430,9 +19657,7 @@ bool OutdoorWorldRuntime::applyMonsterAttackToMapActor(
                 ? pSourceActor->preciseZ + static_cast<float>(pSourceActor->height) * 0.5f
                 : actor.preciseZ + static_cast<float>(actor.height) * 0.5f;
         const bx::Vec3 knockback = actorKnockbackVelocity(
-            actor.preciseX,
-            actor.preciseY,
-            actor.preciseZ + static_cast<float>(actor.height) * 0.5f,
+            actor,
             sourceX,
             sourceY,
             sourceZ,
@@ -19472,7 +19697,7 @@ bool OutdoorWorldRuntime::applyMonsterAttackToMapActor(
         return true;
     }
 
-    if (damage > 0 && beginMapActorHitReaction(actorIndex, false, emitAudio))
+    if (damage > 0 && beginMapActorHitReaction(actorIndex, false, emitAudio, melee))
     {
         const float sourceX = pSourceActor != nullptr ? pSourceActor->preciseX : actor.preciseX;
         const float sourceY = pSourceActor != nullptr ? pSourceActor->preciseY : actor.preciseY;
@@ -19481,9 +19706,7 @@ bool OutdoorWorldRuntime::applyMonsterAttackToMapActor(
                 ? pSourceActor->preciseZ + static_cast<float>(pSourceActor->height) * 0.5f
                 : actor.preciseZ + static_cast<float>(actor.height) * 0.5f;
         const bx::Vec3 knockback = actorKnockbackVelocity(
-            actor.preciseX,
-            actor.preciseY,
-            actor.preciseZ + static_cast<float>(actor.height) * 0.5f,
+            actor,
             sourceX,
             sourceY,
             sourceZ,
@@ -19860,7 +20083,8 @@ bool OutdoorWorldRuntime::captureReplicaActorPose(size_t actorIndex, ReplicaActo
         | (actor.isInvisible ? ReplicaActorPose::Invisible : 0)
         | (actor.hostileToParty ? ReplicaActorPose::HostileToParty : 0)
         | (actor.hasDetectedParty ? ReplicaActorPose::DetectedParty : 0)
-        | (actor.attackImpactTriggered ? ReplicaActorPose::AttackImpactTriggered : 0));
+        | (actor.attackImpactTriggered ? ReplicaActorPose::AttackImpactTriggered : 0)
+        | GameplayActorModifiers::replicaPoseFlags(m_actorModifiers.detonatePhase(actorIndex, actor.actorId)));
     return true;
 }
 
@@ -20003,10 +20227,43 @@ void OutdoorWorldRuntime::applyReplicaActorPose(const ReplicaActorPose &pose)
     {
         spawnBloodSplatForActorIfNeeded(pose.actorIndex);
     }
+
+    // A detonation's charge and blast: the guest's own effects (the host's world sends the sounds).
+    if (m_actorModifiers.detonateActive())
+    {
+        const GameplayActorModifiers::ReplicaDetonateEdges edges = m_actorModifiers.applyReplicaDetonation(
+            pose.actorIndex, actor.monsterId, actor.actorId, (pose.flags & ReplicaActorPose::DetonateCharging) != 0,
+            (pose.flags & ReplicaActorPose::DetonateBlasted) != 0);
+        const MonsterModifierSet *pModifiers =
+            m_pMonsterTable != nullptr ? m_pMonsterTable->findModifiers(actor.monsterId) : nullptr;
+
+        if (pModifiers != nullptr && pModifiers->detonate && m_eventRuntimeState)
+        {
+            const std::array<float, 3> center = {
+                actor.preciseX, actor.preciseY, actor.preciseZ + float(actor.height) * 0.5f};
+
+            if (edges.chargeStarted)
+            {
+                GameplayActorModifiers::queueDetonateChargePresentation(
+                    *m_eventRuntimeState, *pModifiers->detonate, pose.actorIndex, center, float(actor.height), false);
+            }
+            else if (edges.exploded)
+            {
+                GameplayActorModifiers::queueDetonateBlastPresentation(
+                    *m_eventRuntimeState, *pModifiers->detonate, pose.actorIndex, center, false);
+            }
+            else if (edges.cancelled)
+            {
+                GameplayActorModifiers::queueDetonateStopPresentation(
+                    *m_eventRuntimeState, *pModifiers->detonate, pose.actorIndex);
+            }
+        }
+    }
 }
 
 void OutdoorWorldRuntime::updateReplicaActors(float deltaSeconds)
 {
+    m_actorModifiers.tickReplicaDetonations(deltaSeconds);
     if (m_replicaActorSmoothing.size() < m_mapActors.size())
     {
         m_replicaActorSmoothing.resize(m_mapActors.size());
@@ -20078,6 +20335,19 @@ void OutdoorWorldRuntime::setReplicaLootViews(
 void OutdoorWorldRuntime::setReplicaGameMinutes(float gameMinutes)
 {
     m_gameMinutes = gameMinutes;
+}
+
+void OutdoorWorldRuntime::applyReplicaMechanisms(std::unordered_map<uint32_t, RuntimeMechanismState> mechanisms)
+{
+    if (!m_eventRuntimeState)
+    {
+        return;
+    }
+
+    // The renderer draws a mover from its state each frame; its walls move here, which a mover that is not moving
+    // would otherwise never do.
+    m_eventRuntimeState->mechanisms = std::move(mechanisms);
+    refreshOutdoorModelMechanismGeometry();
 }
 
 bool OutdoorWorldRuntime::replicaWorldCall(std::vector<uint8_t> call)
@@ -20359,7 +20629,8 @@ bool OutdoorWorldRuntime::applyPartyAttackToMapActor(
     ShieldAttackTier shieldTier,
     const ShieldHitModifiers &shieldModifiers,
     bool critical,
-    bool hitReaction)
+    bool hitReaction,
+    bool melee)
 {
     if (actorIndex >= m_mapActors.size() || damage <= 0 || isSparringOpponent(this, actorIndex))
     {
@@ -20481,9 +20752,7 @@ bool OutdoorWorldRuntime::applyPartyAttackToMapActor(
         actor.killedByParty = true;
         beginOutdoorActorDeath(actorIndex);
         const bx::Vec3 knockback = actorKnockbackVelocity(
-            actor.preciseX,
-            actor.preciseY,
-            actor.preciseZ + static_cast<float>(actor.height) * 0.5f,
+            actor,
             partyX,
             partyY,
             partyZ,
@@ -20514,13 +20783,11 @@ bool OutdoorWorldRuntime::applyPartyAttackToMapActor(
     }
     else
     {
-        if (hitReaction && damage > 0 && beginMapActorHitReaction(actorIndex))
+        if (hitReaction && damage > 0 && beginMapActorHitReaction(actorIndex, false, true, melee))
         {
             faceMapActorReaction(actor, partyX - actor.preciseX, partyY - actor.preciseY);
             const bx::Vec3 knockback = actorKnockbackVelocity(
-                actor.preciseX,
-                actor.preciseY,
-                actor.preciseZ + static_cast<float>(actor.height) * 0.5f,
+                actor,
                 partyX,
                 partyY,
                 partyZ,
@@ -20580,7 +20847,7 @@ bool OutdoorWorldRuntime::applyPartyAttackMeleeDamage(
     }
 
     return applyPartyAttackToMapActor(
-        actorIndex, damage, source.x, source.y, source.z, shieldTier, shieldModifiers, critical, hitReaction);
+        actorIndex, damage, source.x, source.y, source.z, shieldTier, shieldModifiers, critical, hitReaction, true);
 }
 
 bool OutdoorWorldRuntime::applyPartyAttackMeleeBModelDamage(size_t bModelIndex, int damage)
@@ -20723,8 +20990,6 @@ void OutdoorWorldRuntime::applyPartyAttackMeleeEffects(
         return;
     }
 
-    const uint32_t skillLevel = std::max<uint32_t>(1, attack.skillLevel);
-    const float skillSeconds = static_cast<float>(skillLevel) * 60.0f;
     MapActorState &actor = m_mapActors[actorIndex];
 
     if (actor.currentHp <= 0
@@ -20736,17 +21001,23 @@ void OutdoorWorldRuntime::applyPartyAttackMeleeEffects(
         return;
     }
 
-    if (attack.stunTarget)
+    // A boss's stun or paralysis under Standard rules: MAW's weapon paralysis through diminishing returns; its fear
+    // and berserk: MAW's spell durations through diminishing returns.
+    CharacterAttackResult blow = attack;
+    const GameplayActorModifiers::BossBlowControl bossControl = m_actorModifiers.applyBossBlowCrowdControl(
+        blow, actor.monsterId, mapActorKey(mapName(), actorIndex), m_gameMinutes * 2.0);
+    const uint32_t skillLevel = std::max<uint32_t>(1, blow.skillLevel);
+    const float skillSeconds = static_cast<float>(skillLevel) * 60.0f;
+
+    if (blow.stunTarget)
     {
         actor.stunRemainingSeconds = std::max(
-            actor.stunRemainingSeconds, attack.stunSeconds.value_or(0.5f + 0.35f * static_cast<float>(skillLevel)));
+            actor.stunRemainingSeconds, blow.stunSeconds.value_or(0.5f + 0.35f * static_cast<float>(skillLevel)));
         actor.aiState = ActorAiState::Stunned;
         actor.animation = ActorAnimation::GotHit;
         actor.actionSeconds = std::max(actor.actionSeconds, actor.stunRemainingSeconds);
         const bx::Vec3 knockback = actorKnockbackVelocity(
-            actor.preciseX,
-            actor.preciseY,
-            actor.preciseZ + static_cast<float>(actor.height) * 0.5f,
+            actor,
             source.x,
             source.y,
             source.z,
@@ -20757,24 +21028,26 @@ void OutdoorWorldRuntime::applyPartyAttackMeleeEffects(
         actor.velocityZ = knockback.z;
     }
 
-    if (attack.paralyzeTarget)
+    if (blow.paralyzeTarget)
     {
         actor.paralyzeRemainingSeconds =
-            std::max(actor.paralyzeRemainingSeconds, attack.paralyzeSeconds.value_or(skillSeconds));
+            std::max(actor.paralyzeRemainingSeconds, blow.paralyzeSeconds.value_or(skillSeconds));
     }
 
-    if (attack.fearTarget)
+    if (blow.fearTarget)
     {
-        actor.fearRemainingSeconds = std::max(actor.fearRemainingSeconds, skillSeconds);
+        actor.fearRemainingSeconds =
+            std::max(actor.fearRemainingSeconds, bossControl.fearSeconds.value_or(skillSeconds));
     }
 
-    if (attack.enrageTarget)
+    if (blow.enrageTarget)
     {
         actor.controlMode = ActorControlMode::Berserk;
-        actor.controlRemainingSeconds = std::max(actor.controlRemainingSeconds, skillSeconds);
+        actor.controlRemainingSeconds =
+            std::max(actor.controlRemainingSeconds, bossControl.berserkSeconds.value_or(skillSeconds));
     }
 
-    if (attack.halveTargetArmorClass)
+    if (blow.halveTargetArmorClass)
     {
         actor.armorClassHalvedRemainingSeconds = std::max(actor.armorClassHalvedRemainingSeconds, skillSeconds);
     }
@@ -21080,6 +21353,7 @@ bool OutdoorWorldRuntime::applyDirectSpellImpactToMapActor(
             sourcePartyMemberIndex,
             actor.actorId,
             appliedDamage,
+            damageType,
             static_cast<int>(spellId),
             true,
             beforeHp > 0 && actor.currentHp <= 0,
@@ -21267,7 +21541,8 @@ bool OutdoorWorldRuntime::applyPartySpellToMapActor(
                     pActorService->actorLooksUndead(actor.monsterId),
                     mapName(),
                     actorIndex,
-                    m_gameMinutes));
+                    m_gameMinutes,
+                    m_actorModifiers.bossCrowdControl(actor.monsterId)));
 
         if (effectResult.disposition == GameplayActorService::SharedSpellDisposition::Rejected)
         {
@@ -21319,7 +21594,7 @@ bool OutdoorWorldRuntime::applyPartySpellToMapActor(
                         const float deltaY = actor.preciseY - partyY;
                         const float horizontalLength = std::sqrt(deltaX * deltaX + deltaY * deltaY);
 
-                        if (horizontalLength > 0.01f)
+                        if (!actor.anchored && horizontalLength > 0.01f)
                         {
                             const float pushStrength = 160.0f + 8.0f * static_cast<float>(skillLevel);
                             actor.velocityX = (deltaX / horizontalLength) * pushStrength;
@@ -21377,7 +21652,7 @@ bool OutdoorWorldRuntime::applyPartySpellToMapActor(
         const float deltaY = actor.preciseY - partyY;
         const float horizontalLength = std::sqrt(deltaX * deltaX + deltaY * deltaY);
 
-        if (horizontalLength > 0.01f)
+        if (!actor.anchored && horizontalLength > 0.01f)
         {
             const float pushStrength =
                 spellName == "wing buffet"
@@ -23448,6 +23723,7 @@ std::vector<size_t> OutdoorWorldRuntime::spawnMonsters(const GameplayMonsterSpaw
         if (request.yawRadians)
         {
             actor.yawRadians = *request.yawRadians;
+            actor.spawnYawRadians = *request.yawRadians;
         }
 
         if (request.hostile)
@@ -23765,6 +24041,31 @@ float OutdoorWorldRuntime::partyY() const
     }
 
     return m_pPartyRuntime != nullptr ? m_pPartyRuntime->partyY() : 0.0f;
+}
+
+std::optional<float> OutdoorWorldRuntime::eventFloorHeight(float x, float y, std::optional<float> z) const
+{
+    if (m_pOutdoorMapData == nullptr)
+    {
+        return std::nullopt;
+    }
+
+    const float gridX = outdoorWorldToGridXFloat(*m_pOutdoorMapData, x);
+    const float gridY = outdoorWorldToGridYFloat(*m_pOutdoorMapData, y);
+    const float lastGridCorner = static_cast<float>(m_pOutdoorMapData->terrainSide - 1);
+
+    if (gridX < 0.0f || gridY < 0.0f || gridX > lastGridCorner || gridY > lastGridCorner)
+    {
+        return std::nullopt;
+    }
+
+    // Without a height, the topmost floor (a roof, a bridge, else the terrain); with one, the floor the party would
+    // stand on there (at most a step above it).
+    constexpr float TopmostQueryHeight = 1.0e6f;
+    constexpr float StepTolerance = 5.0f;
+    const OutdoorSupportFloorSample support = sampleOutdoorSupportFloor(
+        *m_pOutdoorMapData, x, y, z.value_or(TopmostQueryHeight), StepTolerance, StepTolerance);
+    return support.hasFloor ? std::optional<float>(support.height) : std::nullopt;
 }
 
 float OutdoorWorldRuntime::partyFootZ() const
@@ -24626,6 +24927,10 @@ bool OutdoorWorldRuntime::spawnPartyProjectile(const PartyProjectileRequest &req
     spawnRequest.sourceKind = ProjectileState::SourceKind::Party;
     spawnRequest.sourceId = request.sourcePartyMemberIndex + 1;
     spawnRequest.sourcePartyMemberIndex = request.sourcePartyMemberIndex;
+
+    // Hesper's Kinetic Coil: the wearer's missiles and spells fly faster.
+    spawnRequest.speedMultiplier = implantProjectileSpeedMultiplier(
+        m_pParty != nullptr ? m_pParty->member(request.sourcePartyMemberIndex) : nullptr);
     spawnRequest.definition = buildGameplayProjectileDefinition(definition, objectSpriteFrameIndex);
 
     spawnRequest.damage = request.damage;
@@ -24752,24 +25057,7 @@ bool OutdoorWorldRuntime::activateWorldHit(const GameplayWorldHit &hit)
         return false;
     }
 
-    // A decoration's click: the chest it opens opens its lid (openChestDecoration).
-    EventRuntimeState *pEvents = eventRuntimeState();
-    const std::optional<uint32_t> previousKey = pEvents != nullptr ? pEvents->activeEventDecorationKey : std::nullopt;
-    if (pEvents != nullptr && hit.eventTarget && hit.eventTarget->targetKind == GameplayWorldEventTargetKind::Entity)
-    {
-        pEvents->activeEventDecorationKey = hit.eventTarget->eventIdPrimary != 0
-            ? uint32_t(hit.eventTarget->eventIdPrimary) : uint32_t(hit.eventTarget->targetIndex);
-    }
-    const bool activated = OutdoorInteractionController::dispatchWorldActivation(*m_pInteractionView, hit);
-    if (pEvents != nullptr)
-    {
-        if (activated && pEvents->activeEventDecorationKey != previousKey && pEvents->activeEventDecorationKey)
-        {
-            ++pEvents->decorationUses[*pEvents->activeEventDecorationKey];
-        }
-        pEvents->activeEventDecorationKey = previousKey;
-    }
-    return activated;
+    return OutdoorInteractionController::dispatchWorldActivation(*m_pInteractionView, hit);
 }
 
 bool OutdoorWorldRuntime::activateWorldHitFromSpell(const GameplayWorldHit &hit, uint32_t spellId)
@@ -25076,6 +25364,23 @@ bool OutdoorWorldRuntime::tryGetGameplayMinimapState(GameplayMinimapState &state
         state.textureName = toLowerCopy(std::filesystem::path(m_map.fileName).stem().string());
         state.zoom = 512.0f;
     }
+
+    if (m_pOutdoorMapData != nullptr)
+    {
+        // The reveal mask always spans the terrain frame; without a presentation, so does the map image.
+        const float halfExtent = m_pOutdoorMapData->terrainHalfExtent();
+        state.revealSide = m_pOutdoorMapData->journalRevealSide();
+        state.revealHalfExtent = halfExtent;
+
+        if (!m_pOutdoorMapData->mapPresentation)
+        {
+            state.worldMinX = -halfExtent;
+            state.worldMaxX = halfExtent;
+            state.worldMinY = -halfExtent;
+            state.worldMaxY = halfExtent;
+        }
+    }
+
     const GameplayMinimapPoint partyPoint = gameplayMinimapWorldToUv(state, moveState.x, moveState.y);
     state.partyU = partyPoint.x;
     state.partyV = partyPoint.y;
@@ -25102,6 +25407,7 @@ void OutdoorWorldRuntime::collectGameplayMinimapLines(std::vector<GameplayMinima
     constexpr float MinimapLevelTolerance = 512.0f;
     constexpr float MinimapCacheCellSize = 512.0f;
     constexpr float MinimapCacheLevelSize = 256.0f;
+    const float halfExtent = m_pOutdoorMapData->terrainHalfExtent();
     const OutdoorMoveState &moveState = m_pPartyRuntime->movementState();
     const int32_t cacheCellX = static_cast<int32_t>(std::floor(moveState.x / MinimapCacheCellSize));
     const int32_t cacheCellY = static_cast<int32_t>(std::floor(moveState.y / MinimapCacheCellSize));
@@ -25211,10 +25517,10 @@ void OutdoorWorldRuntime::collectGameplayMinimapLines(std::vector<GameplayMinima
             }
 
             GameplayMinimapLineState line = {};
-            line.u0 = (static_cast<float>(edge[0]) + 32768.0f) / 65536.0f;
-            line.v0 = (32768.0f - static_cast<float>(edge[1])) / 65536.0f;
-            line.u1 = (static_cast<float>(edge[2]) + 32768.0f) / 65536.0f;
-            line.v1 = (32768.0f - static_cast<float>(edge[3])) / 65536.0f;
+            line.u0 = (static_cast<float>(edge[0]) + halfExtent) / (halfExtent * 2.0f);
+            line.v0 = (halfExtent - static_cast<float>(edge[1])) / (halfExtent * 2.0f);
+            line.u1 = (static_cast<float>(edge[2]) + halfExtent) / (halfExtent * 2.0f);
+            line.v1 = (halfExtent - static_cast<float>(edge[3])) / (halfExtent * 2.0f);
             line.colorAbgr = 0xffa0a0a0u;
             lines.push_back(line);
         }
@@ -25472,7 +25778,8 @@ void OutdoorWorldRuntime::resolveArmageddonDetonation(float partyX, float partyY
         }
 
         const int beforeHp = actor.currentHp;
-        const int monsterDamage = armageddonMonsterDamage(m_armageddonState, pCasterParty, m_pSpellTable);
+        const int monsterDamage =
+            armageddonMonsterDamage(m_armageddonState, pCasterParty, m_pSpellTable, spellDamagePercent());
         const bool applied = applyPartyAttackToMapActor(
             actorIndex, monsterDamage, partyX, partyY, partyZ, ShieldAttackTier::Spell);
 
@@ -25489,6 +25796,7 @@ void OutdoorWorldRuntime::resolveArmageddonDetonation(float partyX, float partyY
                 sourceMemberIndex,
                 actor.actorId,
                 monsterDamage,
+                GameMechanics::spellCombatDamageType(spellIdValue(SpellId::Armageddon), m_pSpellTable),
                 spellIdValue(SpellId::Armageddon),
                 true,
                 beforeHp > 0 && actor.currentHp <= 0);
@@ -25508,14 +25816,14 @@ void OutdoorWorldRuntime::resolveArmageddonDetonation(float partyX, float partyY
     // down is out of the fight (GameplayCombatController::handleAndClearPendingCombatEvents).
     if (m_guestBodies.empty() || m_pParty->hasActableMember())
     {
-        applyArmageddonToParty(m_armageddonState, *m_pParty);
+        applyArmageddonToParty(m_armageddonState, *m_pParty, spellDamagePercent());
     }
 
     for (const GameplayGuestBody &guest : m_guestBodies)
     {
         if (guest.pParty != nullptr && guest.pParty->hasActableMember())
         {
-            applyArmageddonToParty(m_armageddonState, *guest.pParty);
+            applyArmageddonToParty(m_armageddonState, *guest.pParty, spellDamagePercent());
         }
     }
 
