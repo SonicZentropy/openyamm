@@ -29,6 +29,9 @@ TEST_CASE("Atlas port runtime: all MM7 and MM8 programs load with the installed 
         const Engine::AssetScaleProfile scale = Engine::createUniformAssetScaleProfile(Engine::AssetScaleTier::X1);
         REQUIRE(assets.initialize(std::filesystem::current_path(), pRoot, Engine::AssetScaleTier::X1,
             scale, world, options));
+        // The installed packs hold the engine; the world's own art and tables come from the dev tree, which is how
+        // every other test that needs a world mounts it (see ActorProfileTests).
+        REQUIRE(assets.mountDevelopmentRoot(std::filesystem::path(OPENYAMM_SOURCE_DIR) / "assets_dev"));
         Game::GameDataLoader loader;
         loader.setActiveWorldId(world);
         REQUIRE(loader.loadCommonForGameplay(assets));

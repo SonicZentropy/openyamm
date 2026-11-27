@@ -70,6 +70,14 @@ target_include_directories(openyamm_core
         ${openyammCoreRoot}/third_party/cgltf
 )
 target_compile_features(openyamm_core PUBLIC cxx_std_20)
+
+# The Atlas flag has to reach this library: MapScriptSources.cpp lives here and rejects the Atlas's
+# generated _00_ reference scripts unless the flag is set, so without it the Atlas loads no site
+# references at all while every other part of it works. Declared PUBLIC because openyamm_game sets it
+# for the rest of the Atlas and both are compiled into the same binary.
+if (OPENYAMM_BUILD_ATLAS)
+    target_compile_definitions(openyamm_core PUBLIC OPENYAMM_WITH_ATLAS=1)
+endif()
 target_link_libraries(openyamm_core
     PUBLIC
         yaml-cpp::yaml-cpp
