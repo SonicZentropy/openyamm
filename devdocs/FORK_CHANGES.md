@@ -180,6 +180,19 @@ whatever the toggle says, Standard rules still never home at all, and a monster 
 modifier keeps leading its target either way. Savings: the field is saved behind `SaveVersionEnemyHoming` (203),
 so a save from before it reads as off and still loads.
 
+### Divine Intervention ages the caster
+
+Files: `game/party/PartySpellSystem.cpp`, `tests/SpellRegressionTests.cpp`.
+
+The shipped `spells.txt` gives Divine Intervention its price: the gods exact a decade of age on the
+caster for each cast. The spell handler cleansed and restored the party, so the debt silently vanished.
+It now adds the caster magical age a decade per cast, through the same `ageModifier` every other magical
+age source uses, so an item with the Aging Immunity flag still holds and the ageing feeds the same stat
+brackets the original age scaling uses.
+
+The price is the caster alone: the party keeps the full heal, cleanse and spell point restore, only the
+one who prayed pays.
+
 ## Known technical debt
 
 - **Enemy homing has no co-op replication.** `enemyHomingProjectiles` is ruleset state, so a guest's replica derives
