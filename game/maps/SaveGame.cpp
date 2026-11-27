@@ -28,7 +28,9 @@ namespace OpenYAMM::Game
 {
 namespace
 {
-constexpr uint32_t SaveVersion = 208;
+// Upstream's number, and only ever upstream's: this fork's own fields travel in the tagged block below and never
+// consume one. Keeping it equal to upstream is what makes a save interchangeable in both directions.
+constexpr uint32_t SaveVersion = 206;
 constexpr uint32_t SaveVersionAttackSpell = 19;
 constexpr uint32_t SaveVersionIndoorCorpseViews = 21;
 constexpr uint32_t SaveVersionIndoorChestViews = 22;
@@ -375,10 +377,6 @@ constexpr uint32_t SaveVersionImplantEvolution = 205;
 // (CharacterRulesetState::divineInterventionReadyGameMinutes) and the gold the ordinary Arena bouts have paid
 // (MawGameState::arenaGoldPaid); older saves have neither.
 constexpr uint32_t SaveVersionMawDailyLimits = 206;
-// Fork-only from here up. Upstream numbered its own additions 203-206 from the same base of 202, so this fork's
-// fields move above them rather than sharing a number: a save claiming 203 would otherwise be read with upstream's
-// layout and every later byte misaligned. A save from this fork stamped 203 or 204 before the merge is
-// indistinguishable from upstream's and is not read correctly; nothing else changes.
 // This fork's own saved fields do not live in the stream above and never take a SaveVersion number. They travel in
 // a tagged block after it (ForkSaveBlockMagic), because SaveVersion is one counter that this fork and upstream both
 // increment from the same base: two lines of development inevitably claim the same number for different layouts, and

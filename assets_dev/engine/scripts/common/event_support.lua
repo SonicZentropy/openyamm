@@ -2002,3 +2002,25 @@ end
 function support.setGlobalNpcTopicRefs(eventId, topics)
     setNpcTopicReferences("global", eventId, topics)
 end
+
+-- The Atlas's registration API as plain globals: its generated reference tables call these by bare name, so the
+-- support.* definitions above must also be reachable without the table. The tables are generated elsewhere and
+-- cannot be changed to use support.*, and a call to a name that is not defined fails the whole chunk that a map's
+-- or the world's events are built from.
+SetMapInteractionReference = support.setMapInteractionReference
+SetMapSiteGroups = support.setMapSiteGroups
+SetMapConnectionTargets = support.setMapConnectionTargets
+SetMapItemRewards = support.setMapItemRewards
+SetMapMonsterSpawns = support.setMapMonsterSpawns
+SetGlobalItemRewards = support.setGlobalItemRewards
+SetMapSiteReference = support.setMapSiteReference
+SetGlobalSiteReference = support.setGlobalSiteReference
+SetMapAutonoteRefs = support.setMapAutonoteRefs
+SetGlobalAutonoteRefs = support.setGlobalAutonoteRefs
+SetMapNpcLocations = support.setMapNpcLocations
+SetGlobalNpcLocations = support.setGlobalNpcLocations
+SetMapNpcTopicRefs = support.setMapNpcTopicRefs
+SetMapNpcEncounters = support.setMapNpcEncounters
+SetGlobalNpcTopicRefs = support.setGlobalNpcTopicRefs
+SetMapQBitGrants = support.setMapQBitGrants
+SetGlobalQBitGrants = support.setGlobalQBitGrants
