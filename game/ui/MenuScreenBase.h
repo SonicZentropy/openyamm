@@ -133,6 +133,9 @@ protected:
     void preloadLayoutAssets(const UiLayoutManager &layoutManager);
     void setClipRect(const std::optional<Rect> &rect);
     void drawSolidRect(const Rect &rect, uint32_t colorAbgr);
+    // A straight segment, thickness deep, drawn as the solid rect that covers it (horizontal, vertical or
+    // stepped for a slope). Used to draw the Atlas's map connections and its decorative corner marks.
+    void drawLine(float x1, float y1, float x2, float y2, float thickness, uint32_t colorAbgr);
     void drawEllipseOutline(const Rect &rect, float thickness, uint32_t colorAbgr);
 
   private:

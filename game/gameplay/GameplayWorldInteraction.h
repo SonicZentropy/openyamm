@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include "game/events/SiteInteractionReference.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -116,6 +117,9 @@ struct GameplayEventTargetContextActionMetadata
     std::optional<std::string> targetName;
     std::vector<uint32_t> chestIds;
     bool hidden = false;
+    // The interaction the action declares (a chest opened, an item taken, a follower gained), for a caller that
+    // records what a site offers rather than reading the active branch.
+    std::optional<SiteInteractionReference> interactionReference;
 };
 
 struct GameplayEventTargetHit
@@ -138,6 +142,8 @@ struct GameplayEventTargetHit
     bool nameEventIsLocal = false;
     std::vector<uint32_t> openedChestIds;
     std::optional<GameplayEventTargetContextActionMetadata> contextActionMetadata;
+    // The decoration or entity the hit came from, when it came from one (GameplayInvalidWorldIndex: none).
+    size_t sourceEntityIndex = GameplayInvalidWorldIndex;
     bx::Vec3 hitPoint = {0.0f, 0.0f, 0.0f};
     float distance = 0.0f;
     bool hintOnlyEvent = false;

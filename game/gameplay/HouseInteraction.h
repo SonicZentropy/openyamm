@@ -16,6 +16,12 @@ namespace OpenYAMM::Game
 class Mm9TransportRouteTable;
 struct Mm9TransportRoute;
 class Party;
+
+// A house's transport route as the running game has it: its authored entry, with any route the map's events
+// have changed laid over it. The atlas reads routes without a live interaction, so it needs this rather than
+// the raw entry.
+HouseEntry::TransportRoute effectiveTransportRoute(const HouseEntry &houseEntry,
+    const HouseEntry::TransportRoute &baseRoute, const EventRuntimeState *pEventRuntimeState);
 class ClassSkillTable;
 class NpcDialogTable;
 

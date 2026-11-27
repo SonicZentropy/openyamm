@@ -35,6 +35,12 @@ set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
 option(OPENYAMM_BUILD_TOOLS "Build the tools targets." OFF)
 option(OPENYAMM_BUILD_TESTS "Build the unit test target." ON)
 option(OPENYAMM_BUILD_ATLAS_CORE "Build the experimental Atlas geometry and exploration core." OFF)
+# The Atlas proper: the world-knowledge sources and the screen that presents them. Off by default; every
+# call site outside those sources is guarded by OPENYAMM_WITH_ATLAS, so a default build compiles none of it.
+option(OPENYAMM_BUILD_ATLAS "Build the optional Atlas: world knowledge and the map screen." OFF)
+if (OPENYAMM_BUILD_ATLAS)
+    set(OPENYAMM_BUILD_ATLAS_CORE ON CACHE BOOL "Build Atlas geometry" FORCE)
+endif()
 option(OPENYAMM_BUILD_DESKTOP_EXECUTABLE "Build the desktop OpenYAMM executable." ON)
 option(OPENYAMM_USE_SYSTEM_SDL3 "Use an installed SDL3 package instead of fetching it." OFF)
 option(OPENYAMM_BGFX_DEBUG "Build bgfx with its debug checks (every GL call checked) for diagnostic builds." OFF)

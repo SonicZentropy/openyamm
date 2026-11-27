@@ -436,6 +436,9 @@ struct MapAssetLoadSharedCache
 class MapAssetLoader
 {
 public:
+    // The decoration registry (decoration_data.txt plus the active world's rows). The atlas draws a map's
+    // decorations and needs the registry without a map loaded.
+    static std::optional<DecorationTable> loadDecorationTable(const Engine::AssetFileSystem &assetFileSystem);
     std::optional<MapAssetInfo> load(
         const Engine::AssetFileSystem &assetFileSystem,
         const MapStatsEntry &map,

@@ -8439,6 +8439,49 @@ void Party::applyWeeklyItemEffects()
     applyWeeklyBankInterest();
 }
 
+bool Party::hasIdentifiedItem(uint32_t objectDescriptionId) const
+{
+    return objectDescriptionId != 0 && m_identifiedItemIds.contains(objectDescriptionId);
+}
+
+std::map<uint32_t, uint64_t> Party::carriedItemQuantities() const
+{
+    // Keyed by the item's own id, counted by its stack size: two potions in one slot are two, not one.
+    std::map<uint32_t, uint64_t> quantities;
+    const auto add = [&quantities](const InventoryItem &item)
+    {
+        if (item.objectDescriptionId != 0)
+        {
+            quantities[item.objectDescriptionId] += item.quantity == 0 ? 1u : uint64_t(item.quantity);
+        }
+    };
+
+    for (const Character &member : m_members)
+    {
+        for (const InventoryItem &item : member.inventory) add(item);
+        for (const InventoryItem &item : member.implants) add(item);
+    }
+
+    for (const std::vector<InventoryItem> &pouch : m_pouches)
+    {
+        for (const InventoryItem &item : pouch) add(item);
+    }
+
+    for (const InventoryItem &item : m_waitingGivenItems) add(item);
+
+    return quantities;
+}
+
+int32_t Party::eventVariableValue(uint16_t variableId) const
+{
+    return campaign().eventVariableValue(variableId);
+}
+
+bool Party::hasArcomageWinAt(uint32_t houseId) const
+{
+    return campaign().hasArcomageWinAt(houseId);
+}
+
 void Party::recordIdentifiedItem(uint32_t objectDescriptionId)
 {
     if (objectDescriptionId != 0)

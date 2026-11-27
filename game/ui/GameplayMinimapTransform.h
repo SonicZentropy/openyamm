@@ -40,10 +40,13 @@ inline bool applyMapPresentationToMinimapState(
     return true;
 }
 
+// clamp false returns the raw uv, so a caller can tell a point that lies outside the map instead of seeing it
+// pinned to the edge.
 inline GameplayMinimapPoint gameplayMinimapWorldToUv(
     const GameplayMinimapState &state,
     float worldX,
-    float worldY)
+    float worldY,
+    bool clamp = true)
 {
     const float worldWidth = std::max(state.worldMaxX - state.worldMinX, 0.000001f);
     const float worldHeight = std::max(state.worldMaxY - state.worldMinY, 0.000001f);
@@ -60,7 +63,8 @@ inline GameplayMinimapPoint gameplayMinimapWorldToUv(
         v = 1.0f - v;
     }
 
-    return {std::clamp(u, 0.0f, 1.0f), std::clamp(v, 0.0f, 1.0f)};
+    return clamp ? GameplayMinimapPoint{std::clamp(u, 0.0f, 1.0f), std::clamp(v, 0.0f, 1.0f)}
+        : GameplayMinimapPoint{u, v};
 }
 
 // The party heading as it appears on the map image, in the convention of the MAPDIR arrows (+X right, +Y up).
@@ -71,6 +75,20 @@ inline float gameplayMinimapDisplayYaw(const GameplayMinimapState &state, float 
     const float screenRight = std::cos(worldYawRadians) * (state.flipU ? -1.0f : 1.0f);
     const float screenUp = std::sin(worldYawRadians) * (state.flipV ? 1.0f : -1.0f);
     return std::atan2(screenUp, screenRight);
+}
+
+// Which of the eight MAPDIR arrows a yaw points along (0-7, counter-clockwise from +X with +Y up).
+inline int gameplayMinimapArrowIndex(float yawRadians)
+{
+    constexpr float Pi = 3.14159265358979323846f;
+    float normalizedYaw = std::fmod(yawRadians, Pi * 2.0f);
+
+    if (normalizedYaw < 0.0f)
+    {
+        normalizedYaw += Pi * 2.0f;
+    }
+
+    return static_cast<int>(std::lround(normalizedYaw / (Pi / 4.0f))) % 8;
 }
 
 inline GameplayMinimapPoint gameplayMinimapUvToWorld(

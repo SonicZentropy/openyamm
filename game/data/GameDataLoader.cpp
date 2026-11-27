@@ -5592,6 +5592,55 @@ bool GameDataLoader::loadInitialMap(const Engine::AssetFileSystem &assetFileSyst
     return loadSelectedMap(assetFileSystem, entries.front().id, mapLoadPurpose);
 }
 
+bool GameDataLoader::loadEventPrograms(const Engine::AssetFileSystem &assetFileSystem, MapAssetInfo &map,
+    std::string &error, const std::string &rulesetRoot)
+{
+    // The map's own event program, loaded on its own. This mirrors the local-Lua step of loadSelectedMap, which needs
+    // a fully loaded map around it; the atlas only wants the program.
+    error.clear();
+    const std::string localScriptBaseName = mapScriptBaseName(map.map.fileName);
+    std::string resolvedSupportLuaPath;
+    const std::optional<std::string> supportLuaSource = readExistingTexts(
+        assetFileSystem, buildLuaSupportPathCandidates(), resolvedSupportLuaPath);
+    std::string resolvedWorldCommonLuaPath;
+    const std::optional<std::string> worldCommonLuaSource = readExistingTexts(
+        assetFileSystem, buildLuaWorldCommonPathCandidates(assetFileSystem, map.map.worldId), resolvedWorldCommonLuaPath);
+
+    const std::vector<std::filesystem::path> localLuaSidecarCandidates = buildLuaScriptSidecarPathCandidates(
+        localScriptBaseName,
+        assetFileSystem.resolvePhysicalPath(map.geometryPath),
+        map.scenePath ? assetFileSystem.resolvePhysicalPath(*map.scenePath) : std::nullopt);
+
+    std::string resolvedLuaPath;
+    std::optional<std::string> luaSource = readFirstExistingPhysicalText(localLuaSidecarCandidates, resolvedLuaPath);
+
+    if (!luaSource)
+    {
+        luaSource = readFirstExistingText(
+            assetFileSystem, buildLuaScriptPathCandidates(localScriptBaseName, false), resolvedLuaPath);
+    }
+
+    if (!luaSource)
+    {
+        map.localEventProgram.reset();
+        return true;
+    }
+
+    const std::string mapLuaSource =
+        appendLuaScriptOverlays(assetFileSystem, localScriptBaseName, rulesetRoot, *luaSource, resolvedLuaPath);
+    const std::string combinedLuaSource = prependLuaSupport(supportLuaSource, worldCommonLuaSource, mapLuaSource);
+    std::optional<ScriptedEventProgram> program = ScriptedEventProgram::loadFromLuaText(
+        combinedLuaSource, "@" + resolvedLuaPath, ScriptedEventScope::Map, error);
+
+    if (!program)
+    {
+        return false;
+    }
+
+    map.localEventProgram = std::move(program);
+    return true;
+}
+
 bool GameDataLoader::loadSelectedMap(
     const Engine::AssetFileSystem &assetFileSystem,
     int mapId,
