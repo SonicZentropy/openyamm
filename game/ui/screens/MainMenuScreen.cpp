@@ -544,6 +544,29 @@ void MainMenuScreen::drawHome()
         {
             quit();
         }
+#ifdef OPENYAMM_WITH_ATLAS
+        // The Atlas is a build option, so its entry point lives behind the same guard as the screen.
+        const std::string atlasLabel = m_committed.interactiveAtlas
+            ? Engine::tr("Interactive Atlas: On") : Engine::tr("Interactive Atlas: Off");
+
+        if (button("MainMenuAtlasToggle", canvasRect(563.2f, 434, 231.4667f, 28.8f), atlasLabel, "button_quiet"))
+        {
+            GameSettings settings = m_committed;
+            settings.interactiveAtlas = !settings.interactiveAtlas;
+            std::string error;
+
+            if (m_actions.applySettings(settings, true, error))
+            {
+                m_committed.interactiveAtlas = settings.interactiveAtlas;
+                m_draft.interactiveAtlas = settings.interactiveAtlas;
+                m_status.clear();
+            }
+            else
+            {
+                m_status = error;
+            }
+        }
+#endif
         drawUpdates();
     }
     if (!m_status.empty())

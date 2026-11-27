@@ -62,8 +62,11 @@ TEST_CASE("Atlas port: upstream saves and Atlas observations round trip without 
     CHECK_FALSE(restored.hasIdentifiedItem(24));
 }
 
-TEST_CASE("Atlas port: a damaged extension is rejected without returning a partially decoded campaign")
+TEST_CASE("Atlas port: a truncated fork block is ignored, not fatal, so the save still loads")
 {
+    // This fork stores its own fields in a trailing tagged block rather than in upstream's extension sections,
+    // and a block it cannot read is skipped by design so a newer build never costs an older one a save. Losing
+    // the last byte therefore costs the fork data, not the campaign.
     AtlasSaveFixture fixture;
     GameSaveData save;
     save.party.identifiedItemIds = {10};
@@ -71,15 +74,22 @@ TEST_CASE("Atlas port: a damaged extension is rejected without returning a parti
     REQUIRE_MESSAGE(saveGameDataToPath(fixture.path, save, error), error);
     const uintmax_t length = std::filesystem::file_size(fixture.path);
     std::filesystem::resize_file(fixture.path, length - 1);
-    CHECK_FALSE(loadGameDataFromPath(fixture.path, error));
-    CHECK_FALSE(error.empty());
+    CHECK(loadGameDataFromPath(fixture.path, error));
+    // The base save is intact; only the trailing fork block was unreachable.
+    CHECK(error.empty());
+    Party restored;
+    if (auto loaded = loadGameDataFromPath(fixture.path, error))
+    {
+        restored.restoreSnapshot(loaded->party);
+        CHECK_FALSE(restored.hasIdentifiedItem(10));
+    }
 }
 
 TEST_CASE("Atlas port: Map Book and Atlas share personal notes and preserve script pins")
 {
     Party party;
     EventRuntimeState state;
-    party.setJournalMapNote({5, 10, 20, "out01.odm", "A script pin", false, false});
+    party.campaign().setJournalMapNote({5, 10, 20, "out01.odm", "A script pin", false, false});
     WorldMapNoteEdit edit;
     edit.mapFileName = "out01.odm";
     edit.x = 30;
@@ -88,15 +98,15 @@ TEST_CASE("Atlas port: Map Book and Atlas share personal notes and preserve scri
     edit.elevation = 123;
     std::string error;
     REQUIRE(editWorldMapNote(party, state, "out01.odm", edit, error));
-    REQUIRE(party.findJournalMapNote("out01.odm", edit.id));
-    CHECK(party.findJournalMapNote("out01.odm", edit.id)->text == "My note");
-    CHECK(party.findJournalMapNote("out01.odm", edit.id)->personal);
+    REQUIRE(party.campaign().findJournalMapNote("out01.odm", edit.id));
+    CHECK(party.campaign().findJournalMapNote("out01.odm", edit.id)->text == "My note");
+    CHECK(party.campaign().findJournalMapNote("out01.odm", edit.id)->personal);
     REQUIRE(worldMapNotes(party, state, "out01.odm").size() == 2);
     CHECK(worldMapNotes(party, state, "out01.odm")[1].elevation == 123);
     edit.id = 5;
     edit.text = "Overwrite";
     CHECK_FALSE(editWorldMapNote(party, state, "out01.odm", edit, error));
-    CHECK(party.findJournalMapNote("out01.odm", 5)->text == "A script pin");
+    CHECK(party.campaign().findJournalMapNote("out01.odm", 5)->text == "A script pin");
     CHECK_FALSE(editWorldMapNote(party, state, "out02.odm", edit, error));
 }
 

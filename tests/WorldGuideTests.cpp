@@ -10,6 +10,8 @@
 #include "game/gameplay/InteractiveDecorationRules.h"
 #include "game/StringUtils.h"
 #include "game/tables/MergedBaseTables.h"
+#include "game/party/SkillData.h"
+#include "game/content/RulesetDefinition.h"
 #include "game/tables/PotionMixingTable.h"
 #include "game/tables/PotionNoteTable.h"
 #include "game/tables/HouseTable.h"
@@ -289,7 +291,9 @@ TEST_CASE("world guide links spellbooks and possible local guilds without disclo
     REQUIRE(houses.loadFromRows(guideTableRows("house_data.txt")));
     REQUIRE(rules.loadFromRows(guideTableRows("house_rules.txt")));
     REQUIRE(transport.loadFromRows(guideTableRows("transport_locations.txt")));
-    REQUIRE(houses.applyHouseRules(rules, transport, maps));
+    MergedTransportIndexTable transportIndex;
+    REQUIRE(transportIndex.loadFromRows(guideTableRows("transport_index.txt")));
+    REQUIRE(houses.applyHouseRules(rules, transportIndex, transport, maps));
     NpcDialogTable npcs;
     MergedTeacherTopicTable teachers;
     for (const auto &[worldId, houseId] : std::vector<std::pair<std::string, uint32_t>>{{"mm7", 129}, {"mm8", 182}})
@@ -384,8 +388,26 @@ TEST_CASE("world guide reflects reloaded class progression and links exact maste
     CHECK(classes.get("Knight")->healthPerLevel == 6);
 }
 
+
+namespace
+{
+// These cases assert on Standard's skill names. GameDataLoader::setActiveRuleset sets the display names
+// process-wide, so a ruleset test that ran earlier leaves MAW's names in place (Learning is Ascension there) and
+// these comparisons fail in a way that looks like a logic bug. Pin Standard's names for the test's duration
+// instead of depending on whatever ran before.
+struct StandardSkillNamesForTest
+{
+    StandardSkillNamesForTest()
+    {
+        OpenYAMM::Game::setSkillDisplayNameOverrides(
+            OpenYAMM::Game::standardRulesetDefinition().skillNames);
+    }
+};
+}
+
 TEST_CASE("world guide class comparisons use sparse mod races and registry promotions without leaking unknown paths")
 {
+    StandardSkillNamesForTest standardSkillNames;
     ClassMultiplierTable classes;
     REQUIRE(classes.loadFromRows({{"Class", "HP", "HP/level", "SP", "SP/level", "Mana"},
         {"CinderNovice", "20", "3", "5", "1", "Intellect"},
@@ -548,6 +570,7 @@ TEST_CASE("world class comparison grid preserves full families and filters undis
 
 TEST_CASE("world guide canonical class comparisons use the gameplay race evaluator and promotion registry")
 {
+    StandardSkillNamesForTest standardSkillNames;
     const auto text = [](const std::string &fileName)
     {
         std::ifstream file(std::string(OPENYAMM_SOURCE_DIR) + "/assets_dev/engine/data_tables/" + fileName);
@@ -682,7 +705,9 @@ TEST_CASE("world guide progress follows canonical tavern rules and preserves cam
     REQUIRE(houses.loadFromRows(guideTableRows("house_data.txt")));
     REQUIRE(rules.loadFromRows(guideTableRows("house_rules.txt")));
     REQUIRE(transport.loadFromRows(guideTableRows("transport_locations.txt")));
-    REQUIRE(houses.applyHouseRules(rules, transport, maps));
+    MergedTransportIndexTable transportIndex;
+    REQUIRE(transportIndex.loadFromRows(guideTableRows("transport_index.txt")));
+    REQUIRE(houses.applyHouseRules(rules, transportIndex, transport, maps));
     WorldGuideSource source;
     source.pHouses = &houses; source.pMaps = &maps;
     WorldGuideKnowledge knowledge;

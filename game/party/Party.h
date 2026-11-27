@@ -500,6 +500,9 @@ public:
     {
         // The game's own record (Party::campaign), saved with the party.
         CampaignState::Snapshot campaign;
+        // The item descriptions this playthrough has identified. Kept beside campaign rather than inside
+        // it because identification is the party's own lore, not a per-map campaign fact.
+        std::unordered_set<uint32_t> identifiedItemIds;
         std::vector<Character> members;
         std::vector<AdventurersInnMember> adventurersInnMembers;
         size_t activeMemberIndex = 0;
@@ -1413,6 +1416,9 @@ private:
     bool m_lootPouch = false;
     PartyBuffState m_cartographerWizardEye = {};
     uint32_t m_heldItemIdForQueries = 0;
+    // The stack size of the item on the cursor. Carried counts need it: a held stack of three is three
+    // items, and the id alone cannot tell.
+    uint32_t m_heldItemQuantityForQueries = 0;
     std::vector<uint32_t> m_humQBits;
     std::vector<int> m_humPercents;
     std::optional<int> m_mapHumPercent;

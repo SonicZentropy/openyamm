@@ -3014,6 +3014,7 @@ Party::Snapshot Party::snapshot() const
 {
     Snapshot snapshot = characterSnapshot();
     snapshot.campaign = campaign().snapshot();
+    snapshot.identifiedItemIds = m_identifiedItemIds;
     return snapshot;
 }
 
@@ -3060,6 +3061,7 @@ void Party::restoreSnapshot(const Snapshot &snapshot)
 {
     assignSnapshotFields(snapshot);
     campaign().restoreSnapshot(snapshot.campaign);
+    m_identifiedItemIds = snapshot.identifiedItemIds;
     m_waitingGivenItems = snapshot.waitingGivenItems;
 
     for (Character &member : m_members)
@@ -6675,6 +6677,7 @@ bool Party::castingBlockedFor(const Character &caster) const
 void Party::setHeldItemForQueries(const InventoryItem &item)
 {
     m_heldItemIdForQueries = item.objectDescriptionId;
+    m_heldItemQuantityForQueries = item.quantity == 0 ? 1u : item.quantity;
     recordEverOwnedItemIfRelevant(item);
 }
 
@@ -6695,6 +6698,7 @@ const std::vector<InventoryItem> &Party::waitingGivenItems() const
 
 void Party::clearHeldItemForQueries()
 {
+    m_heldItemQuantityForQueries = 0;
     m_heldItemIdForQueries = 0;
 }
 
@@ -8460,6 +8464,25 @@ std::map<uint32_t, uint64_t> Party::carriedItemQuantities() const
     {
         for (const InventoryItem &item : member.inventory) add(item);
         for (const InventoryItem &item : member.implants) add(item);
+
+        // Worn equipment is carried too. A party wearing a sword still has it, and a site record that ignored
+        // it would report a transfer the moment somebody equipped something.
+        const uint32_t worn[] = {
+            member.equipment.offHand, member.equipment.mainHand, member.equipment.bow,
+            member.equipment.armor, member.equipment.helm, member.equipment.belt,
+            member.equipment.cloak, member.equipment.gauntlets, member.equipment.boots,
+            member.equipment.amulet, member.equipment.ring1, member.equipment.ring2,
+            member.equipment.ring3, member.equipment.ring4, member.equipment.ring5,
+            member.equipment.ring6,
+        };
+
+        for (const uint32_t itemId : worn)
+        {
+            if (itemId != 0)
+            {
+                ++quantities[itemId];
+            }
+        }
     }
 
     for (const std::vector<InventoryItem> &pouch : m_pouches)
@@ -8468,6 +8491,13 @@ std::map<uint32_t, uint64_t> Party::carriedItemQuantities() const
     }
 
     for (const InventoryItem &item : m_waitingGivenItems) add(item);
+
+    // The item on the cursor is carried too: a player holding a stack has not put it down.
+    if (m_heldItemIdForQueries != 0)
+    {
+        quantities[m_heldItemIdForQueries] += m_heldItemQuantityForQueries == 0
+            ? 1u : uint64_t(m_heldItemQuantityForQueries);
+    }
 
     return quantities;
 }

@@ -451,16 +451,19 @@ public:
         std::shared_ptr<const ActorModelManifest> pActorModels = {}
     ) const;
 
+    // Resolves a bare asset file name through the world's directories. Public so a test or tool can ask
+    // where an asset lives without loading a map.
+    static std::optional<std::string> findAssetPath(
+        const Engine::AssetFileSystem &assetFileSystem,
+        const std::string &worldId,
+        const std::string &fileName
+    );
+
 private:
     static std::string toLower(const std::string &value);
     static std::optional<std::string> findAssetPathInDirectory(
         const Engine::AssetFileSystem &assetFileSystem,
         const std::string &directoryPath,
-        const std::string &fileName
-    );
-    static std::optional<std::string> findAssetPath(
-        const Engine::AssetFileSystem &assetFileSystem,
-        const std::string &worldId,
         const std::string &fileName
     );
     static std::optional<std::string> findCompanionAssetPath(

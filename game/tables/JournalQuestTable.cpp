@@ -1,7 +1,13 @@
 #include "game/tables/JournalQuestTable.h"
 
 #include "game/party/Party.h"
+#include "game/maps/MapIdentity.h"
+#include "game/tables/ItemTable.h"
+#include "game/tables/HouseTable.h"
+#include "game/tables/NpcDialogTable.h"
+#include "game/tables/MapStats.h"
 
+#include <charconv>
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
@@ -21,7 +27,9 @@ bool parseQBitList(
     const std::string &text,
     std::vector<uint32_t> &qbitIds,
     size_t rowIndex,
-    const char *pColumnName)
+    const char *pColumnName,
+    // Named so a diagnostic says which table the bad row came from. Defaulted for the quests.txt callers.
+    const char *pTableName = "quests.txt")
 {
     size_t tokenBegin = 0;
 
@@ -51,21 +59,22 @@ bool parseQBitList(
         }
 
         const std::string token = text.substr(tokenBegin, trimmedEnd - tokenBegin);
-        char *pEnd = nullptr;
-        const unsigned long parsedValue = std::strtoul(token.c_str(), &pEnd, 10);
+        // from_chars, not strtoul: strtoul accepts a leading sign and silently wraps, so "-1" became
+        // 4294967295 and a typo in a mod's bit list passed validation. from_chars rejects it outright.
+        uint32_t parsedValue = 0;
+        const auto parsed = std::from_chars(token.data(), token.data() + token.size(), parsedValue);
 
         if (token.empty()
-            || pEnd == token.c_str()
-            || *pEnd != '\0'
-            || parsedValue == 0
-            || parsedValue > std::numeric_limits<uint32_t>::max())
+            || parsed.ec != std::errc()
+            || parsed.ptr != token.data() + token.size()
+            || parsedValue == 0)
         {
-            std::cerr << "Invalid " << pColumnName << " QBit at quests.txt row " << (rowIndex + 1)
+            std::cerr << "Invalid " << pColumnName << " QBit at " << pTableName << " row " << (rowIndex + 1)
                       << ": " << token << '\n';
             return false;
         }
 
-        const uint32_t qbitId = static_cast<uint32_t>(parsedValue);
+        const uint32_t qbitId = parsedValue;
         if (std::find(qbitIds.begin(), qbitIds.end(), qbitId) == qbitIds.end())
         {
             qbitIds.push_back(qbitId);
@@ -93,10 +102,13 @@ bool JournalQuestTable::loadFromRows(const std::vector<std::vector<std::string>>
             continue;
         }
 
-        char *pEnd = nullptr;
-        const unsigned long parsedId = std::strtoul(row[0].c_str(), &pEnd, 10);
+        // from_chars for the same reason as parseQBitList: strtoul accepts signs and wraps "-1" onto a
+        // valid-looking id, which silently aliases a quest to an unrelated bit.
+        uint32_t parsedId = 0;
+        const auto parsedIdResult = std::from_chars(
+            row[0].data(), row[0].data() + row[0].size(), parsedId);
 
-        if (pEnd == row[0].c_str() || *pEnd != '\0')
+        if (parsedIdResult.ec != std::errc() || parsedIdResult.ptr != row[0].data() + row[0].size())
         {
             if (row[0] != "Q Bit")
             {
@@ -107,14 +119,7 @@ bool JournalQuestTable::loadFromRows(const std::vector<std::vector<std::string>>
             continue;
         }
 
-        if (parsedId > std::numeric_limits<uint32_t>::max())
-        {
-            std::cerr << "Out-of-range quests.txt QBit id at row " << (rowIndex + 1) << ": " << row[0] << '\n';
-            hasValidationError = true;
-            continue;
-        }
-
-        const uint32_t qbitId = static_cast<uint32_t>(parsedId);
+        const uint32_t qbitId = parsedId;
 
         if (!seenQBitIds.insert(qbitId).second)
         {
@@ -204,14 +209,19 @@ bool JournalQuestTable::hasQuestText(uint32_t qbitId) const
 
 bool JournalQuestTable::isVisible(const JournalQuestEntry &entry, const Party &party) const
 {
+    return isVisible(entry, [&party](uint32_t qbitId) { return party.campaign().hasQuestBit(qbitId); });
+}
+
+bool JournalQuestTable::isVisible(const JournalQuestEntry &entry, const QBitReader &hasQBit) const
+{
     if (!entry.usesExplicitConditions)
     {
-        return party.campaign().hasQuestBit(entry.qbitId);
+        return hasQBit(entry.qbitId);
     }
 
     for (uint32_t qbitId : entry.requiredQBitIds)
     {
-        if (!party.campaign().hasQuestBit(qbitId))
+        if (!hasQBit(qbitId))
         {
             return false;
         }
@@ -219,7 +229,7 @@ bool JournalQuestTable::isVisible(const JournalQuestEntry &entry, const Party &p
 
     for (uint32_t qbitId : entry.forbiddenQBitIds)
     {
-        if (party.campaign().hasQuestBit(qbitId))
+        if (hasQBit(qbitId))
         {
             return false;
         }
@@ -262,5 +272,179 @@ bool JournalQuestTable::qbitChangeRevealsQuest(
     }
 
     return false;
+}
+
+bool JournalQuestTable::loadLocationRows(const std::vector<std::vector<std::string>> &rows)
+{
+    // Transactional: malformed mod metadata cannot leave partially attached relationships.
+    std::vector<JournalQuestEntry> entries = m_entries;
+    for (JournalQuestEntry &entry : entries)
+    {
+        entry.worldId.clear();
+        entry.locations.clear();
+    }
+    std::set<std::string> seen;
+    for (size_t rowIndex = 0; rowIndex < rows.size(); ++rowIndex)
+    {
+        const auto &row = rows[rowIndex];
+        if (row.empty() || row[0].empty() || row[0][0] == '#' || row[0] == "QBit")
+        {
+            continue;
+        }
+        const auto fail = [&]()
+        {
+            std::cerr << "Invalid quest_locations.txt relationship at row " << rowIndex + 1 << '\n';
+            return false;
+        };
+        uint32_t id = 0;
+        const auto parsed = std::from_chars(row[0].data(), row[0].data() + row[0].size(), id);
+        if ((row.size() != 6 && row.size() != 8) || parsed.ec != std::errc()
+            || parsed.ptr != row[0].data() + row[0].size()
+            || row[0] != std::to_string(id) || row[1] != normalizeWorldId(row[1]))
+        {
+            return fail();
+        }
+        const auto found = std::find_if(entries.begin(), entries.end(),
+            [id](const JournalQuestEntry &entry) { return entry.qbitId == id; });
+        if (found == entries.end() || row[1].empty() || row[4].empty()
+            || (!found->worldId.empty() && found->worldId != row[1]))
+        {
+            return fail();
+        }
+        JournalQuestLocation location;
+        if (row[2] == "giver") location.role = JournalQuestLocation::Role::Giver;
+        else if (row[2] == "objective") location.role = JournalQuestLocation::Role::Objective;
+        else if (row[2] == "return") location.role = JournalQuestLocation::Role::Return;
+        else return fail();
+        if (row[3] == "map") location.kind = JournalQuestLocation::Kind::Map;
+        else if (row[3] == "npc") location.kind = JournalQuestLocation::Kind::Npc;
+        else if (row[3] == "house") location.kind = JournalQuestLocation::Kind::House;
+        else if (row[3] == "item") location.kind = JournalQuestLocation::Kind::Item;
+        else return fail();
+        if (row[5] != "journal" && row[5] != "guide") return fail();
+        location.disclosed = row[5] == "journal";
+        location.target = row[4];
+        if (row.size() == 8)
+        {
+            const bool requiredValid = row[6] == "-"
+                || parseQBitList(row[6], location.requiredQBitIds, rowIndex, "required", "quest_locations.txt");
+            const bool forbiddenValid = row[7] == "-"
+                || parseQBitList(row[7], location.forbiddenQBitIds, rowIndex, "forbidden", "quest_locations.txt");
+            if (!requiredValid || !forbiddenValid)
+                return fail();
+            if (std::any_of(location.requiredQBitIds.begin(), location.requiredQBitIds.end(), [&](uint32_t bit)
+                { return std::find(location.forbiddenQBitIds.begin(), location.forbiddenQBitIds.end(), bit)
+                    != location.forbiddenQBitIds.end(); }))
+                return fail();
+        }
+        if (location.kind != JournalQuestLocation::Kind::Map)
+        {
+            uint32_t targetId = 0;
+            const auto target = std::from_chars(row[4].data(), row[4].data() + row[4].size(), targetId);
+            if (target.ec != std::errc() || target.ptr != row[4].data() + row[4].size()
+                || targetId == 0 || row[4] != std::to_string(targetId))
+            {
+                return fail();
+            }
+        }
+        const std::string key = row[0] + "/" + row[2] + "/" + row[3] + "/" + row[4];
+        if (!seen.insert(key).second) return fail();
+        found->worldId = row[1];
+        found->locations.push_back(std::move(location));
+    }
+    m_entries = std::move(entries);
+    return true;
+}
+
+JournalQuestKnowledgeChange JournalQuestTable::knowledgeAroundChange(uint32_t qbitId, bool wasSet, bool isSet,
+    const QBitReader &hasQBit) const
+{
+    JournalQuestKnowledgeChange result;
+    if (wasSet == isSet)
+    {
+        return result;
+    }
+    const QBitReader before = [qbitId, wasSet, &hasQBit](uint32_t id)
+    { return id == qbitId ? wasSet : hasQBit(id); };
+    for (const JournalQuestEntry &entry : m_entries)
+    {
+        const bool affected = entry.usesExplicitConditions
+            ? std::find(entry.requiredQBitIds.begin(), entry.requiredQBitIds.end(), qbitId)
+                    != entry.requiredQBitIds.end()
+                || std::find(entry.forbiddenQBitIds.begin(), entry.forbiddenQBitIds.end(), qbitId)
+                    != entry.forbiddenQBitIds.end()
+            : entry.qbitId == qbitId;
+        const bool wasVisible = isVisible(entry, before);
+        const bool nowVisible = isVisible(entry, hasQBit);
+        if (affected && (wasVisible || nowVisible))
+        {
+            result.quests.push_back(entry.qbitId);
+        }
+        for (const JournalQuestLocation &location : entry.locations)
+        {
+            if (!location.disclosed)
+                continue;
+            const bool clueAffected = affected
+                || std::find(location.requiredQBitIds.begin(), location.requiredQBitIds.end(), qbitId)
+                    != location.requiredQBitIds.end()
+                || std::find(location.forbiddenQBitIds.begin(), location.forbiddenQBitIds.end(), qbitId)
+                    != location.forbiddenQBitIds.end();
+            if (clueAffected && ((wasVisible && locationAvailable(location, before))
+                || (nowVisible && locationAvailable(location, hasQBit))))
+                result.locations.push_back(locationDiscoveryKey(entry.qbitId, location));
+        }
+    }
+    return result;
+}
+
+bool JournalQuestTable::validateLocations(const MapStats &maps, const NpcDialogTable &npcs,
+    const HouseTable &houses, const ItemTable &items) const
+{
+    for (const JournalQuestEntry &entry : m_entries)
+    {
+        if (!entry.locations.empty() && std::none_of(maps.getEntries().begin(), maps.getEntries().end(),
+            [&](const MapStatsEntry &map) { return map.worldId == entry.worldId; }))
+        {
+            std::cerr << "Unknown quest world: " << entry.worldId << '\n';
+            return false;
+        }
+        for (const JournalQuestLocation &location : entry.locations)
+        {
+            bool valid = false;
+            const auto kind = location.kind;
+            if (kind == JournalQuestLocation::Kind::Map)
+            {
+                valid = std::any_of(maps.getEntries().begin(), maps.getEntries().end(), [&](const MapStatsEntry &map)
+                {
+                    const std::string id = map.canonicalId.empty()
+                        ? buildCanonicalMapId(map.worldId, map.fileName) : map.canonicalId;
+                    return map.worldId == entry.worldId && id == location.target;
+                });
+            }
+            else
+            {
+                const uint32_t id = uint32_t(std::stoul(location.target));
+                if (kind == JournalQuestLocation::Kind::Npc) valid = npcs.getNpc(id) != nullptr;
+                if (kind == JournalQuestLocation::Kind::Item)
+                {
+                    const ItemDefinition *pItem = items.get(id);
+                    valid = pItem != nullptr && !pItem->name.empty();
+                }
+                if (kind == JournalQuestLocation::Kind::House)
+                {
+                    const HouseEntry *pHouse = houses.get(id);
+                    const MapStatsEntry *pMap = pHouse != nullptr ? maps.findById(pHouse->mapId) : nullptr;
+                    valid = pMap != nullptr && pMap->worldId == entry.worldId && pHouse->type != "Dungeon Ent";
+                }
+            }
+            if (!valid)
+            {
+                std::cerr << "Unknown quest location reference for QBit " << entry.qbitId
+                          << ": " << location.target << '\n';
+                return false;
+            }
+        }
+    }
+    return true;
 }
 }

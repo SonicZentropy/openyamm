@@ -388,6 +388,9 @@ constexpr uint32_t ForkSaveBlockVersion = 1;
 // A block this fork cannot read is skipped, not rejected, so a newer build's extra tags never cost a save.
 constexpr uint32_t ForkTagEnemyHoming = 1;
 constexpr uint32_t ForkTagAtlasObservations = 2;
+// Which item descriptions this playthrough has identified. The atlas names what a site sells and what the
+// party found, and "unidentified" is part of that answer.
+constexpr uint32_t ForkTagIdentifiedItems = 3;
 constexpr char SaveMagic[8] = {'O', 'Y', 'S', 'A', 'V', 'E', '1', '\0'};
 
 std::string toLowerCopy(const std::string &value)
@@ -6940,6 +6943,17 @@ std::vector<uint8_t> captureForkFields(const GameSaveData &data)
         tags.push_back({ForkTagAtlasObservations, std::vector<uint8_t>(payload.bytes())});
     }
 
+    // 3: the item descriptions this playthrough has identified.
+    {
+        BinaryWriter payload;
+        writeValue(payload, uint32_t(data.party.identifiedItemIds.size()));
+        for (const uint32_t id : data.party.identifiedItemIds)
+        {
+            writeValue(payload, id);
+        }
+        tags.push_back({ForkTagIdentifiedItems, std::vector<uint8_t>(payload.bytes())});
+    }
+
     BinaryWriter writer;
     writeValue(writer, uint32_t(tags.size()));
     for (const Tagged &entry : tags)
@@ -6989,6 +7003,23 @@ bool applyForkFields(std::span<const uint8_t> block, uint32_t version, GameSaveD
             if (!readValue(payload, data.ruleset.options.preferences.enemyHomingProjectiles))
             {
                 return false;
+            }
+        }
+        else if (tag == ForkTagIdentifiedItems)
+        {
+            uint32_t count = 0;
+            if (!readValue(payload, count))
+            {
+                return false;
+            }
+            for (uint32_t entry = 0; entry < count; ++entry)
+            {
+                uint32_t id = 0;
+                if (!readValue(payload, id))
+                {
+                    return false;
+                }
+                data.party.identifiedItemIds.insert(id);
             }
         }
         else if (tag == ForkTagAtlasObservations)

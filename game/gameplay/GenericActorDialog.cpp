@@ -76,37 +76,6 @@ std::string generatedActorKey(
         + "#" + std::to_string(actorGroup) + "#" + actorName;
 }
 
-bool isGeneratedNpcSlot(uint32_t npcId)
-{
-    return npcId >= FirstGeneratedNpcId && npcId <= LastGeneratedNpcId;
-}
-
-const std::string *generatedNpcActorKey(const EventRuntimeState &state, uint32_t npcId,
-    const std::string &mapFileName, uint32_t actorGroup, uint32_t actorIndex)
-{
-    if (!isGeneratedNpcSlot(npcId))
-    {
-        return nullptr;
-    }
-
-    const std::string prefix = generatedActorKey(mapFileName, actorGroup, "", actorIndex);
-    const std::string *pKey = nullptr;
-
-    for (const auto &[key, slot] : state.generatedNpcIdsByActorKey)
-    {
-        if (slot == npcId && key.starts_with(prefix))
-        {
-            if (pKey != nullptr)
-            {
-                throw std::invalid_argument("Ambiguous generated NPC actor identity");
-            }
-            pKey = &key;
-        }
-    }
-
-    return pKey;
-}
-
 uint32_t chooseGeneratedNpcId(const EventRuntimeState &runtimeState, const std::string &actorKey)
 {
     const std::unordered_map<std::string, uint32_t>::const_iterator existingIt =
@@ -465,6 +434,37 @@ std::optional<uint32_t> firstContinentNewsId(
 
     return std::nullopt;
 }
+}
+
+bool isGeneratedNpcSlot(uint32_t npcId)
+{
+    return npcId >= FirstGeneratedNpcId && npcId <= LastGeneratedNpcId;
+}
+
+const std::string *generatedNpcActorKey(const EventRuntimeState &state, uint32_t npcId,
+    const std::string &mapFileName, uint32_t actorGroup, uint32_t actorIndex)
+{
+    if (!isGeneratedNpcSlot(npcId))
+    {
+        return nullptr;
+    }
+
+    const std::string prefix = generatedActorKey(mapFileName, actorGroup, "", actorIndex);
+    const std::string *pKey = nullptr;
+
+    for (const auto &[key, slot] : state.generatedNpcIdsByActorKey)
+    {
+        if (slot == npcId && key.starts_with(prefix))
+        {
+            if (pKey != nullptr)
+            {
+                throw std::invalid_argument("Ambiguous generated NPC actor identity");
+            }
+            pKey = &key;
+        }
+    }
+
+    return pKey;
 }
 
 void refreshGenericActorNpcRoster(EventRuntimeState &runtimeState, float gameMinutes)

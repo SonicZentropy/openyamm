@@ -673,7 +673,8 @@ if (OPENYAMM_BUILD_ATLAS)
         ../game/gameplay/GuildSpellbookRules.cpp
         ../game/gameplay/MapEncounterDefinition.cpp
         ../game/items/ItemInspectionText.cpp
-        ../game/ui/screens/AtlasScreen.cpp
-        ../game/ui/screens/AtlasConnections.cpp
+        # The Atlas UI screens are deliberately not compiled here: this target does not link openyamm_game,
+        # and they implement MenuScreenBase/MenuDesignScreen members that only that library defines. No test
+        # in this binary calls into them; they are covered by the game build itself.
     )
 endif()

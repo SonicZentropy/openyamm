@@ -6,6 +6,8 @@
 #include <cctype>
 #include <cstdlib>
 #include <utility>
+#include <charconv>
+#include <limits>
 
 namespace OpenYAMM::Game
 {
@@ -18,15 +20,18 @@ bool parseUnsigned(const std::string &text, uint32_t &value)
         return false;
     }
 
-    char *pEnd = nullptr;
-    const unsigned long parsed = std::strtoul(text.c_str(), &pEnd, 10);
+    // from_chars, not strtoul. strtoul reports an overflow as ULONG_MAX and accepts a leading sign, so a
+    // value past uint32_t wrapped silently onto a valid-looking step and "-1" became 4294967295. The
+    // truncating cast below then hid it entirely because the range was never checked.
+    uint32_t parsed = 0;
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), parsed);
 
-    if (pEnd == text.c_str() || *pEnd != '\0')
+    if (result.ec != std::errc() || result.ptr != text.data() + text.size())
     {
         return false;
     }
 
-    value = static_cast<uint32_t>(parsed);
+    value = parsed;
     return true;
 }
 
@@ -591,10 +596,19 @@ std::vector<std::string> ClassSkillTable::promotionClassNamesFromMetadata(const 
     std::vector<std::string> result;
     const ClassMetadataEntry &source = classIt->second;
 
+    // Guard the increment: promotionStep is a uint32_t taken from a data file, so a row claiming 4294967295
+    // would wrap to 0 and make the top tier look like it promotes back to the first. A step at the maximum has
+    // no successor, which is the same answer as "nothing follows this class".
+    if (source.promotionStep == std::numeric_limits<uint32_t>::max())
+    {
+        return {};
+    }
+
+    const uint32_t nextStep = source.promotionStep + 1;
+
     for (const auto &[candidateClassName, candidate] : m_classMetadata)
     {
-        if (candidate.classKind == source.classKind
-            && candidate.promotionStep == source.promotionStep + 1)
+        if (candidate.classKind == source.classKind && candidate.promotionStep == nextStep)
         {
             result.push_back(candidateClassName);
         }

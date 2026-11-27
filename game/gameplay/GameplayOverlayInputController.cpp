@@ -2883,6 +2883,9 @@ bool GameplayOverlayInputController::handleJournalOverlayInput(
             }
 
             static const std::pair<const char *, GameplayJournalPointerTargetType> MapTargets[] = {
+#ifdef OPENYAMM_WITH_ATLAS
+                {"JournalAtlasButton", GameplayJournalPointerTargetType::InteractiveAtlas},
+#endif
                 {"JournalMapZoomInButton", GameplayJournalPointerTargetType::MapZoomInButton},
                 {"JournalMapZoomOutButton", GameplayJournalPointerTargetType::MapZoomOutButton},
             };
@@ -2992,6 +2995,10 @@ bool GameplayOverlayInputController::handleJournalOverlayInput(
 
                 for (const auto &[layoutId, targetType] : MapTargets)
                 {
+#ifdef OPENYAMM_WITH_ATLAS
+                    if (targetType == GameplayJournalPointerTargetType::InteractiveAtlas
+                        && !view.interactionState().interactiveAtlasAvailable) continue;
+#endif
                     const GameplayJournalPointerTarget target =
                         resolveJournalTarget(layoutId, targetType, pointerX, pointerY);
 
@@ -3253,6 +3260,16 @@ bool GameplayOverlayInputController::handleJournalOverlayInput(
             case GameplayJournalPointerTargetType::ProgressScrollBar:
                 // Dragged from the press, not activated on release.
                 break;
+
+#ifdef OPENYAMM_WITH_ATLAS
+            case GameplayJournalPointerTargetType::InteractiveAtlas:
+                if (view.interactionState().interactiveAtlasAvailable)
+                {
+                    view.interactionState().interactiveAtlasRequested = true;
+                }
+
+                break;
+#endif
 
             case GameplayJournalPointerTargetType::PrevPageButton:
                 adjustPage(-1);

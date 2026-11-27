@@ -314,6 +314,9 @@ private:
     void openMainMenuScreen();
     void openMenuScreen(bool paused);
     void openPauseMenuScreen();
+    // The Interactive Atlas: gathers what the party knows about the world and opens the map screen. `paused`
+    // true opens it over a running game (and closes back into it); false opens it from the main menu.
+    bool openAtlasScreen(bool paused);
     void openSaveGameScreen();
     // The game menu's Multiplayer screen: hosting, joining and the session.
     void openCoopMenuScreen();

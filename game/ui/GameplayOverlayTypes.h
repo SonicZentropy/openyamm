@@ -614,6 +614,8 @@ enum class GameplayJournalPointerTargetType
     // The Trainers notes' finder targets (GameplayJournalTrainers.h), packed into noteId.
     TrainerFinder,
     JournalContinent,
+    // The journal's Atlas button: opens the Interactive Atlas over the running game.
+    InteractiveAtlas,
     PrevPageButton,
     NextPageButton,
     NotesPotionButton,
@@ -869,6 +871,10 @@ struct GameplayOverlayInteractionState
     int itemInspectScrollLines = 0;
     uint32_t itemInspectScrollItem = 0;
     bool closeOverlayLatch = false;
+    // The player asked for the Interactive Atlas this frame (the key bound to it). Consumed by the game loop.
+    // Whether this build and ruleset offer the Atlas (the build option, from settings).
+    bool interactiveAtlasAvailable = false;
+    bool interactiveAtlasRequested = false;
     bool restToggleLatch = false;
     bool restClickLatch = false;
     bool alwaysRunToggleLatch = false;
