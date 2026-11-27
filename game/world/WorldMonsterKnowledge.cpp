@@ -237,7 +237,9 @@ std::vector<WorldMapFeature> buildWorldPlacedMonsterFeatures(const MapStatsEntry
         feature.site = {"placed/" + std::to_string(i), 0, float(actor.x), float(actor.y), float(actor.z)};
         feature.id = mapId + "/" + feature.site.id;
         feature.kind = WorldMapFeatureKind::Monster;
-        const std::string name = resolveMapDeltaActorName(monsters, actor);
+        // Our resolveMapDeltaActorName also names an NPC from its talk's title, given those tables; an atlas feature
+        // describes an authored placement and has none, so the actor keeps its monster row's name.
+        const std::string name = resolveMapDeltaActorName(monsters, actor, ActorNpcNameTables{});
         feature.title = (name.empty() ? pStats->name : name) + " - authored placement";
         feature.monster = WorldMonsterFeature{{monsterId}, 1, 1};
         feature.monster->placed = true;

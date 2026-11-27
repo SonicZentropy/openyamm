@@ -23,6 +23,9 @@ struct ClassMetadataEntry
 class ClassSkillTable
 {
 public:
+    // The classes a promotion chain walks from here, read from the class metadata. Public because the
+    // atlas guide follows the same chain the trainer and level-up screens do.
+    std::vector<std::string> promotionClassNamesFromMetadata(const std::string &className) const;
     bool loadCapsFromRows(const std::vector<std::vector<std::string>> &rows);
     bool loadStartingSkillsFromRows(const std::vector<std::vector<std::string>> &rows);
     bool loadClassMetadataFromRows(const std::vector<std::vector<std::string>> &rows);
@@ -74,7 +77,6 @@ private:
         int32_t exceptionCode = 0;
     };
 
-    std::vector<std::string> promotionClassNamesFromMetadata(const std::string &className) const;
     const ClassMetadataEntry *metadataForClass(const std::string &className) const;
     uint32_t classKindForClass(const std::string &className) const;
     uint32_t manaModeForClass(const std::string &className) const;

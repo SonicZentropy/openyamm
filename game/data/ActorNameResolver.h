@@ -24,6 +24,14 @@ std::optional<std::string> resolveActorNpcName(int32_t npcId, const ActorNpcName
 
 // An actor's displayed name: its unique name, an MM9 RUDE person's own name, its NPC as its talk's title names it
 // ("Derek, Ranger"; OpenEnroth's Actor::GetDisplayName), then its monster row's name.
+// Which monster a map actor is: its monster info id, else its plain monster id, else none. The atlas records what
+// a dropped item fell from, and needs the id the monster table is keyed by rather than the actor's slot.
+// A spawned actor's name: its unique name when it has one, else its monster row's. The atlas reads spawned actors
+// that have no map-delta entry to name them from.
+std::string resolveSpawnedMapActorName(const MonsterTable &monsterTable,
+    const MonsterTable::MonsterStatsEntry &stats, uint32_t uniqueNameId);
+int16_t resolveMapDeltaActorMonsterId(const MapDeltaActor &actor);
+
 std::string resolveMapDeltaActorName(
     const MonsterTable &monsterTable,
     const MapDeltaActor &actor,

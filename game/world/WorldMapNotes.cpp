@@ -18,7 +18,7 @@ std::vector<WorldMapNote> worldMapNotes(const Party &party, const EventRuntimeSt
     const std::string &mapFileName)
 {
     std::vector<WorldMapNote> result;
-    for (const JournalMapNote &note : party.journalMapNotes())
+    for (const JournalMapNote &note : party.campaign().journalMapNotes())
         if (note.id != 0 && !note.text.empty() && !note.mapFileName.empty()
             && toLowerCopy(note.mapFileName) == toLowerCopy(mapFileName))
         {
@@ -41,7 +41,7 @@ bool editWorldMapNote(Party &party, EventRuntimeState &state, const std::string 
         error = "This note belongs to another map.";
         return false;
     }
-    const JournalMapNote *pExisting = party.findJournalMapNote(mapFileName, edit.id);
+    const JournalMapNote *pExisting = party.campaign().findJournalMapNote(mapFileName, edit.id);
     if (edit.id != 0 && (pExisting == nullptr || !pExisting->personal))
     {
         error = "Only your own notes can be changed.";
@@ -54,7 +54,7 @@ bool editWorldMapNote(Party &party, EventRuntimeState &state, const std::string 
             error = "Select a note to delete.";
             return false;
         }
-        party.removeJournalMapNote(mapFileName, edit.id);
+        party.campaign().removeJournalMapNote(mapFileName, edit.id);
         state.namedMapVars.erase(elevationKey(edit.id));
         return true;
     }
@@ -70,7 +70,7 @@ bool editWorldMapNote(Party &party, EventRuntimeState &state, const std::string 
     if (id == 0)
     {
         id = PersonalJournalMapNoteIdBase;
-        while (party.findJournalMapNote(mapFileName, id) != nullptr)
+        while (party.campaign().findJournalMapNote(mapFileName, id) != nullptr)
         {
             if (id == std::numeric_limits<uint32_t>::max())
             {
@@ -80,7 +80,7 @@ bool editWorldMapNote(Party &party, EventRuntimeState &state, const std::string 
             ++id;
         }
     }
-    party.setJournalMapNote({id, edit.x, edit.y, toLowerCopy(mapFileName), text, false, true});
+    party.campaign().setJournalMapNote({id, edit.x, edit.y, toLowerCopy(mapFileName), text, false, true});
     if (edit.elevation) state.namedMapVars[elevationKey(id)] = *edit.elevation;
     else state.namedMapVars.erase(elevationKey(id));
     edit.id = id;

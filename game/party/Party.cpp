@@ -8099,6 +8099,19 @@ void Party::applyWeeklyItemEffects()
     applyWeeklyBankInterest();
 }
 
+void Party::recordIdentifiedItem(uint32_t objectDescriptionId)
+{
+    if (objectDescriptionId != 0)
+    {
+        m_identifiedItemIds.insert(objectDescriptionId);
+    }
+}
+
+bool Party::hasQuestBit(uint32_t questBitId) const
+{
+    return campaign().hasQuestBit(questBitId);
+}
+
 void Party::applyWeeklyBankInterest()
 {
     // One percent of the banked balance per week, credited into the bank so it compounds; floored to whole gold so
