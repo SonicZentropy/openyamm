@@ -693,3 +693,33 @@ if (OPENYAMM_BUILD_ATLAS_CORE)
         world/WorldMapExploration.cpp
     )
 endif()
+
+# The Atlas proper: the world-knowledge sources and the screen that presents them. A default build compiles none
+# of it, and every call site outside these sources is guarded by OPENYAMM_WITH_ATLAS, so nothing changes for a
+# player who does not ask for it.
+if (OPENYAMM_BUILD_ATLAS)
+    target_compile_definitions(openyamm_game PUBLIC OPENYAMM_WITH_ATLAS=1)
+    target_sources(openyamm_game PRIVATE
+        world/WorldAtlasPresentation.cpp
+        world/WorldConnectionGraph.cpp
+        world/WorldDatabase.cpp
+        world/WorldGateCatalog.cpp
+        world/WorldGuide.cpp
+        world/WorldGuildStockKnowledge.cpp
+        world/WorldInteractionSites.cpp
+        world/WorldItemSources.cpp
+        world/WorldMapFeatures.cpp
+        world/WorldMapKnowledge.cpp
+        world/WorldMapLocations.cpp
+        world/WorldMapNotes.cpp
+        world/WorldMonsterKnowledge.cpp
+        world/WorldNpcKnowledge.cpp
+        world/WorldSiteObservations.cpp
+        world/WorldTransportKnowledge.cpp
+        gameplay/GuildSpellbookRules.cpp
+        gameplay/MapEncounterDefinition.cpp
+        items/ItemInspectionText.cpp
+        ui/screens/AtlasScreen.cpp
+        ui/screens/AtlasConnections.cpp
+    )
+endif()

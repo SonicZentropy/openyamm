@@ -638,3 +638,34 @@ if (OPENYAMM_BUILD_ATLAS_CORE)
         ../game/world/WorldMapExploration.cpp
     )
 endif()
+
+if (OPENYAMM_BUILD_ATLAS)
+    target_compile_definitions(openyamm_unit_tests PRIVATE OPENYAMM_WITH_ATLAS=1)
+    target_sources(openyamm_unit_tests PRIVATE
+        AtlasPersistencePortTests.cpp
+        AtlasRuntimePortTests.cpp
+        WorldGuideTests.cpp
+        WorldSiteObservationTests.cpp
+        ../game/world/WorldAtlasPresentation.cpp
+        ../game/world/WorldConnectionGraph.cpp
+        ../game/world/WorldDatabase.cpp
+        ../game/world/WorldGateCatalog.cpp
+        ../game/world/WorldGuide.cpp
+        ../game/world/WorldGuildStockKnowledge.cpp
+        ../game/world/WorldInteractionSites.cpp
+        ../game/world/WorldItemSources.cpp
+        ../game/world/WorldMapFeatures.cpp
+        ../game/world/WorldMapKnowledge.cpp
+        ../game/world/WorldMapLocations.cpp
+        ../game/world/WorldMapNotes.cpp
+        ../game/world/WorldMonsterKnowledge.cpp
+        ../game/world/WorldNpcKnowledge.cpp
+        ../game/world/WorldSiteObservations.cpp
+        ../game/world/WorldTransportKnowledge.cpp
+        ../game/gameplay/GuildSpellbookRules.cpp
+        ../game/gameplay/MapEncounterDefinition.cpp
+        ../game/items/ItemInspectionText.cpp
+        ../game/ui/screens/AtlasScreen.cpp
+        ../game/ui/screens/AtlasConnections.cpp
+    )
+endif()

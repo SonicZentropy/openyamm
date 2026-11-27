@@ -1844,3 +1844,28 @@ playerClassMatches = support.playerClassMatches
 applyPlayerRewards = support.applyPlayerRewards
 promotePlayers = support.promotePlayers
 setLocalFactionRelations = support.setLocalFactionRelations
+
+-- The Atlas's registration API. Its generated reference tables (Global_00_*, out01_00_site_refs and the _zz_
+-- companions) call these to hand the atlas what a map's events connect to, reward and reveal. This fork does not
+-- carry the atlas's read model yet, so these discard their arguments and nothing reads them. Defining them at all
+-- is what matters: one undefined call fails the whole chunk a map's or the world's events are built from, and a
+-- player meets that as a map or a save that will not load. Replace these with the real implementations when the
+-- read model is ported; the generated tables are the callers and do not change.
+
+function SetGlobalAutonoteRefs(...) end
+function SetGlobalItemRewards(...) end
+function SetGlobalNpcLocations(...) end
+function SetGlobalNpcTopicRefs(...) end
+function SetGlobalQBitGrants(...) end
+function SetGlobalSiteReference(...) end
+function SetMapAutonoteRefs(...) end
+function SetMapConnectionTargets(...) end
+function SetMapInteractionReference(...) end
+function SetMapItemRewards(...) end
+function SetMapMonsterSpawns(...) end
+function SetMapNpcEncounters(...) end
+function SetMapNpcLocations(...) end
+function SetMapNpcTopicRefs(...) end
+function SetMapQBitGrants(...) end
+function SetMapSiteGroups(...) end
+function SetMapSiteReference(...) end
