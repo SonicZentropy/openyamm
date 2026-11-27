@@ -39,6 +39,8 @@ constexpr float JumpSpellLift = 5.0f;
 constexpr int16_t SummonWispNormalMonsterId = 97;
 constexpr int16_t SummonWispMasterMonsterId = 98;
 constexpr int16_t SummonWispGrandmasterMonsterId = 99;
+// The divine price: each Divine Intervention ages the caster a decade (spells.txt, Divine Intervention).
+constexpr int DivineInterventionAgingYears = 10;
 // A wisp the rules add past the limit stays until it dies.
 constexpr float PermanentWispSeconds = 1.0e9f;
 
@@ -2358,6 +2360,12 @@ PartySpellCastResult PartySpellSystem::castSpell(
                 pMember->conditionStartGameMinutes.fill(0.0f);
                 pMember->health = pMember->maxHealth;
                 pMember->spellPoints = pMember->maxSpellPoints;
+            }
+
+            // The divine price: every Divine Intervention ages the caster a decade (spells.txt, Divine Intervention).
+            if (!pCaster->agingImmune)
+            {
+                pCaster->ageModifier += DivineInterventionAgingYears;
             }
         }
 

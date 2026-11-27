@@ -677,6 +677,34 @@ TEST_CASE("divine intervention recovery is shortened by light skill")
     CHECK(result.recoverySeconds == doctest::Approx(0.833333f));
 }
 
+TEST_CASE("divine intervention ages the caster a decade")
+{
+    const OpenYAMM::Tests::RegressionGameData &gameData = requireRegressionGameData();
+    OpenYAMM::Game::Party party = OpenYAMM::Tests::makeSpellRegressionParty(gameData);
+    OpenYAMM::Tests::PartySpellTestWorldRuntime worldRuntime = {};
+    worldRuntime.bindParty(&party);
+
+    OpenYAMM::Game::Character *pCaster = party.member(0);
+    REQUIRE(pCaster != nullptr);
+    pCaster->skills["LightMagic"] = {"LightMagic", 10, OpenYAMM::Game::SkillMastery::Grandmaster};
+    pCaster->spellPoints = 100;
+
+    OpenYAMM::Game::PartySpellCastRequest request = {};
+    request.casterMemberIndex = 0;
+    request.spellId = OpenYAMM::Game::spellIdValue(OpenYAMM::Game::SpellId::DivineIntervention);
+
+    const OpenYAMM::Game::PartySpellCastResult result = OpenYAMM::Game::PartySpellSystem::castSpell(
+        party,
+        worldRuntime,
+        gameData.spellTable,
+        request);
+
+    CHECK(result.status == OpenYAMM::Game::PartySpellCastStatus::Succeeded);
+    CHECK_EQ(pCaster->ageModifier, 10);
+    CHECK_EQ(OpenYAMM::Game::GameMechanics::characterAge(*pCaster), 18);
+    CHECK_EQ(party.member(1)->ageModifier, 0);
+}
+
 TEST_CASE("party spell backend haste applies party buff and spends mana")
 {
     const OpenYAMM::Tests::RegressionGameData &gameData = requireRegressionGameData();
