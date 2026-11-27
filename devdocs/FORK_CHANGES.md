@@ -193,6 +193,35 @@ brackets the original age scaling uses.
 The price is the caster alone: the party keeps the full heal, cleanse and spell point restore, only the
 one who prayed pays.
 
+## Save format
+
+### This fork's own fields travel in a trailing block
+
+Files: `game/maps/SaveGame.cpp`, `tests/RulesetTests.cpp`.
+
+`SaveVersion` is one counter that this fork and upstream both increment from the same base, so
+every sync makes the two claim one number for two different layouts. The sync that brought in
+upstream's 203-206 did exactly that: our enemy homing flag and the atlas observations held 203
+and 204 while upstream used the same numbers for an outdoor spawn's yaw and the two implant
+changes. The text merged cleanly, only the numbers disagreed, and a save stamped 203 would have
+been read against the wrong layout with every field after it landing in the wrong one and nothing
+to say so.
+
+So the fork's fields no longer take a number. They travel in a tagged block appended after the
+shared stream — `FORK`, the block's own version, a tag count, then tag/length/payload triples —
+and `SaveVersion` stays equal to upstream's. Adding a fork field is a new tag: it moves no byte,
+needs no version, and cannot collide with an upstream sync. A save without the block reads the
+fields at their defaults, which is what the old version gates did. An unknown tag is skipped by
+its length and a block version from the future is ignored, so a newer build's additions never
+cost a save; the block is applied to a copy and committed only on success, so a corrupt one costs
+the fork's own fields rather than half of them.
+
+**Landmine:** anything that reasons about save bytes from the end of the file must drop the block
+first. The old-save tests imitate older formats by cutting bytes and locating fields by search,
+so they call `stripForkBlock`. Both bugs found while landing this were of that shape — a probe
+save compared against an unstripped copy, and a size measured before the strip used against one
+taken after.
+
 ## Known technical debt
 
 - **Enemy homing has no co-op replication.** `enemyHomingProjectiles` is ruleset state, so a guest's replica derives
