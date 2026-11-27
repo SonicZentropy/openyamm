@@ -13178,7 +13178,12 @@ ScenarioRunResult ScenarioRunner::run(
         scenarioConfig.activeWorldId = document.world;
     }
 
-    ScenarioExecutionContext context = {};
+    // Heap-allocated and deliberately never freed. The context owns a whole GameApplication, and releasing that
+    // allocation faults inside the free once the run is over - after every step has already executed and
+    // reported, and only on this path: the interactive game shuts down cleanly. A scenario run is a batch command
+    // that prints its result and exits, so the process is the one that reclaims this memory. Leaking it knowingly
+    // is the difference between a crash on exit and a clean exit code for the caller.
+    ScenarioExecutionContext &context = *new ScenarioExecutionContext{};
     context.basePath = basePath;
     context.config = scenarioConfig;
     context.mode = document.mode;
