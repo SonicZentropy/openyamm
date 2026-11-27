@@ -379,12 +379,17 @@ constexpr uint32_t SaveVersionMawDailyLimits = 206;
 // fields move above them rather than sharing a number: a save claiming 203 would otherwise be read with upstream's
 // layout and every later byte misaligned. A save from this fork stamped 203 or 204 before the merge is
 // indistinguishable from upstream's and is not read correctly; nothing else changes.
-// The ruleset's enemy missile homing preference (RulesetPreferences::enemyHomingProjectiles); older saves have it
-// off, with no homing at all.
-constexpr uint32_t SaveVersionEnemyHoming = 207;
-
-// What the party has actually met, kept so the atlas can still show it after a reload.
-constexpr uint32_t SaveVersionAtlasObservations = 208;
+// This fork's own saved fields do not live in the stream above and never take a SaveVersion number. They travel in
+// a tagged block after it (ForkSaveBlockMagic), because SaveVersion is one counter that this fork and upstream both
+// increment from the same base: two lines of development inevitably claim the same number for different layouts, and
+// a save stamped with it is then read against the wrong one - every field after it silently misaligned. Tagging ends
+// that. A field is a tag here, adding one moves no byte, and an upstream sync cannot collide with it.
+constexpr char ForkSaveBlockMagic[4] = {'F', 'O', 'R', 'K'};
+// The block's own format version, independent of SaveVersion.
+constexpr uint32_t ForkSaveBlockVersion = 1;
+// A block this fork cannot read is skipped, not rejected, so a newer build's extra tags never cost a save.
+constexpr uint32_t ForkTagEnemyHoming = 1;
+constexpr uint32_t ForkTagAtlasObservations = 2;
 constexpr char SaveMagic[8] = {'O', 'Y', 'S', 'A', 'V', 'E', '1', '\0'};
 
 std::string toLowerCopy(const std::string &value)
@@ -3727,8 +3732,6 @@ void writeValue(BinaryWriter &writer, const EventRuntimeState &value)
     writeValue(writer, value.processedMapRespawnCount);
     writeValue(writer, value.legacyCampFireDecorVars);
     writeValue(writer, value.legacySmallBarrelDecorVars);
-    writeValue(writer, value.observedGeneratedNpcs);
-    writeValue(writer, value.observedMercenaries);
 }
 
 bool readValue(BinaryReader &reader, EventRuntimeState &value)
@@ -3815,11 +3818,7 @@ bool readValue(BinaryReader &reader, EventRuntimeState &value)
         && (reader.version() < SaveVersionMMergeCampfireDecorVars
             || readValue(reader, value.legacyCampFireDecorVars))
         && (reader.version() < SaveVersionSmallStatBarrels
-            || readValue(reader, value.legacySmallBarrelDecorVars))
-        && (reader.version() < SaveVersionAtlasObservations
-            || readValue(reader, value.observedGeneratedNpcs))
-        && (reader.version() < SaveVersionAtlasObservations
-            || readValue(reader, value.observedMercenaries));
+            || readValue(reader, value.legacySmallBarrelDecorVars));
 
     if (!ok)
     {
@@ -5801,7 +5800,6 @@ void writeValue(BinaryWriter &writer, const RulesetSelection &value)
     writeValue(writer, value.options.soloRun);
     writeValue(writer, value.options.preferences.lootFilter.rules);
     writeValue(writer, value.options.preferences.lootFilter.otherwise);
-    writeValue(writer, value.options.preferences.enemyHomingProjectiles);
 }
 
 // The retired per-game loot choice of saves 172 to 177 (SaveVersionOtherWorldsLootRetired).
@@ -5856,8 +5854,6 @@ bool readValue(BinaryReader &reader, RulesetSelection &value)
         && (reader.version() < SaveVersionLootFilterRules
             || (readValue(reader, value.options.preferences.lootFilter.rules)
                 && readValue(reader, value.options.preferences.lootFilter.otherwise)))
-        && (reader.version() < SaveVersionEnemyHoming
-            || readValue(reader, value.options.preferences.enemyHomingProjectiles))
         && !value.id.empty()
         && rulesetOptionsValid(value.options);
 }
@@ -6811,12 +6807,278 @@ bool validateRequiredContentPackages(
 
 namespace
 {
+namespace
+{
+// This fork's own saved fields, in a tagged block after the shared stream. See ForkSaveBlockMagic above.
+//
+// Layout: magic[4] | version u32 | tagCount u32 | per tag: id u32 | byteLength u32 | payload
+// Readers skip a tag whose payload they do not understand and a whole block whose version they cannot, so a newer
+// build's additions never cost a save and an upstream build reading this file simply stops after its own fields.
+
+void writeForkValue(BinaryWriter &writer, const std::vector<WorldGeneratedNpcObservation> &value)
+{
+    writeValue(writer, uint32_t(value.size()));
+    for (const WorldGeneratedNpcObservation &observation : value)
+    {
+        writeValue(writer, observation);
+    }
+}
+
+bool readForkValue(BinaryReader &reader, std::vector<WorldGeneratedNpcObservation> &value)
+{
+    uint32_t count = 0;
+    if (!readValue(reader, count) || count > reader.remainingBytes())
+    {
+        return false;
+    }
+    value.clear();
+    value.reserve(count);
+    for (uint32_t index = 0; index < count; ++index)
+    {
+        WorldGeneratedNpcObservation observation;
+        if (!readValue(reader, observation))
+        {
+            return false;
+        }
+        value.push_back(std::move(observation));
+    }
+    return true;
+}
+
+void writeForkValue(BinaryWriter &writer, const std::vector<WorldMercenaryObservation> &value)
+{
+    writeValue(writer, uint32_t(value.size()));
+    for (const WorldMercenaryObservation &observation : value)
+    {
+        writeValue(writer, observation);
+    }
+}
+
+bool readForkValue(BinaryReader &reader, std::vector<WorldMercenaryObservation> &value)
+{
+    uint32_t count = 0;
+    if (!readValue(reader, count) || count > reader.remainingBytes())
+    {
+        return false;
+    }
+    value.clear();
+    value.reserve(count);
+    for (uint32_t index = 0; index < count; ++index)
+    {
+        WorldMercenaryObservation observation;
+        if (!readValue(reader, observation))
+        {
+            return false;
+        }
+        value.push_back(std::move(observation));
+    }
+    return true;
+}
+
+// The atlas observations of one scene snapshot, in the order they are written: the map itself, then each instance.
+// A map is named because the atlas data is per map and several instances of one can be held at once.
+void writeSceneObservations(BinaryWriter &writer, const std::optional<EventRuntimeState> &state)
+{
+    if (!state)
+    {
+        writeForkValue(writer, std::vector<WorldGeneratedNpcObservation>{});
+        writeForkValue(writer, std::vector<WorldMercenaryObservation>{});
+        return;
+    }
+    writeForkValue(writer, state->observedGeneratedNpcs);
+    writeForkValue(writer, state->observedMercenaries);
+}
+
+bool readSceneObservations(BinaryReader &reader, std::optional<EventRuntimeState> &state)
+{
+    std::vector<WorldGeneratedNpcObservation> npcs;
+    std::vector<WorldMercenaryObservation> mercenaries;
+    if (!readForkValue(reader, npcs) || !readForkValue(reader, mercenaries))
+    {
+        return false;
+    }
+    if (state)
+    {
+        state->observedGeneratedNpcs = std::move(npcs);
+        state->observedMercenaries = std::move(mercenaries);
+    }
+    return true;
+}
+
+std::vector<uint8_t> captureForkFields(const GameSaveData &data)
+{
+    struct Tagged
+    {
+        uint32_t tag = 0;
+        std::vector<uint8_t> payload;
+    };
+    std::vector<Tagged> tags;
+
+    // 1: the ruleset's enemy missile homing preference.
+    {
+        BinaryWriter payload;
+        writeValue(payload, data.ruleset.options.preferences.enemyHomingProjectiles);
+        tags.push_back({ForkTagEnemyHoming, std::vector<uint8_t>(payload.bytes())});
+    }
+
+    // 2: what the party has met, per scene snapshot. A map is named because the atlas data is per map and several
+    // instances of one can be held at once; an observation whose snapshot does not survive the load is dropped there.
+    {
+        BinaryWriter payload;
+        writeSceneObservations(payload, data.outdoorWorld.eventRuntimeState);
+        writeValue(payload, uint32_t(data.outdoorWorldStates.size()));
+        for (const auto &[map, snapshot] : data.outdoorWorldStates)
+        {
+            writeValue(payload, map);
+            writeSceneObservations(payload, snapshot.eventRuntimeState);
+        }
+        writeSceneObservations(payload, data.indoorScene.eventRuntimeState);
+        writeValue(payload, uint32_t(data.indoorSceneStates.size()));
+        for (const auto &[map, snapshot] : data.indoorSceneStates)
+        {
+            writeValue(payload, map);
+            writeSceneObservations(payload, snapshot.eventRuntimeState);
+        }
+        tags.push_back({ForkTagAtlasObservations, std::vector<uint8_t>(payload.bytes())});
+    }
+
+    BinaryWriter writer;
+    writeValue(writer, uint32_t(tags.size()));
+    for (const Tagged &entry : tags)
+    {
+        writeValue(writer, entry.tag);
+        writeValue(writer, uint32_t(entry.payload.size()));
+        writer.writeBytes(entry.payload.data(), entry.payload.size());
+    }
+    return writer.bytes();
+}
+bool applyForkFields(std::span<const uint8_t> block, uint32_t version, GameSaveData &data)
+{
+    if (version > ForkSaveBlockVersion)
+    {
+        // Written by a newer fork build; its own fields are ones this one cannot know. Not an error.
+        return true;
+    }
+
+    // BinaryReader holds a reference to the vector, so the copy must outlive it: a temporary here would leave
+    // the reader dangling and every field it read would be garbage.
+    const std::vector<uint8_t> blockBytes(block.begin(), block.end());
+    BinaryReader reader(blockBytes);
+    uint32_t tagCount = 0;
+    if (!readValue(reader, tagCount))
+    {
+        return false;
+    }
+
+    for (uint32_t index = 0; index < tagCount; ++index)
+    {
+        uint32_t tag = 0;
+        uint32_t length = 0;
+        if (!readValue(reader, tag) || !readValue(reader, length) || length > reader.remainingBytes())
+        {
+            return false;
+        }
+
+        std::vector<uint8_t> payloadBytes(length);
+        if (length > 0 && !reader.readBytes(payloadBytes.data(), length))
+        {
+            return false;
+        }
+        BinaryReader payload(payloadBytes);
+
+        if (tag == ForkTagEnemyHoming)
+        {
+            if (!readValue(payload, data.ruleset.options.preferences.enemyHomingProjectiles))
+            {
+                return false;
+            }
+        }
+        else if (tag == ForkTagAtlasObservations)
+        {
+            if (!readSceneObservations(payload, data.outdoorWorld.eventRuntimeState))
+            {
+                return false;
+            }
+            uint32_t count = 0;
+            if (!readValue(payload, count))
+            {
+                return false;
+            }
+            for (uint32_t entry = 0; entry < count; ++entry)
+            {
+                std::string map;
+                if (!readValue(payload, map))
+                {
+                    return false;
+                }
+                const auto found = data.outdoorWorldStates.find(map);
+                if (found == data.outdoorWorldStates.end())
+                {
+                    // The snapshot did not survive the load; skip its observations rather than fail the save.
+                    std::optional<EventRuntimeState> discarded;
+                    if (!readSceneObservations(payload, discarded))
+                    {
+                        return false;
+                    }
+                    continue;
+                }
+                if (!readSceneObservations(payload, found->second.eventRuntimeState))
+                {
+                    return false;
+                }
+            }
+            if (!readSceneObservations(payload, data.indoorScene.eventRuntimeState))
+            {
+                return false;
+            }
+            if (!readValue(payload, count))
+            {
+                return false;
+            }
+            for (uint32_t entry = 0; entry < count; ++entry)
+            {
+                std::string map;
+                if (!readValue(payload, map))
+                {
+                    return false;
+                }
+                const auto found = data.indoorSceneStates.find(map);
+                if (found == data.indoorSceneStates.end())
+                {
+                    std::optional<EventRuntimeState> discarded;
+                    if (!readSceneObservations(payload, discarded))
+                    {
+                        return false;
+                    }
+                    continue;
+                }
+                if (!readSceneObservations(payload, found->second.eventRuntimeState))
+                {
+                    return false;
+                }
+            }
+        }
+        // Any other tag belongs to a newer fork build: its length was already used to skip it.
+    }
+
+    return true;
+}
+} // namespace
+
 std::vector<uint8_t> encodeGameSaveData(const GameSaveData &data)
 {
     BinaryWriter writer;
     writer.writeBytes(SaveMagic, sizeof(SaveMagic));
     writer.write(SaveVersion);
     writer.write(data);
+
+    // This fork's own fields travel after the shared stream, tagged, so no SaveVersion number is spent on them.
+    const std::vector<uint8_t> forkFields = captureForkFields(data);
+    writer.writeBytes(ForkSaveBlockMagic, sizeof(ForkSaveBlockMagic));
+    writer.write(ForkSaveBlockVersion);
+    writer.write(uint32_t(forkFields.size()));
+    writer.writeBytes(forkFields.data(), forkFields.size());
+
     return writer.bytes();
 }
 
@@ -6871,6 +7133,34 @@ std::optional<GameSaveData> decodeGameSaveData(const std::vector<uint8_t> &bytes
     markLegacySmallBarrelDecorVars(data, version);
     migrateLegacyLichImmunities(data, version);
     data.sourceSaveVersion = version;
+
+    // This fork's own fields, if the file carries them. Absent in upstream's saves and in any save written before the
+    // block existed: the fields then keep their defaults, which is exactly what the old version gates did. A block this
+    // build cannot read is skipped rather than failing the save, so a newer fork's additions never cost a load.
+    if (reader.remainingBytes() >= sizeof(ForkSaveBlockMagic) + sizeof(uint32_t) * 2
+        && std::memcmp(bytes.data() + (bytes.size() - reader.remainingBytes()), ForkSaveBlockMagic,
+            sizeof(ForkSaveBlockMagic)) == 0)
+    {
+        char blockMagic[sizeof(ForkSaveBlockMagic)] = {};
+        uint32_t blockVersion = 0;
+        uint32_t blockSize = 0;
+        const size_t blockOffset = bytes.size() - reader.remainingBytes();
+        BinaryReader blockReader(bytes);
+        blockReader.skipBytes(blockOffset);
+        if (blockReader.readBytes(blockMagic, sizeof(blockMagic)) && blockReader.read(blockVersion)
+            && blockReader.read(blockSize) && blockSize <= blockReader.remainingBytes())
+        {
+            std::vector<uint8_t> payload(blockSize);
+            if (blockSize > 0 && blockReader.readBytes(payload.data(), blockSize))
+            {
+                GameSaveData withForkFields = data;
+                if (applyForkFields(payload, blockVersion, withForkFields))
+                {
+                    data = std::move(withForkFields);
+                }
+            }
+        }
+    }
 
     return data;
 }

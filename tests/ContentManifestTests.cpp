@@ -409,7 +409,14 @@ TEST_CASE("content manifests parse a world's lootPool; without one a world with 
         REQUIRE(plain.has_value());
         CHECK(plain->lootPool.empty());
 
-TEST_CASE("content manifests parse story ambience choices and QBit-gated music areas")
+    }
+}
+
+TEST_CASE("content manifests parse story ambience choices and QBit-gated music areas")
+{
+    const std::filesystem::path temporaryRoot = makeTemporaryRoot();
+    const std::filesystem::path assetRoot = temporaryRoot / "assets_dev";
+
     writeTextFile(assetRoot / "worlds" / "story" / "world.yml",
         "id: story\n"
         "ambience:\n"

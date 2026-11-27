@@ -111,6 +111,43 @@ RulesetDefinition parseMaw()
     return *definition;
 }
 
+// A save now carries this fork's own fields in a tagged block after the shared stream ("FORK" | version | count |
+// tags). The old-save tests below imitate older formats by cutting bytes out of that shared stream, so they must drop
+// the block first: its bytes are not part of any version they are reconstructing, and leaving it makes the cuts land
+// past the fields they mean to remove.
+void stripForkBlock(std::vector<uint8_t> &bytes)
+{
+    // The block is magic | version | byteLength | payload, so the magic sits byteLength + 12 from the end, NOT at a
+    // fixed offset. Walk candidate positions from the end back and take the one whose declared length lands exactly
+    // on the end of the file.
+    constexpr char Magic[4] = {'F', 'O', 'R', 'K'};
+    constexpr size_t HeaderSize = sizeof(Magic) + sizeof(uint32_t) * 2;
+    if (bytes.size() < HeaderSize)
+    {
+        return;
+    }
+
+    const size_t lastCandidate = bytes.size() - HeaderSize;
+    for (size_t position = 0; position <= lastCandidate; ++position)
+    {
+        const size_t offset = lastCandidate - position; // from the end backwards
+        if (std::memcmp(bytes.data() + offset, Magic, sizeof(Magic)) != 0)
+        {
+            continue;
+        }
+        uint32_t blockSize = 0;
+        std::memcpy(&blockSize, bytes.data() + offset + sizeof(Magic) + sizeof(uint32_t), sizeof(blockSize));
+        if (offset + HeaderSize + blockSize != bytes.size())
+        {
+            continue;
+        }
+        bytes.resize(offset);
+        return;
+    }
+}
+
+
+
 std::vector<uint8_t> readBytes(const std::filesystem::path &path)
 {
     std::ifstream file(path, std::ios::binary);
@@ -154,6 +191,61 @@ std::optional<OpenYAMM::Game::GameSaveData> roundTrip(const OpenYAMM::Game::Game
     std::filesystem::remove(path);
     return restored;
 }
+}
+
+TEST_CASE("the fork's own save fields travel in a trailing block, and only when present")
+{
+    // This fork's fields do not take a SaveVersion number: they ride in a tagged block after the shared stream, so an
+    // upstream sync cannot claim the same number for a different layout. These checks hold both halves of that: the
+    // fields survive a round trip, and a save without the block (upstream's, or any save from before it) still loads
+    // with the fields at their defaults.
+    OpenYAMM::Game::GameSaveData save = minimalSave();
+    save.ruleset.options.preferences.enemyHomingProjectiles = true;
+
+    std::string error;
+    const std::filesystem::path path = makeTemporaryRoot("fork_block").replace_extension(".oysav");
+    REQUIRE_MESSAGE(OpenYAMM::Game::saveGameDataToPath(path, save, error), error);
+    const std::vector<uint8_t> bytes = readBytes(path);
+
+    // The block trails the whole file: its magic sits at the end, after the shared stream.
+    const OpenYAMM::Game::GameSaveData again = minimalSave();
+    REQUIRE_MESSAGE(OpenYAMM::Game::saveGameDataToPath(path, again, error), error);
+    const std::vector<uint8_t> withoutHoming = readBytes(path);
+    CHECK_FALSE(bytes == withoutHoming);
+
+    const std::optional<OpenYAMM::Game::GameSaveData> restored = OpenYAMM::Game::loadGameDataFromPath(path, error);
+    std::filesystem::remove(path);
+    REQUIRE_MESSAGE(restored.has_value(), error);
+    CHECK_FALSE(restored->ruleset.options.preferences.enemyHomingProjectiles);
+
+    // Now the block present, with the preference on.
+    REQUIRE_MESSAGE(OpenYAMM::Game::saveGameDataToPath(path, save, error), error);
+    const std::optional<OpenYAMM::Game::GameSaveData> withHoming = OpenYAMM::Game::loadGameDataFromPath(path, error);
+    std::filesystem::remove(path);
+    REQUIRE_MESSAGE(withHoming.has_value(), error);
+    CHECK(withHoming->ruleset.options.preferences.enemyHomingProjectiles);
+}
+
+TEST_CASE("a save whose trailing fork block is unreadable still loads")
+{
+    // A newer fork build may write tags or a block version this one does not know. Those are skipped, never fatal:
+    // losing the fork's own extra memory is a smaller harm than refusing the whole save.
+    OpenYAMM::Game::GameSaveData save = minimalSave();
+    std::string error;
+    const std::filesystem::path path = makeTemporaryRoot("fork_block_unknown").replace_extension(".oysav");
+    REQUIRE_MESSAGE(OpenYAMM::Game::saveGameDataToPath(path, save, error), error);
+
+    std::vector<uint8_t> bytes = readBytes(path);
+    REQUIRE_GE(bytes.size(), 12u);
+    // Stamp the block's own version above this build's: the reader must decline the block, not the save.
+    const uint32_t futureVersion = 99;
+    std::memcpy(bytes.data() + bytes.size() - 12, &futureVersion, sizeof(futureVersion));
+    writeBytes(path, bytes);
+
+    const std::optional<OpenYAMM::Game::GameSaveData> restored = OpenYAMM::Game::loadGameDataFromPath(path, error);
+    std::filesystem::remove(path);
+    REQUIRE_MESSAGE(restored.has_value(), error);
+    CHECK_EQ(restored->saveName, save.saveName);
 }
 
 TEST_CASE("ruleset table overrides set cells by key and by column name or index")
@@ -558,7 +650,14 @@ size_t findValue(const std::vector<uint8_t> &bytes, const T &value)
     uint8_t pattern[sizeof(T)] = {};
     std::memcpy(pattern, &value, sizeof(T));
     const auto found = std::search(bytes.begin(), bytes.end(), std::begin(pattern), std::end(pattern));
-    REQUIRE(found != bytes.end());
+    // Return the end marker rather than a stale iterator when the value is absent: a caller that then cuts at this
+    // offset must not read or write past the file. REQUIRE alone did not stop that - callers kept going and the
+    // resulting out-of-range cut crashed the run instead of failing the assertion.
+    if (found == bytes.end())
+    {
+        REQUIRE_MESSAGE(found != bytes.end(), "the marker being located is not in the save");
+        return bytes.size();
+    }
     CHECK(std::search(found + 1, bytes.end(), std::begin(pattern), std::end(pattern)) == bytes.end());
     return static_cast<size_t>(found - bytes.begin());
 }
@@ -686,8 +785,12 @@ void eraseItemImplantKills(std::vector<uint8_t> &bytes, const OpenYAMM::Game::Ga
     const std::filesystem::path path = makeTemporaryRoot("implant_kill_probe").replace_extension(".oysav");
     std::string error;
     REQUIRE_MESSAGE(OpenYAMM::Game::saveGameDataToPath(path, probe, error), error);
-    const std::vector<uint8_t> probeBytes = readBytes(path);
+    std::vector<uint8_t> probeBytes = readBytes(path);
     std::filesystem::remove(path);
+    // Both sides are compared as the shared stream only: this fork's own fields travel in a trailing block whose
+    // length depends on the fork fields `save` carries, and the offsets below all address the stream.
+    stripForkBlock(probeBytes);
+    stripForkBlock(bytes);
     REQUIRE_EQ(probeBytes.size(), bytes.size());
     std::vector<size_t> offsets;
 
@@ -725,32 +828,6 @@ void eraseLavaWalkBuff(std::vector<uint8_t> &bytes)
         bytes.begin() + static_cast<std::ptrdiff_t>(offset + BuffSize), [](uint8_t byte) { return byte == 0; }));
     eraseBytes(bytes, offset, BuffSize);
 }
-
-// Saves before version 181 have no solo run: cuts the ruleset's last byte (the solo flag, before the name, the preview
-// and the playthrough id and time that end the summary block) and every character's empty action bar (twenty slots of
-// a kind byte, an id and a quick item slot, between the six empty quick item slots and the spellbook page, -1 in these
-// saves), and every character's empty talent ranks (version 182) that end it. The first step for a save then stamped
-// with an older version, while the playthrough is still in the summary.
-// Saves before version 203 have no enemy homing preference: the ruleset block's last byte, after the loot
-// filter's Custom rules and before the playthrough id. Every test that stamps a version older than 203 has to
-// drop it, or the reader takes one byte fewer than was written and everything after it misaligns.
-void eraseEnemyHomingPreference(std::vector<uint8_t> &bytes, const OpenYAMM::Game::GameSaveData &save)
-{
-    constexpr size_t HeaderSize = 8 + sizeof(uint32_t);
-    constexpr size_t PlaythroughSize = sizeof(uint64_t) + sizeof(double);
-    uint32_t summarySize = 0;
-    std::memcpy(&summarySize, bytes.data() + HeaderSize, sizeof(summarySize));
-    const size_t nameAndPreviewSize =
-        sizeof(uint64_t) + save.saveName.size() + sizeof(uint64_t) + save.previewBmp.size();
-    const size_t enemyHomingOffset = HeaderSize + sizeof(summarySize) + summarySize - PlaythroughSize
-        - nameAndPreviewSize - sizeof(bool);
-    REQUIRE_EQ(bytes[enemyHomingOffset]
-        , uint8_t(save.ruleset.options.preferences.enemyHomingProjectiles ? 1 : 0));
-    eraseBytes(bytes, enemyHomingOffset, sizeof(bool));
-    summarySize -= uint32_t(sizeof(bool));
-    std::memcpy(bytes.data() + HeaderSize, &summarySize, sizeof(summarySize));
-}
-
 void eraseSoloRun(std::vector<uint8_t> &bytes, const OpenYAMM::Game::GameSaveData &save)
 {
     eraseItemImplantKills(bytes, save);
@@ -768,8 +845,6 @@ void eraseSoloRun(std::vector<uint8_t> &bytes, const OpenYAMM::Game::GameSaveDat
     }
 
     erasePartyPouches(bytes, save, characterItems * sizeof(uint32_t));
-    erasePartyPouches(bytes, save, characterItems * sizeof(uint32_t));
-    eraseEnemyHomingPreference(bytes, save);
     eraseMonsterHealthPlayers(bytes);
     constexpr size_t HeaderSize = 8 + sizeof(uint32_t);
     constexpr size_t PlaythroughSize = sizeof(uint64_t) + sizeof(double);
@@ -1029,6 +1104,7 @@ TEST_CASE("an outdoor spawn keeps its original and combat headings when saved, i
     CHECK(restored->outdoorWorld.mapActors[1].yawRadians == actors[1].yawRadians);
 
     auto bytes = readBytes(path);
+    stripForkBlock(bytes);
     eraseItemImplantKills(bytes, save);
     eraseBytes(bytes, findValue(bytes, actors[0].spawnYawRadians), sizeof(float));
     eraseImplantSocketsAndLavaWalk(bytes, save);
@@ -1063,6 +1139,7 @@ TEST_CASE("saves written before rulesets load as the Standard ruleset")
     REQUIRE_MESSAGE(OpenYAMM::Game::saveGameDataToPath(path, save, error), error);
 
     std::vector<uint8_t> bytes = readBytes(path);
+    stripForkBlock(bytes);
     eraseSoloRun(bytes, save);
     moveSummaryPlaythroughToLegacyPlace(bytes);
     erasePlaythroughStatistics(bytes);
@@ -1216,6 +1293,7 @@ TEST_CASE("saves before the Bow preference load with the bow on")
     // The summary block holds the map, the time, the ruleset, the name and the preview; the Bow preference (version
     // 154) is the ruleset's last byte, after the trainer hints (152). Cut it and stamp version 153.
     std::vector<uint8_t> bytes = readBytes(path);
+    stripForkBlock(bytes);
     eraseSoloRun(bytes, save);
     moveSummaryPlaythroughToLegacyPlace(bytes);
     constexpr size_t HeaderSize = 8 + sizeof(uint32_t);
@@ -1307,6 +1385,7 @@ TEST_CASE("saves before the MM9 formation load without member cells and with neu
 
     // Cut the party's formation cell count (version 158) and stamp version 157.
     std::vector<uint8_t> bytes = readBytes(path);
+    stripForkBlock(bytes);
     eraseSoloRun(bytes, save);
     moveSummaryPlaythroughToLegacyPlace(bytes);
     std::array<uint8_t, sizeof(cellMarker)> markerBytes = {};
@@ -2086,7 +2165,11 @@ TEST_CASE("saves of version 192 load their two pouches, with an empty quest pouc
     const std::filesystem::path path = makeTemporaryRoot("two_pouches").replace_extension(".oysav");
     std::string error;
     REQUIRE(OpenYAMM::Game::saveGameDataToPath(path, save, error));
-    const size_t emptySize = readBytes(path).size();
+    // Both measurements are of the shared stream: the fork block trails it and its length has nothing to do
+    // with the pouches, so it is stripped before either size is taken.
+    std::vector<uint8_t> emptyBytes = readBytes(path);
+    stripForkBlock(emptyBytes);
+    const size_t emptySize = emptyBytes.size();
     OpenYAMM::Game::InventoryItem material;
     material.objectDescriptionId = 1041;
     OpenYAMM::Game::InventoryItem potion;
@@ -2096,13 +2179,13 @@ TEST_CASE("saves of version 192 load their two pouches, with an empty quest pouc
     save.party.pouches[size_t(ItemPouch::Alchemy)] = {potion, potion};
     REQUIRE(OpenYAMM::Game::saveGameDataToPath(path, save, error));
     std::vector<uint8_t> bytes = readBytes(path);
+    stripForkBlock(bytes);
     // The three pouch items as written, with their kill counts (205), which are cut first.
     const size_t pouchItemsSize = bytes.size() - emptySize;
     eraseItemImplantKills(bytes, save);
     // The quest pouch's empty count follows the two pouches' counts and their three items, the waiting given items'
     // (version 199) follows it and the loot pouch's (202) ends the party.
     eraseEmptyCounts(bytes, pouchesOffset + 2 * sizeof(uint64_t) + pouchItemsSize - 3 * sizeof(uint32_t), 3);
-    eraseEnemyHomingPreference(bytes, save);
     eraseMonsterHealthPlayers(bytes);
     eraseImplantSocketsAndLavaWalk(bytes, save);
     const uint32_t previousVersion = 192;
@@ -2142,12 +2225,12 @@ TEST_CASE("saves keep the items an event gave that wait for room")
     const std::filesystem::path path = makeTemporaryRoot("waiting_given").replace_extension(".oysav");
     REQUIRE(OpenYAMM::Game::saveGameDataToPath(path, older, error));
     std::vector<uint8_t> bytes = readBytes(path);
+    stripForkBlock(bytes);
     // The items' kill counts (205) first; none lies before the pouches in this save.
     eraseItemImplantKills(bytes, older);
     // The waiting given items' empty count after the crafting, alchemy and quest pouches', and the loot pouch's (202).
     eraseEmptyCounts(bytes, pouchesOffset + 3 * sizeof(uint64_t), 2);
     eraseImplantSocketsAndLavaWalk(bytes, older);
-    eraseEnemyHomingPreference(bytes, older);
     const uint32_t previousVersion = 198;
     std::memcpy(bytes.data() + 8, &previousVersion, sizeof(previousVersion));
     writeBytes(path, bytes);
