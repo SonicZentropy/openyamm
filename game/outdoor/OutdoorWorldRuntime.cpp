@@ -109,25 +109,6 @@ int rollImmolationDamage(uint32_t skillLevel, uint32_t seed)
     return damage;
 }
 
-std::string resolveSpawnedMapActorName(
-    const MonsterTable &monsterTable,
-    const MonsterTable::MonsterStatsEntry &stats,
-    uint32_t uniqueNameId)
-{
-    if (uniqueNameId != 0)
-    {
-        const std::optional<std::string> uniqueName =
-            monsterTable.getUniqueName(static_cast<int32_t>(uniqueNameId));
-
-        if (uniqueName && !uniqueName->empty())
-        {
-            return *uniqueName;
-        }
-    }
-
-    return stats.name;
-}
-
 int32_t cookedOutdoorNavigationSourceId(
     const OutdoorMapData &outdoorMapData,
     size_t bModelIndex,
