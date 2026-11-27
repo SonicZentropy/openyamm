@@ -255,6 +255,14 @@ TEST_CASE("the fast attack repeat setting is off by default and loads back on")
     CHECK(contains(savedNames(loaded), "gameplay.fast_attack_repeat"));
 }
 
+TEST_CASE("the interactive atlas setting is off by default, loads back on, and is written")
+{
+    CHECK_FALSE(GameSettings::createDefault().interactiveAtlas);
+    const GameSettings loaded = loadText("[profile]\nname=desktop\nversion=5\n[gameplay]\ninteractive_atlas=true\n");
+    CHECK(loaded.interactiveAtlas);
+    CHECK(contains(savedNames(loaded), "gameplay.interactive_atlas"));
+}
+
 TEST_CASE("an unbound action loads back unbound, not as its default key")
 {
     using OpenYAMM::Game::InputBindingKind;

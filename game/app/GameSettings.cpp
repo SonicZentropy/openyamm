@@ -1157,14 +1157,20 @@ std::optional<GameSettings> parseGameSettingsDocument(const IniDocument &documen
     {
         bool parsed = settings.contextActionPopup;
 
-    if (const std::optional<std::string> value = getIniValue(document, "gameplay", "interactive_atlas"))
-    {
-        settings.interactiveAtlas = *value == "1" || *value == "true";
-    }
-
         if (parseBoolValue(*value, parsed))
         {
             settings.contextActionPopup = parsed;
+        }
+    }
+
+    if (const std::optional<std::string> value = getIniValue(document, "gameplay", "interactive_atlas"))
+    {
+        // Same boolean spellings the neighbouring gameplay toggles accept.
+        bool parsed = settings.interactiveAtlas;
+
+        if (parseBoolValue(*value, parsed))
+        {
+            settings.interactiveAtlas = parsed;
         }
     }
 
