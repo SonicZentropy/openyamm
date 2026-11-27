@@ -78,6 +78,24 @@
 #include <array>
 #include <cctype>
 #include <chrono>
+#ifdef OPENYAMM_WITH_ATLAS
+// The Atlas's world-knowledge sources: openAtlasScreen gathers what the party has learned and hands it over.
+#include "game/world/WorldDatabase.h"
+#include "game/world/WorldMonsterKnowledge.h"
+#include "game/world/WorldItemSources.h"
+#include "game/world/WorldSiteObservations.h"
+#include "game/world/WorldMapKnowledge.h"
+#include "game/world/WorldNpcKnowledge.h"
+#include "game/world/WorldTransportKnowledge.h"
+#include "game/world/WorldMapNotes.h"
+#include "game/world/WorldFloorPlan.h"
+#include "game/world/WorldGuide.h"
+#include "game/world/WorldGateCatalog.h"
+#include "game/world/WorldInteractionSites.h"
+#include "game/world/WorldMapFeatures.h"
+#include "game/maps/MapSnapshotLookup.h"
+#include "game/ui/screens/AtlasScreen.h"
+#endif
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -15842,6 +15860,203 @@ void GameApplication::openCoopMenuScreen()
         std::make_unique<CoopMenuScreen>(*m_pAssetFileSystem, std::move(actions), &m_gameAudioSystem));
 }
 
+#ifdef OPENYAMM_WITH_ATLAS
+bool GameApplication::openAtlasScreen(bool paused)
+{
+    if (m_pAssetFileSystem == nullptr || !ensureCommonGameDataLoaded())
+        return false;
+    WorldKnowledge knowledge;
+    if (paused)
+    {
+        std::string generatedNpcError;
+        const auto collectSites = [this, &knowledge, &generatedNpcError](
+            const std::string &file, const EventRuntimeState &state,
+            const std::string &canonicalMapId)
+        {
+            knowledge.monsterObservations[toLowerCopy(file)] = worldMonsterObservations(state);
+            knowledge.itemObservations[toLowerCopy(file)] = worldObservedItemSources(state);
+            knowledge.chestObservations[toLowerCopy(file)] = worldChestObservations(state);
+            // New observations belong to canonical snapshots, never ambiguous legacy filename aliases.
+            if (!canonicalMapId.empty())
+            {
+                knowledge.siteObservations[canonicalMapId] = worldSiteObservations(state);
+                knowledge.gateOffers[canonicalMapId] = worldGateOffers(state);
+                auto &observations = knowledge.generatedNpcs[canonicalMapId];
+                observations.clear(); // The live map supersedes its cached snapshot, including an empty ledger.
+                for (const WorldGeneratedNpcObservation &npc : state.observedGeneratedNpcs)
+                    if (!validWorldGeneratedNpcObservation(npc) || npc.location.mapId != canonicalMapId
+                        || !observations.emplace(npc.actorKey, npc).second)
+                        generatedNpcError = "Invalid generated NPC observations for " + canonicalMapId;
+                auto &mercenaries = knowledge.mercenaries[canonicalMapId];
+                mercenaries.clear();
+                for (const WorldMercenaryObservation &npc : state.observedMercenaries)
+                    if (!validWorldMercenaryObservation(npc) || npc.mapId != canonicalMapId
+                        || !mercenaries.emplace(npc.npcId, npc).second)
+                        generatedNpcError = "Invalid mercenary encounters for " + canonicalMapId;
+            }
+            knowledge.notes[toLowerCopy(file)] = worldMapNotes(m_pMapSceneRuntime->party(), state, file);
+            knowledge.arrivals[canonicalMapId.empty() ? toLowerCopy(file) : canonicalMapId]
+                = worldMapArrivals(state, file);
+            for (const auto &[key, value] : state.namedMapVars)
+                if (value > 0 && key.starts_with("openyamm.discovery.site/"))
+                    knowledge.interactedSites[toLowerCopy(file)].insert(key);
+        };
+        // Party state is the canonical cross-map source; current-map presentation overrides are local.
+        EventRuntimeState npcState;
+        if (m_pMapSceneRuntime != nullptr && m_pMapSceneRuntime->eventRuntimeState() != nullptr)
+        {
+            const EventRuntimeState &live = *m_pMapSceneRuntime->eventRuntimeState();
+            npcState.npcHouseOverrides = live.npcHouseOverrides;
+            npcState.npcTopicOverrides = live.npcTopicOverrides;
+            npcState.npcNameOverrides = live.npcNameOverrides;
+            npcState.unavailableNpcIds = live.unavailableNpcIds;
+            m_pMapSceneRuntime->party().applyGlobalNpcStateTo(npcState);
+            const MapStatsEntry *pCurrent = m_gameDataRepository.mapStats().findByFileName(
+                m_gameSession.currentMapFileName());
+            if (pCurrent != nullptr)
+                knowledge.currentTransport = worldCurrentTransport(m_gameDataRepository.houseTable(),
+                    uint32_t(pCurrent->id), live);
+        }
+        knowledge.currentNpcs = worldCurrentNpcs(m_gameDataRepository.npcDialogTable(), npcState);
+        knowledge.variables = m_gameSession.namedGlobalVars();
+        if (m_pMapSceneRuntime != nullptr && m_pMapSceneRuntime->eventRuntimeState() != nullptr)
+        {
+            for (const auto &[key, value] : m_pMapSceneRuntime->eventRuntimeState()->namedGlobalVars)
+                knowledge.variables[key] = value;
+            for (const JournalAutonoteEntry &note : m_gameDataRepository.journalAutonoteTable().entries())
+                if (m_pMapSceneRuntime->party().campaign().hasAutonote(note.id))
+                    knowledge.autonoteIds.insert(note.id);
+        }
+        const auto collectFloorPlan = [&knowledge](const std::string &file, const IndoorSceneRuntime::Snapshot &state)
+        {
+            if (!state.mapDeltaData)
+                return;
+            WorldFloorPlanKnowledge plan;
+            plan.visibleOutlines = state.mapDeltaData->visibleOutlines;
+            plan.faceAttributes = state.mapDeltaData->faceAttributes;
+            if (state.eventRuntimeState)
+                for (size_t i = 0; i < plan.faceAttributes.size(); ++i)
+                    if (state.eventRuntimeState->hasFacetInvisibleOverride(static_cast<uint32_t>(i)))
+                        plan.invisibleFaces.insert(static_cast<uint32_t>(i));
+            knowledge.floorPlans[toLowerCopy(file)] = std::move(plan);
+        };
+        for (const MapStatsEntry &map : m_gameDataRepository.mapStats().getEntries())
+        {
+            if (const auto *pState = findMapSnapshot(m_gameSession.outdoorWorldStates(), map))
+            {
+                knowledge.mapLayoutIdentities[WorldDatabase::mapId(map)] = pState->mapLayoutIdentity;
+                knowledge.visitedMaps.insert(toLowerCopy(map.fileName));
+                if (pState->eventRuntimeState)
+                    collectSites(map.fileName, *pState->eventRuntimeState,
+                        m_gameSession.outdoorWorldStates().contains(WorldDatabase::mapId(map))
+                            ? WorldDatabase::mapId(map) : "");
+                knowledge.regionMaps[toLowerCopy(map.fileName)] =
+                    {pState->fullyRevealedCells, pState->partiallyRevealedCells};
+            }
+            if (const auto *pState = findMapSnapshot(m_gameSession.indoorSceneStates(), map))
+            {
+                knowledge.mapLayoutIdentities[WorldDatabase::mapId(map)] = pState->mapLayoutIdentity;
+                knowledge.visitedMaps.insert(toLowerCopy(map.fileName));
+                if (pState->eventRuntimeState)
+                    collectSites(map.fileName, *pState->eventRuntimeState,
+                        m_gameSession.indoorSceneStates().contains(WorldDatabase::mapId(map))
+                            ? WorldDatabase::mapId(map) : "");
+                collectFloorPlan(map.fileName, *pState);
+            }
+        }
+        if (m_pMapSceneRuntime != nullptr && m_pMapSceneRuntime->eventRuntimeState() != nullptr)
+        {
+            const std::optional<MapAssetInfo> &selectedMap = m_gameDataLoader.getSelectedMap();
+            collectSites(m_gameSession.currentMapFileName(), *m_pMapSceneRuntime->eventRuntimeState(),
+                selectedMap ? WorldDatabase::mapId(selectedMap->map) : "");
+            if (selectedMap)
+                knowledge.mapLayoutIdentities[WorldDatabase::mapId(selectedMap->map)] = selectedMap->layoutIdentity;
+        }
+        if (m_pMapSceneRuntime != nullptr && m_pMapSceneRuntime->kind() == SceneKind::Indoor)
+            collectFloorPlan(m_gameSession.currentMapFileName(),
+                static_cast<IndoorSceneRuntime *>(m_pMapSceneRuntime.get())->snapshot());
+        if (m_pMapSceneRuntime != nullptr && m_pMapSceneRuntime->kind() == SceneKind::Outdoor
+            && m_pOutdoorWorldRuntime != nullptr)
+        {
+            const auto state = m_pOutdoorWorldRuntime->snapshot();
+            knowledge.regionMaps[toLowerCopy(m_gameSession.currentMapFileName())] =
+                {state.fullyRevealedCells, state.partiallyRevealedCells};
+        }
+        if (const auto *runtime = m_gameSession.activeWorldRuntime())
+            knowledge.partyPosition = WorldPartyMapPosition{toLowerCopy(m_gameSession.currentMapFileName()),
+                runtime->partyX(), runtime->partyY(), runtime->gameplayCameraYawRadians(), runtime->partyFootZ()};
+        // Project the current upstream teacher ledger/autonotes without writing inferred visits to campaign state.
+        const Party &party = m_pMapSceneRuntime->party();
+        if (party.trainerDirectory() != nullptr)
+            for (const auto &[skill, masteries] : party.trainerDirectory()->forParty(party).skills())
+                for (const std::vector<TrainerEntry> &entries : masteries)
+                    for (const TrainerEntry &entry : entries)
+                    {
+                        const MapStatsEntry *pMap = m_gameDataRepository.mapStats().findById(entry.mapId);
+                        if (pMap == nullptr || (pMap->worldId != "mm7" && pMap->worldId != "mm8")
+                            || entry.npcId == 0 || entry.houseId == 0 || !trainerKnown(entry, party)) continue;
+                        const std::string canonicalMap = WorldDatabase::mapId(*pMap);
+                        knowledge.variables[worldNpcHouseKey(entry.npcId)] = std::bit_cast<int32_t>(entry.houseId);
+                        knowledge.variables[WorldDatabase::npcDiscoveryKey(entry.npcId)] = 1;
+                        knowledge.variables[worldNpcTeacherKey(entry.npcId, entry.topicId)] = 1;
+                        knowledge.variables[worldHouseAddressVersionKey(entry.houseId)] = 1;
+                        knowledge.variables[worldHouseAddressKey(entry.houseId, canonicalMap)] = 1;
+                        knowledge.informedRecords.insert(canonicalMap);
+                    }
+        knowledge.visitedMaps.insert(toLowerCopy(m_gameSession.currentMapFileName()));
+        if (!generatedNpcError.empty())
+        {
+            std::cerr << "Cannot open Atlas: " << generatedNpcError << '\n';
+            return false;
+        }
+    }
+    try
+    {
+        auto screen = std::make_unique<AtlasScreen>(*m_pAssetFileSystem, m_gameDataRepository, std::move(knowledge),
+            [this, paused]()
+            {
+                if (paused)
+                {
+                    resumeMenuGameplay();
+                    m_gameSession.gameplayScreenRuntime().interactionState().closeOverlayLatch = true;
+                }
+                else
+                {
+                    openMainMenuScreen();
+                }
+            }, paused, &m_gameAudioSystem,
+            paused && m_gameDataLoader.getSelectedMap() ? &*m_gameDataLoader.getSelectedMap() : nullptr,
+            paused && m_pMapSceneRuntime != nullptr ? &m_pMapSceneRuntime->party() : nullptr,
+            paused ? AtlasScreen::NoteWriter{[this](WorldMapNoteEdit &edit, std::string &error)
+            {
+                if (toLowerCopy(edit.mapFileName) == toLowerCopy(m_gameSession.currentMapFileName())
+                    && m_pMapSceneRuntime != nullptr && m_pMapSceneRuntime->eventRuntimeState() != nullptr)
+                    return editWorldMapNote(m_pMapSceneRuntime->party(), *m_pMapSceneRuntime->eventRuntimeState(),
+                                            m_gameSession.currentMapFileName(), edit, error);
+                const MapStatsEntry *pMap = m_gameDataRepository.mapStats().findByFileName(edit.mapFileName);
+                if (pMap != nullptr)
+                {
+                    if (auto *pState = findMapSnapshot(m_gameSession.outdoorWorldStates(), *pMap);
+                        pState != nullptr && pState->eventRuntimeState)
+                        return editWorldMapNote(m_pMapSceneRuntime->party(), *pState->eventRuntimeState, pMap->fileName, edit, error);
+                    if (auto *pState = findMapSnapshot(m_gameSession.indoorSceneStates(), *pMap);
+                        pState != nullptr && pState->eventRuntimeState)
+                        return editWorldMapNote(m_pMapSceneRuntime->party(), *pState->eventRuntimeState, pMap->fileName, edit, error);
+                }
+                error = "Visit this map before adding notes.";
+                return false;
+            }} : AtlasScreen::NoteWriter{}, m_gameDataLoader.activeRulesetRoot());
+        m_screenManager.setActiveScreen(std::move(screen));
+        return true;
+    }
+    catch (const std::exception &error)
+    {
+        std::cerr << "Atlas package could not be loaded: " << error.what() << '\n';
+        return false;
+    }
+}
+#endif
+
 void GameApplication::openSaveGameScreen()
 {
     if (m_pAssetFileSystem == nullptr || m_pMapSceneRuntime == nullptr)
@@ -17055,6 +17270,19 @@ void GameApplication::renderFrame(int width, int height, float mouseWheelDelta, 
         {
             m_gameInputSystem.resetRelativeMouseMotion();
         }
+
+#ifdef OPENYAMM_WITH_ATLAS
+        // The journal's Atlas button asked for the screen this frame.
+        if (m_gameSession.gameplayScreenRuntime().interactionState().interactiveAtlasRequested)
+        {
+            m_gameSession.gameplayScreenRuntime().interactionState().interactiveAtlasRequested = false;
+            if (!openAtlasScreen(true))
+            {
+                m_gameSession.gameplayScreenRuntime().setStatusBarEvent(
+                    Engine::tr("Could not open the Interactive Atlas."));
+            }
+        }
+#endif
 
         if (m_gameSession.gameplayScreenRuntime().menuScreenState().active)
         {

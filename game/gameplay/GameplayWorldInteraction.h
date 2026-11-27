@@ -147,6 +147,15 @@ struct GameplayEventTargetHit
     bx::Vec3 hitPoint = {0.0f, 0.0f, 0.0f};
     float distance = 0.0f;
     bool hintOnlyEvent = false;
+    // Whether two hits name the same thing: identity of the target and the event it resolves to, without
+    // the incidental fields (hit point, distance) that differ every frame the crosshair rests on it.
+    bool isSameTarget(const GameplayEventTargetHit &other) const
+    {
+        return targetKind == other.targetKind && targetIndex == other.targetIndex
+            && secondaryIndex == other.secondaryIndex && sourceEntityIndex == other.sourceEntityIndex
+            && eventIdPrimary == other.eventIdPrimary && eventIdSecondary == other.eventIdSecondary
+            && triggeredEventId == other.triggeredEventId && specialTrigger == other.specialTrigger;
+    }
 };
 
 struct GameplayObjectTargetHit

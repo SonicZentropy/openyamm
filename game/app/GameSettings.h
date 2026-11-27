@@ -569,6 +569,9 @@ struct GameSettings
     bool contextActionPopup = true;
 #else
     bool contextActionPopup = false;
+    // The Interactive Atlas entry in the main menu (and the in-game key that opens it). Off by default:
+    // the Atlas reads the whole world's knowledge, which only a build with it compiled in can do.
+    bool interactiveAtlas = false;
 #endif
     SettingsFileState fileState;
 

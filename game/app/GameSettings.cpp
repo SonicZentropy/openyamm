@@ -1157,6 +1157,11 @@ std::optional<GameSettings> parseGameSettingsDocument(const IniDocument &documen
     {
         bool parsed = settings.contextActionPopup;
 
+    if (const std::optional<std::string> value = getIniValue(document, "gameplay", "interactive_atlas"))
+    {
+        settings.interactiveAtlas = *value == "1" || *value == "true";
+    }
+
         if (parseBoolValue(*value, parsed))
         {
             settings.contextActionPopup = parsed;
@@ -2843,6 +2848,7 @@ std::vector<SettingsEntry> serializeGameSettings(const GameSettings &settings)
     serializer.add("shop_list_view", boolValue(settings.shopListView));
     serializer.add("loot_sparkle", boolValue(settings.lootSparkle));
     serializer.add("context_action_popup", boolValue(settings.contextActionPopup));
+    serializer.add("interactive_atlas", boolValue(settings.interactiveAtlas));
     serializer.add("rarity_glow", settings.rarityGlow);
     serializer.add("craft_preview", settings.craftPreview);
     serializer.add("follower_panel", boolValue(settings.followerPanel));

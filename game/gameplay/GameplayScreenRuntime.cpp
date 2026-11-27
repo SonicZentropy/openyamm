@@ -4050,6 +4050,10 @@ void GameplayScreenRuntime::resetOverlayInteractionState(bool hasFollowers)
 {
     interactionState() = {};
     interactionState().followerPanelOpen = hasFollowers && settingsSnapshot().followerPanel;
+#ifdef OPENYAMM_WITH_ATLAS
+    // The Atlas is offered only when the player turned it on; the frame reset above would otherwise clear it.
+    interactionState().interactiveAtlasAvailable = settingsSnapshot().interactiveAtlas;
+#endif
 }
 
 void GameplayScreenRuntime::toggleFollowerPanel()
