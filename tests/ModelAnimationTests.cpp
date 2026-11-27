@@ -4,6 +4,7 @@
 #include "engine/ImageMipmaps.h"
 #include "engine/models/GltfModelLoader.h"
 #include "engine/models/ModelInstance.h"
+#include "game/fx/ActorModelAim.h"
 #include "game/gameplay/ActorModelPresentation.h"
 #include "game/gameplay/GameplayActorAiTypes.h"
 
@@ -837,6 +838,65 @@ TEST_CASE("ModelAnimation recycled instances drop the previous model's node rota
     REQUIRE(instances.nodeMatrix(replacement, "child") != nullptr);
     CHECK((*instances.nodeMatrix(replacement, "child"))[12] == doctest::Approx(1.0f));
     CHECK((*instances.nodeMatrix(replacement, "child"))[13] == doctest::Approx(0.0f));
+}
+
+TEST_CASE("ModelAnimation a turret traverses behind its planted base and its pitched muzzle recoils along the shot")
+{
+    using namespace OpenYAMM::Engine;
+    using OpenYAMM::Game::actorModelAimRotations;
+    auto asset = std::make_shared<ModelAsset>();
+    const std::array<const char *, 5> names = {"Base", "Head", "Barrel", "Recoil", "Muzzle"};
+    for (uint32_t i = 0; i < names.size(); ++i)
+    {
+        ModelNode &node = asset->nodes.emplace_back();
+        node.name = names[i];
+        node.parentIndex = static_cast<int>(i) - 1;
+        if (i > 0)
+        {
+            asset->nodes[i - 1].childIndices = {i};
+        }
+        if (i == 1)
+            node.transform.translation = {0, 1, 0};
+        if (i == 4)
+            node.transform.translation = {0, 0, 1};
+        node.matrix = composeModelTransform(node.transform);
+        asset->hierarchyOrder.push_back(i);
+    }
+    ModelAnimationChannel recoil;
+    recoil.nodeIndex = 3;
+    recoil.target = ModelAnimationTarget::Translation;
+    recoil.times = {0, 1};
+    recoil.values = {{0, 0, 0, 0}, {0, 0, -0.07f, 0}};
+    asset->clips.push_back({"Attack", 1, {recoil}});
+    ModelInstanceSystem instances;
+    const auto actor = instances.create(asset);
+    constexpr float Degree = std::numbers::pi_v<float> / 180.0f;
+    constexpr float BaseYaw = 37 * Degree;
+    const ModelTransform placement = gltfModelPlacement({20, 48, 15}, BaseYaw - 90 * Degree, 100);
+    REQUIRE(instances.sample(actor, 0, 0, placement));
+    const ModelMatrix base = *instances.nodeMatrix(actor, 0);
+    const std::array<uint32_t, 1> barrel{2};
+    for (const float heading : {-139 * Degree, 90 * Degree, 217 * Degree})
+    {
+        for (const float pitch : {-25 * Degree, 0.0f, 30 * Degree})
+        {
+            CAPTURE(heading);
+            CAPTURE(pitch);
+            REQUIRE(instances.setNodeRotations(actor, actorModelAimRotations(1, heading - BaseYaw, barrel, heading, 0, pitch)));
+            for (const float time : {0.0f, 1.0f})
+            {
+                REQUIRE(instances.sample(actor, 0, time, placement));
+                CHECK(*instances.nodeMatrix(actor, 0) == base);
+                const auto &joint = *instances.nodeMatrix(actor, 2);
+                const auto &muzzle = *instances.nodeMatrix(actor, 4);
+                const float distance = 100.0f - 7.0f * time;
+                CHECK(muzzle[12] - joint[12] == doctest::Approx(distance * std::cos(pitch) * std::cos(heading)).epsilon(0.0001));
+                CHECK(muzzle[13] - joint[13] == doctest::Approx(distance * std::cos(pitch) * std::sin(heading)).epsilon(0.0001));
+                CHECK(muzzle[14] - joint[14] == doctest::Approx(distance * std::sin(pitch)).epsilon(0.0001));
+            }
+        }
+    }
+    CHECK(actorModelAimRotations(std::nullopt, 1, barrel, 0, 0, 0).empty());
 }
 
 TEST_CASE("ModelAnimation stand-in minimum size changes the stand-in revision and resets with the slot")
@@ -1770,6 +1830,54 @@ TEST_CASE("ModelAnimation loader reads the cooked burn order per vertex")
     const ModelLoadResult rejected = GltfModelLoader().load(assets, "engine/models/fixture.gltf");
     CHECK_FALSE(rejected);
     CHECK_MESSAGE(rejected.error.find("_BURN_ORDER") != std::string::npos, rejected.error);
+    assets.shutdown();
+    std::filesystem::remove_all(root);
+}
+
+TEST_CASE("ModelAnimation loader reads optional world-scale surface detail and rejects invalid sampling")
+{
+    using namespace OpenYAMM::Engine;
+    const std::filesystem::path root = makeTemporaryRoot();
+    writeFile(root / "assets_dev/engine/models/fixture.bin", fixtureBuffer());
+    writeFile(root / "assets_dev/engine/models/grain.png", std::string("\x89PNG\r\n\x1a\n", 8));
+    AssetFileSystem assets;
+    REQUIRE(assets.initialize(root, root / "assets_dev", AssetScaleTier::X1));
+    const auto load = [&](const std::string &detail, int wrapS = 10497, int minFilter = 9987)
+    {
+        std::string json = fixtureGltf();
+        json.insert(json.find("\"animations\""), "\"images\":[{\"uri\":\"grain.png\"}],"
+            "\"samplers\":[{\"wrapS\":" + std::to_string(wrapS) + ",\"minFilter\":" + std::to_string(minFilter)
+            + "}],\"textures\":[{\"source\":0,\"sampler\":0}],");
+        if (!detail.empty())
+        {
+            json.insert(json.find("\"pbrMetallicRoughness\""), "\"extras\":{\"openyamm_surface_detail\":" + detail + "},");
+        }
+        writeFile(root / "assets_dev/engine/models/fixture.gltf", json);
+        return GltfModelLoader().load(assets, "engine/models/fixture.gltf");
+    };
+    const ModelLoadResult plain = load("");
+    REQUIRE_MESSAGE(plain, plain.error);
+    CHECK_EQ(plain.asset->materials[0].detailImageIndex, -1);
+
+    const std::string detail = R"({"index":0,"tile_world_units":144,"strength":0.75})";
+    const ModelLoadResult selected = load(detail);
+    REQUIRE_MESSAGE(selected, selected.error);
+    CHECK_EQ(selected.asset->materials[0].detailImageIndex, 0);
+    CHECK_EQ(selected.asset->materials[0].detailTileWorldUnits, 144.0f);
+    CHECK_EQ(selected.asset->materials[0].detailStrength, 0.75f);
+    const ModelLoadResult defaultStrength = load(R"({"index":0,"tile_world_units":144})");
+    REQUIRE(defaultStrength);
+    CHECK_EQ(defaultStrength.asset->materials[0].detailStrength, 1.0f);
+    for (const char *bad : {R"({"index":1,"tile_world_units":144})", R"({"index":0,"tile_world_units":0})",
+             R"({"index":0,"tile_world_units":144,"strength":1.1})",
+             R"({"index":0,"tile_world_units":144,"strength":"strong"})"})
+    {
+        const ModelLoadResult invalid = load(bad);
+        CHECK_FALSE(invalid);
+        CHECK_MESSAGE(invalid.error.find("surface detail") != std::string::npos, invalid.error);
+    }
+    CHECK_FALSE(load(detail, 33071));
+    CHECK_FALSE(load(detail, 10497, 9729));
     assets.shutdown();
     std::filesystem::remove_all(root);
 }

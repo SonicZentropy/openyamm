@@ -3583,7 +3583,9 @@ bool runSetRuleset(
 // party), for combat scenarios on maps whose actors are friendly. tier (default physical): what the hit is to an energy
 // shield, physical, classic_blaster, kreegan_energy or spell. `all: true` instead of `actor_index` hits every living
 // actor, again until none lives (monsters summoned meanwhile count), for clearing a whole map; `spare: N` leaves the
-// first N actors it would hit alone, for a map left almost cleared. expect: refused passes when the hit does nothing.
+// first N actors it would hit alone, for a map left almost cleared; with `monster_ids: [...]` or `name` it hits only
+// those actors (a map's placed pods or a boss found by row or name, whatever their index). expect: refused passes when
+// the hit does nothing.
 bool runDamageActor(
     ScenarioExecutionContext &context,
     const ScenarioStep &step,
@@ -3625,6 +3627,36 @@ bool runDamageActor(
         constexpr int MaximumPasses = 10;
         bool anyHit = true;
         const size_t firstActorIndex = step.payload["spare"].as<size_t>(0);
+        // monster_ids: [...] and name: only the actors of those monster rows or with that name (a map's placed
+        // actors whatever their index, which a rebuilt map may change).
+        std::vector<int> monsterIds;
+        if (const YAML::Node idsNode = step.payload["monster_ids"]; idsNode && idsNode.IsSequence())
+        {
+            for (const YAML::Node &idNode : idsNode)
+            {
+                monsterIds.push_back(idNode.as<int>());
+            }
+        }
+        const std::string name = step.payload["name"].as<std::string>("");
+        const auto selected = [&context, &monsterIds, &name](size_t actorIndex)
+        {
+            if (monsterIds.empty() && name.empty())
+            {
+                return true;
+            }
+            GameplayActorInspectState inspectState = {};
+            GameplayRuntimeActorState runtimeState = {};
+            bool hasRuntimeState = false;
+            std::string failure;
+            if (!context.runtimeDriver->actorInspectState(actorIndex, inspectState, runtimeState, hasRuntimeState,
+                    failure))
+            {
+                return false;
+            }
+            return (monsterIds.empty() || std::find(monsterIds.begin(), monsterIds.end(),
+                        int(inspectState.monsterId)) != monsterIds.end())
+                && (name.empty() || inspectState.displayName == name);
+        };
 
         for (int pass = 0; pass < MaximumPasses && anyHit; ++pass)
         {
@@ -3633,6 +3665,10 @@ bool runDamageActor(
             for (size_t actorIndex = firstActorIndex; actorIndex < context.runtimeDriver->mapActorCount();
                  ++actorIndex)
             {
+                if (!selected(actorIndex))
+                {
+                    continue;
+                }
                 std::string ignored;
                 anyHit = context.runtimeDriver->damageActor(
                              actorIndex, step.payload["amount"].as<int>(1), *shieldTier, ignored)
@@ -4480,6 +4516,14 @@ int scenarioPlayWait(lua_State *pLuaState)
     return 0;
 }
 
+int scenarioPlayHudClick(lua_State *pLuaState)
+{
+    const float x = float(luaL_checknumber(pLuaState, 1));
+    const float y = float(luaL_checknumber(pLuaState, 2));
+    scenarioPlayContext(pLuaState).pContext->runtimeDriver->clickHud(x, y);
+    return 0;
+}
+
 int scenarioPlayStatus(lua_State *pLuaState)
 {
     ScenarioPlayContext &play = scenarioPlayContext(pLuaState);
@@ -4503,14 +4547,16 @@ int scenarioPlayJournalQuest(lua_State *pLuaState)
     ScenarioPlayContext &play = scenarioPlayContext(pLuaState);
     const Party *pParty = play.pContext->runtimeDriver->party();
     const uint32_t qbitId = uint32_t(luaL_checkinteger(pLuaState, 1));
-    const JournalQuestTable &table = play.pContext->gameDataLoader.getJournalQuestTable();
-
-    for (const JournalQuestEntry &entry : table.entries())
+    const JournalQuestTable *pTable = pParty != nullptr ? pParty->journalQuestTable() : nullptr;
+    if (pTable != nullptr)
     {
-        if (pParty != nullptr && entry.qbitId == qbitId && table.isVisible(entry, *pParty))
+        for (const JournalQuestEntry &entry : pTable->entries())
         {
-            lua_pushstring(pLuaState, entry.text.c_str());
-            return 1;
+            if (entry.qbitId == qbitId && pTable->isVisible(entry, *pParty))
+            {
+                lua_pushstring(pLuaState, entry.text.c_str());
+                return 1;
+            }
         }
     }
 
@@ -4917,7 +4963,7 @@ bool runPlayLua(
     luaL_requiref(pLuaState, LUA_TABLIBNAME, luaopen_table, 1);
     luaL_requiref(pLuaState, LUA_MATHLIBNAME, luaopen_math, 1);
     lua_settop(pLuaState, 0);
-    const std::array<std::pair<const char *, lua_CFunction>, 29> functions = {{
+    const std::array<std::pair<const char *, lua_CFunction>, 30> functions = {{
         {"clear_hostiles", scenarioPlayClearHostiles}, {"party", scenarioPlayParty}, {"held", scenarioPlayHeld},
         {"hover", scenarioPlayHover},
         {"stow", scenarioPlayStow}, {"conditions", scenarioPlayConditions},
@@ -4925,7 +4971,8 @@ bool runPlayLua(
         {"classes", scenarioPlayClasses}, {"experience", scenarioPlayExperience}, {"gold", scenarioPlayGold},
         {"remember", scenarioPlayRemember}, {"recall", scenarioPlayRecall},
         {"discard", scenarioPlayDiscard}, {"door_state", scenarioPlayDoorState},
-        {"click", scenarioPlayClick}, {"wait", scenarioPlayWait}, {"status", scenarioPlayStatus},
+        {"click", scenarioPlayClick}, {"hud_click", scenarioPlayHudClick}, {"wait", scenarioPlayWait},
+        {"status", scenarioPlayStatus},
         {"qbit", scenarioPlayQBit}, {"journal_quest", scenarioPlayJournalQuest}, {"has_item", scenarioPlayHasItem},
         {"mapvar", scenarioPlayMapVar},
         {"ground_items", scenarioPlayGroundItems},
@@ -5337,6 +5384,61 @@ bool runEquipItem(
     }
 
     syncContextFromRuntime(context);
+    return true;
+}
+
+// fit_implant: {item_id, member_index, socket, expect}: fits a carried implant into the member's socket (cranial ...
+// neural); expect is fitted (the default), not_implant, wrong_socket or socket_closed.
+bool runFitImplant(
+    ScenarioExecutionContext &context,
+    const ScenarioStep &step,
+    std::vector<std::string> &failures)
+{
+    if (!payloadIsMap(step, failures) || !ensureRuntimeDriver(context, failures))
+    {
+        return false;
+    }
+
+    const std::optional<ImplantSocket> socket = parseImplantSocket(step.payload["socket"].as<std::string>(""));
+    const std::string expect = step.payload["expect"].as<std::string>("fitted");
+    static constexpr std::array<std::pair<const char *, Party::ImplantFitResult>, 4> Results = {{
+        {"fitted", Party::ImplantFitResult::Fitted}, {"not_implant", Party::ImplantFitResult::NotImplant},
+        {"wrong_socket", Party::ImplantFitResult::WrongSocket},
+        {"socket_closed", Party::ImplantFitResult::SocketClosed},
+    }};
+    const auto expected = std::find_if(Results.begin(), Results.end(),
+        [&expect](const std::pair<const char *, Party::ImplantFitResult> &entry) { return expect == entry.first; });
+
+    if (!socket || expected == Results.end())
+    {
+        failures.push_back(stepLocation(step) + ": fit_implant needs a socket (cranial ... neural) and a known expect");
+        return false;
+    }
+
+    seedRuntimeDriverFromContext(context);
+    Party::ImplantFitResult fitResult = Party::ImplantFitResult::NotImplant;
+    std::string failure;
+
+    if (!context.runtimeDriver->fitCarriedImplant(step.payload["member_index"].as<size_t>(0),
+            step.payload["item_id"].as<uint32_t>(0), *socket, fitResult, failure))
+    {
+        failures.push_back(stepLocation(step) + ": " + failure);
+        return false;
+    }
+
+    syncContextFromRuntime(context);
+
+    if (fitResult != expected->second)
+    {
+        const auto actual = std::find_if(Results.begin(), Results.end(),
+            [fitResult](const std::pair<const char *, Party::ImplantFitResult> &entry)
+            {
+                return entry.second == fitResult;
+            });
+        failures.push_back(stepLocation(step) + ": fit_implant expected " + expect + ", got " + actual->first);
+        return false;
+    }
+
     return true;
 }
 
@@ -5897,7 +5999,8 @@ bool runExecuteEvent(
 }
 
 // lua_event: {source}: the scenario's own Lua run as an event of the current map, with the map's event support and
-// world (evt.SummonMonstersById, evt.SetActorTarget ...); a Lua error fails the step.
+// world (evt.SummonMonstersById, evt.SetActorTarget ...); a Lua error fails the step. world_common: true also loads the
+// map's world's events/common scripts first (a world's helpers, such as Hesper's hesper_common.lua).
 bool runLuaEvent(
     ScenarioExecutionContext &context,
     const ScenarioStep &step,
@@ -5918,7 +6021,8 @@ bool runLuaEvent(
     std::string failure;
 
     if (!context.runtimeDriver->runLuaEvent(
-            step.payload["source"].as<std::string>(), PlayerId(step.payload["player"].as<int>(LocalPlayer)), failure))
+            step.payload["source"].as<std::string>(), PlayerId(step.payload["player"].as<int>(LocalPlayer)),
+            step.payload["world_common"].as<bool>(false), failure))
     {
         failures.push_back(stepLocation(step) + ": " + failure);
         return false;
@@ -6032,8 +6136,43 @@ bool runFrenzyActor(
     return true;
 }
 
-// assert charges: {started, hits, misses, frenzies, min_started, min_hits, min_misses, min_frenzies}: the map's charges
-// and frenzies so far (exact or at least).
+// detonate_actor: {actor_index}: the actor starts its detonation's charge now (fails without the detonate modifier).
+bool runDetonateActor(
+    ScenarioExecutionContext &context,
+    const ScenarioStep &step,
+    std::vector<std::string> &failures)
+{
+    if (!payloadIsMap(step, failures))
+    {
+        return false;
+    }
+
+    if (!step.payload["actor_index"] || !step.payload["actor_index"].IsScalar())
+    {
+        failures.push_back(stepLocation(step) + ": detonate_actor requires scalar field 'actor_index'");
+        return false;
+    }
+
+    if (!ensureRuntimeDriver(context, failures))
+    {
+        return false;
+    }
+
+    seedRuntimeDriverFromContext(context);
+    std::string failure;
+
+    if (!context.runtimeDriver->detonateActor(scenarioActorIndex(context, step.payload["actor_index"]), failure))
+    {
+        failures.push_back(stepLocation(step) + ": " + failure);
+        return false;
+    }
+
+    syncContextFromRuntime(context);
+    return true;
+}
+
+// assert charges: {started, hits, misses, frenzies, detonations, blasts, cancels and min_ of each}: the map's charges,
+// frenzies and detonations (charges started, blasts, charges cancelled) so far (exact or at least).
 // combat_log: {min_entries, dealt_min, taken_min, with_stages_min, loot_min, critical_min}: the combat log's entries
 // so far (loot: the loot filter's "Filtered: ... -> N gold" lines; critical: the party's critical hits).
 bool assertCombatLog(
@@ -6152,7 +6291,8 @@ bool assertCharges(
 
     scenarioLog(context, ScenarioLogColor::Cyan, "CHARGES started=" + std::to_string(counts->started) + " hits="
         + std::to_string(counts->hits) + " misses=" + std::to_string(counts->misses) + " frenzies="
-        + std::to_string(counts->frenzies));
+        + std::to_string(counts->frenzies) + " detonations=" + std::to_string(counts->detonations) + " blasts="
+        + std::to_string(counts->blasts) + " cancels=" + std::to_string(counts->cancels));
     bool success = true;
     const auto check = [&](const char *pName, uint32_t actual, bool atLeast)
     {
@@ -6171,6 +6311,12 @@ bool assertCharges(
     check("min_misses", counts->misses, true);
     check("frenzies", counts->frenzies, false);
     check("min_frenzies", counts->frenzies, true);
+    check("detonations", counts->detonations, false);
+    check("blasts", counts->blasts, false);
+    check("cancels", counts->cancels, false);
+    check("min_detonations", counts->detonations, true);
+    check("min_blasts", counts->blasts, true);
+    check("min_cancels", counts->cancels, true);
     return success;
 }
 
@@ -6625,6 +6771,41 @@ bool assertPartyFood(
     return true;
 }
 
+// assert music_track: N: the map plays track N for the party where it stands (world.yml musicAreas, else the map's
+// own track; battle music aside). Read from the same rule the game's frame applies, when asked.
+bool assertMusicTrack(
+    ScenarioExecutionContext &context,
+    const ScenarioStep &step,
+    std::vector<std::string> &failures)
+{
+    const YAML::Node node = step.payload["music_track"];
+
+    if (!node)
+    {
+        return true;
+    }
+
+    if (!node.IsScalar() || !context.runtimeDriver)
+    {
+        failures.push_back(stepLocation(step) + ": music_track assertion requires a track number and a running map");
+        return false;
+    }
+
+    const int expected = node.as<int>();
+    const int actual = std::as_const(*context.runtimeDriver).musicTrack();
+    scenarioLogAssert(
+        context, step, "music_track", std::to_string(expected), std::to_string(actual), actual == expected);
+
+    if (actual != expected)
+    {
+        failures.push_back(stepLocation(step) + ": music track " + std::to_string(actual) + ", expected "
+            + std::to_string(expected));
+        return false;
+    }
+
+    return true;
+}
+
 // assert game_hour: N: the clock shows hour N (0-23) of the current day.
 bool assertGameHour(
     ScenarioExecutionContext &context,
@@ -6870,6 +7051,43 @@ bool assertQuickItemPopup(
     if (!success)
     {
         failures.push_back(stepLocation(step) + ": quick item popup is " + actual);
+    }
+
+    return success;
+}
+
+// assert implants_shown: {member_index, value}: whether the character screen offers the member Hesper's implants
+// button and overlay (Character::showsImplantSockets, which the renderer and the input both read; false while no world
+// provides implants).
+bool assertImplantsShown(
+    ScenarioExecutionContext &context,
+    const ScenarioStep &step,
+    std::vector<std::string> &failures)
+{
+    const YAML::Node node = step.payload["implants_shown"];
+
+    if (!node)
+    {
+        return true;
+    }
+
+    if (!node.IsMap() || !ensureRuntimeDriver(context, failures))
+    {
+        failures.push_back(stepLocation(step) + ": implants_shown assertion requires a mapping");
+        return false;
+    }
+
+    seedRuntimeDriverFromContext(context);
+    const Party *pParty = context.runtimeDriver->party();
+    const Character *pMember = pParty != nullptr ? pParty->member(node["member_index"].as<size_t>(0)) : nullptr;
+    const bool actual = pMember != nullptr && pMember->showsImplantSockets();
+    const bool expected = node["value"].as<bool>(false);
+    const bool success = pMember != nullptr && actual == expected;
+    scenarioLogAssert(context, step, "implants_shown", expected ? "true" : "false", actual ? "true" : "false", success);
+
+    if (!success)
+    {
+        failures.push_back(stepLocation(step) + ": implants shown is " + (actual ? "true" : "false"));
     }
 
     return success;
@@ -11086,6 +11304,16 @@ bool assertActorVisible(
             && success;
     }
 
+    // Indoors, the room the monster is drawn by is (true) or is not (false) the room its place lies in.
+    if (actorNode["room_matches_place"])
+    {
+        const IGameplayWorldRuntime *pWorldRuntime = std::as_const(*context.runtimeDriver).worldRuntime();
+        success = pWorldRuntime != nullptr
+            && checkRuntimeField(
+                "room_matches_place", boolText(pWorldRuntime->actorRoomMatchesPlace(actorIndex)))
+            && success;
+    }
+
     if (actorNode["shield_raised"])
     {
         success = hasRuntimeState && runtimeState.shield.present
@@ -12419,6 +12647,30 @@ bool assertRuntimeEventVariable(
     return success;
 }
 
+bool assertDecorationClip(ScenarioExecutionContext &context, const ScenarioStep &step,
+    std::vector<std::string> &failures)
+{
+    const YAML::Node node = step.payload["decoration_clip"];
+    if (!node)
+    {
+        return true;
+    }
+    const EventRuntimeState *pState = context.runtimeDriver ? context.runtimeDriver->eventRuntimeState() : nullptr;
+    if (pState == nullptr || !node.IsMap() || !node["key"].IsScalar() || !node["name"].IsScalar())
+    {
+        failures.push_back(stepLocation(step) + ": decoration_clip needs {key, name} and an active runtime");
+        return false;
+    }
+    const uint32_t key = node["key"].as<uint32_t>();
+    const auto found = pState->decorationClips.find(key);
+    if (found == pState->decorationClips.end())
+    {
+        failures.push_back(stepLocation(step) + ": decoration " + std::to_string(key) + " has no active clip");
+        return false;
+    }
+    return appendStringMismatch(step, "decoration_clip", "name", found->second.clip, node, failures);
+}
+
 bool runAssert(
     ScenarioExecutionContext &context,
     const ScenarioStep &step,
@@ -12476,13 +12728,16 @@ bool runAssert(
     success = assertPartyFood(context, step, failures) && success;
     success = assertWater(context, step, failures) && success;
     success = assertGameHour(context, step, failures) && success;
+    success = assertMusicTrack(context, step, failures) && success;
     success = assertJournalMapNote(context, step, failures) && success;
     success = assertAutonote(context, step, failures) && success;
     success = assertTeacherLedger(context, step, failures) && success;
     success = assertQuickItemRing(context, step, failures) && success;
     success = assertQuickItemPopup(context, step, failures) && success;
+    success = assertImplantsShown(context, step, failures) && success;
     success = assertDimensionDoor(context, step, failures) && success;
     success = assertLight(context, step, failures) && success;
+    success = assertDecorationClip(context, step, failures) && success;
     success = assertScriptedFog(context, step, failures) && success;
     success = assertCharges(context, step, failures) && success;
     success = assertCombatLog(context, step, failures) && success;
@@ -13150,6 +13405,9 @@ ScenarioRunResult ScenarioRunner::run(
         case ScenarioStepKind::EquipItem:
             stepSuccess = runEquipItem(context, step, result.failures);
             break;
+        case ScenarioStepKind::FitImplant:
+            stepSuccess = runFitImplant(context, step, result.failures);
+            break;
         case ScenarioStepKind::TurnBasedTurns:
             stepSuccess = runTurnBasedTurns(context, step, result.failures);
             break;
@@ -13197,6 +13455,9 @@ ScenarioRunResult ScenarioRunner::run(
             break;
         case ScenarioStepKind::FrenzyActor:
             stepSuccess = runFrenzyActor(context, step, result.failures);
+            break;
+        case ScenarioStepKind::DetonateActor:
+            stepSuccess = runDetonateActor(context, step, result.failures);
             break;
         case ScenarioStepKind::AiArena:
             stepSuccess = runAiArena(context, step, result.failures);

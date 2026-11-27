@@ -31,6 +31,7 @@
 #include "game/pathfinding/PathPlanner.h"
 #include "game/scene/IndoorSceneRuntime.h"
 #include "game/scene/OutdoorSceneRuntime.h"
+#include "game/data/MapScriptSources.h"
 #include "game/tables/MapStats.h"
 
 #include <SDL3/SDL.h>
@@ -286,6 +287,11 @@ struct ScenarioGameApplicationAccess
         return application.m_pMapSceneRuntime.get();
     }
 
+    static int musicTrackAt(const GameApplication &application, float x, float y)
+    {
+        return application.musicTrackAt(x, y);
+    }
+
     static bool runConsoleLine(GameApplication &application, const std::string &line, std::string &output)
     {
         application.registerDebugConsoleCommands();
@@ -519,6 +525,7 @@ bool pendingMapMoveStaysOnMap(const EventRuntimeState::PendingMapMove &move, con
 GameplayInputFrame buildMovementInputFrame(const ScenarioMovementCommand &command)
 {
     GameplayInputFrame input = {};
+    input.refreshWorldHover = false;
     input.screenWidth = ScenarioViewWidth;
     input.screenHeight = ScenarioViewHeight;
     input.pointerX = ScenarioViewWidth * 0.5f;
@@ -2542,6 +2549,20 @@ bool ScenarioRuntimeDriver::chargeActor(size_t actorIndex, std::string &failure)
     return true;
 }
 
+bool ScenarioRuntimeDriver::detonateActor(size_t actorIndex, std::string &failure)
+{
+    IGameplayWorldRuntime *pWorldRuntime = worldRuntime();
+
+    if (pWorldRuntime == nullptr || actorIndex >= pWorldRuntime->mapActorCount()
+        || !pWorldRuntime->detonateActor(actorIndex))
+    {
+        failure = "detonate_actor: actor " + std::to_string(actorIndex) + " did not start a detonation";
+        return false;
+    }
+
+    return true;
+}
+
 bool ScenarioRuntimeDriver::frenzyActor(size_t actorIndex, std::string &failure)
 {
     IGameplayWorldRuntime *pWorldRuntime = worldRuntime();
@@ -3274,6 +3295,21 @@ MawRules *ScenarioRuntimeDriver::mawRules()
     return ScenarioGameApplicationAccess::gameSession(m_application).mawRules();
 }
 
+void ScenarioRuntimeDriver::clickHud(float x, float y)
+{
+    GameSession &session = ScenarioGameApplicationAccess::gameSession(m_application);
+    GameplayInputFrame input = {};
+    input.screenWidth = ScenarioViewWidth;
+    input.screenHeight = ScenarioViewHeight;
+    input.pointerX = x;
+    input.pointerY = y;
+    input.leftMouseButton = {true, true, false};
+    session.updateGameplay(input, RuntimeStepSeconds, false);
+    input.leftMouseButton = {false, false, true};
+    session.updateGameplay(input, RuntimeStepSeconds, false);
+    session.bindCurrentGameplayInputFrame(nullptr);
+}
+
 bool ScenarioRuntimeDriver::runConsoleLine(const std::string &line, std::string &output, std::string &failure)
 {
     if (!ScenarioGameApplicationAccess::runConsoleLine(m_application, line, output))
@@ -3519,6 +3555,57 @@ bool ScenarioRuntimeDriver::equipCarriedItem(
         InventoryBags::placeInBag(
             *pParty, found->memberIndex, found->bag, bagCount, item, found->gridX, found->gridY, replaced);
         failure = "equip_item: member " + std::to_string(memberIndex) + " cannot wear item " + std::to_string(itemId);
+        return false;
+    }
+
+    return true;
+}
+
+bool ScenarioRuntimeDriver::fitCarriedImplant(
+    size_t memberIndex,
+    uint32_t itemId,
+    ImplantSocket socket,
+    Party::ImplantFitResult &result,
+    std::string &failure)
+{
+    Party *pParty = party();
+
+    if (pParty == nullptr || pParty->member(memberIndex) == nullptr)
+    {
+        failure = "fit_implant needs a party member " + std::to_string(memberIndex);
+        return false;
+    }
+
+    std::optional<BagItemRef> found = findCarriedItem(*pParty, memberIndex, itemId);
+
+    for (size_t carrier = 0; !found && carrier < pParty->memberCount(); ++carrier)
+    {
+        found = findCarriedItem(*pParty, carrier, itemId);
+    }
+
+    InventoryItem item;
+    const int bagCount = pParty->rules().items.bagCount(*pParty);
+
+    if (!found
+        || !InventoryBags::takeFromBag(*pParty, found->memberIndex, found->bag, bagCount, found->gridX, found->gridY,
+            item))
+    {
+        failure = "fit_implant: no member carries item " + std::to_string(itemId);
+        return false;
+    }
+
+    std::optional<InventoryItem> replaced;
+    result = pParty->fitImplant(memberIndex, socket, item, replaced);
+    std::optional<InventoryItem> displaced;
+
+    if (result != Party::ImplantFitResult::Fitted)
+    {
+        InventoryBags::placeInBag(
+            *pParty, found->memberIndex, found->bag, bagCount, item, found->gridX, found->gridY, displaced);
+    }
+    else if (replaced && !pParty->tryAutoPlaceItemInMemberInventory(found->memberIndex, *replaced))
+    {
+        failure = "fit_implant: no room for the replaced implant";
         return false;
     }
 
@@ -4236,7 +4323,8 @@ bool ScenarioRuntimeDriver::healAtTemple(
     return true;
 }
 
-bool ScenarioRuntimeDriver::runLuaEvent(const std::string &source, PlayerId player, std::string &failure)
+bool ScenarioRuntimeDriver::runLuaEvent(
+    const std::string &source, PlayerId player, bool worldCommon, std::string &failure)
 {
     IMapSceneRuntime *pSceneRuntime = ScenarioGameApplicationAccess::mapSceneRuntime(m_application);
     EventRuntimeState *pEventRuntimeState = eventRuntimeState();
@@ -4251,8 +4339,27 @@ bool ScenarioRuntimeDriver::runLuaEvent(const std::string &source, PlayerId play
     constexpr uint16_t ScenarioLuaEventId = 65535;
     const std::optional<std::string> support =
         m_pAssetFileSystem->readTextFile("scripts/common/event_support.lua");
-    const std::string text = support.value_or("") + "\n\nRegisterGlobalEvent(" + std::to_string(ScenarioLuaEventId)
-        + ", \"scenario\", function()\n" + source + "\nend)\n";
+    std::string common;
+
+    if (worldCommon)
+    {
+        const MapStatsEntry *pMap =
+            ScenarioGameApplicationAccess::gameDataLoader(m_application).getMapStats().findByFileName(
+                pEventRuntimeState->mapFileName);
+
+        if (pMap == nullptr || pMap->worldId.empty())
+        {
+            failure = "lua_event world_common: the current map has no world";
+            return false;
+        }
+
+        std::string resolvedPath;
+        common = readExistingTexts(*m_pAssetFileSystem,
+            buildLuaWorldCommonPathCandidates(*m_pAssetFileSystem, pMap->worldId), resolvedPath).value_or("");
+    }
+
+    const std::string text = support.value_or("") + "\n\n" + common + "\n\nRegisterGlobalEvent("
+        + std::to_string(ScenarioLuaEventId) + ", \"scenario\", function()\n" + source + "\nend)\n";
     std::string error;
     const std::optional<ScriptedEventProgram> program =
         ScriptedEventProgram::loadFromLuaText(text, "@scenario_lua_event", ScriptedEventScope::Global, error);
@@ -4664,6 +4771,7 @@ bool ScenarioRuntimeDriver::advanceRuntime(float seconds, std::string &failure, 
     float remaining = seconds;
     GameSession &session = ScenarioGameApplicationAccess::gameSession(m_application);
     GameplayInputFrame input = {};
+    input.refreshWorldHover = false;
     input.screenWidth = ScenarioViewWidth;
     input.screenHeight = ScenarioViewHeight;
     input.pointerX = ScenarioViewWidth * 0.5f;
@@ -5157,5 +5265,12 @@ const IGameplayWorldRuntime *ScenarioRuntimeDriver::worldRuntime() const
     }
 
     return nullptr;
+}
+
+int ScenarioRuntimeDriver::musicTrack() const
+{
+    const IGameplayWorldRuntime *pWorld = worldRuntime();
+    return pWorld != nullptr ? ScenarioGameApplicationAccess::musicTrackAt(m_application, pWorld->partyX(), pWorld->partyY())
+                             : 0;
 }
 }

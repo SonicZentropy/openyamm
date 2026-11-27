@@ -5,6 +5,7 @@
 #include "game/gameplay/GameplayActorService.h"
 #include "game/gameplay/GameplayCombatController.h"
 #include "game/gameplay/TurnBasedCombatRuntime.h"
+#include "game/maps/MapRuntimeRestrictions.h"
 #include "game/mm9/Mm9HirelingTable.h"
 #include "game/party/EventSpellBuffs.h"
 #include "game/party/Party.h"
@@ -596,12 +597,14 @@ TEST_CASE("MAW swords guard by their guard, not by a flat point of Armor Class p
     const ItemDefinition *pElsenrail = gameData.itemTable.get(500);
     REQUIRE(pElsenrail != nullptr);
 
-    // Discord, 2026-11-10: Grandmaster Sword 20 with Elsenrail (guard 34) gives 2 % x 34 x (20 + 10) = 20, not 40.
+    // Discord, 2026-11-10: Grandmaster Sword 20 gives 2 % of the guard per point counting ten more, not a point each.
+    // Elsenrail is a one-handed top-rung sword at the party's level (MAW 03700aea): a fresh game's guard is 8, so
+    // 2 % x 8 x (20 + 10) = 5.
     holder.skills["Sword"] = {"Sword", 20, SkillMastery::Grandmaster};
     std::optional<MawWeaponGuard> guard = mawWeaponGuard(rules, holder, *pElsenrail, ItemRulesetFields{});
     REQUIRE(guard.has_value());
-    CHECK_EQ(guard->guard, 34);
-    CHECK_EQ(guard->armorClass, 20);
+    CHECK_EQ(guard->guard, 8);
+    CHECK_EQ(guard->armorClass, 5);
     CHECK_EQ(guard->resistance, 0);
 
     // Below Master the sword gives none; a weapon of another skill has no guard.
@@ -2015,12 +2018,14 @@ TEST_CASE("MAW missile and spell crits reach the status line: breath's Flame Bla
 
     // A missile's crit rides its impact event to MAW's status line, and only when it hits.
     GameplayCombatController combat;
-    combat.recordPartyProjectileActorImpact(1, 0, 7, 120, 123, true, false, true);
-    combat.recordPartyProjectileActorImpact(1, 0, 7, 120, 123, true, false, false);
-    combat.recordPartyProjectileActorImpact(1, 0, 7, 0, 123, false, false, true);
+    combat.recordPartyProjectileActorImpact(1, 0, 7, 120, CombatDamageType::Fire, 123, true, false, true);
+    combat.recordPartyProjectileActorImpact(1, 0, 7, 120, CombatDamageType::Fire, 123, true, false, false);
+    combat.recordPartyProjectileActorImpact(1, 0, 7, 0, CombatDamageType::Fire, 123, false, false, true);
     const std::vector<GameplayCombatController::CombatEvent> &events = combat.pendingCombatEvents();
     REQUIRE_EQ(events.size(), 3u);
     CHECK(events[0].critical);
+    // The impact keeps its damage kind, which Thorn and Reflecting bosses tell apart.
+    CHECK(events[0].damageType == CombatDamageType::Fire);
     CHECK(GameplayCombatController::formatPartyProjectileActorImpactStatusText("Dragon", "Ogre", events[0],
         &rules.gameRules().combat).find("(CRIT!)") != std::string::npos);
     CHECK(GameplayCombatController::formatPartyProjectileActorImpactStatusText("Dragon", "Ogre", events[1],
@@ -2125,6 +2130,29 @@ TEST_CASE("The spell inspect window's damage range holds every roll that did not
     CHECK_FALSE(rules.gameRules().combat.spellDamagePreview(castOf(sorcerer, *pMassDistortion, SkillMastery::Master)));
 }
 
+TEST_CASE("The spell inspect window shows a warded map's share of the damage, as the cast deals it (D-194)")
+{
+    const OpenYAMM::Tests::RegressionGameData &gameData = OpenYAMM::Tests::regressionGameData();
+    REQUIRE(OpenYAMM::Tests::regressionGameDataLoaded());
+    Party party = OpenYAMM::Tests::makeSpellRegressionParty(gameData);
+    Character &sorcerer = *party.member(3);
+    sorcerer.skills["FireMagic"] = {"FireMagic", 12, SkillMastery::Normal};
+    const uint32_t fireBolt = spellIdValue(SpellId::FireBolt);
+
+    const std::optional<PartySpellSystem::DamagePreview> full =
+        PartySpellSystem::damagePreview(party, sorcerer, gameData.spellTable, fireBolt, 100);
+    const std::optional<PartySpellSystem::DamagePreview> half =
+        PartySpellSystem::damagePreview(party, sorcerer, gameData.spellTable, fireBolt, 50);
+    REQUIRE(full.has_value());
+    REQUIRE(half.has_value());
+    CHECK_EQ(full->hit.minimum, 12);
+    CHECK_EQ(full->hit.maximum, 36);
+    CHECK_EQ(half->hit.minimum, MapRuntimeRestrictions::scaledSpellDamage(full->hit.minimum, 50));
+    CHECK_EQ(half->hit.average, MapRuntimeRestrictions::scaledSpellDamage(full->hit.average, 50));
+    CHECK_EQ(half->hit.maximum, MapRuntimeRestrictions::scaledSpellDamage(full->hit.maximum, 50));
+    CHECK_EQ(half->hits, full->hits);
+}
+
 TEST_CASE("MAW an Expert staff guards its holder and resists for the party (Discord, 2026-11-23)")
 {
     const OpenYAMM::Tests::RegressionGameData &gameData = OpenYAMM::Tests::regressionGameData();
@@ -2134,8 +2162,9 @@ TEST_CASE("MAW an Expert staff guards its holder and resists for the party (Disc
     REQUIRE(pPriestly != nullptr);
     REQUIRE(canonicalSkillName(pPriestly->skillGroup) == "Staff");
 
-    // Priestly Staff (rung 3.5, two-handed) at power 20: guard 8 + 11 = 19. Expert Staff 10: 2 % x 19 x (10 + 10) =
-    // 7.6, so 8 Armor Class and 8 resistance for the party (zzMAW-Skills.lua skillAC/skillResistance, Expert 2).
+    // Priestly Staff (rung 3.5, two-handed) at power 20: its flat damage row 8 + 20 = 28 (MAW 03700aea). Expert Staff
+    // 10: 2 % x 28 x (10 + 10) = 11.2, so 11 Armor Class and 11 resistance for the party (zzMAW-Skills.lua
+    // skillAC/skillResistance, Expert 2).
     Character holder = member("Thorn", "Shaman", 20);
     holder.equipment.mainHand = 81;
     holder.equipmentRuntime.mainHand.rulesetFields.itemPower = 20;
@@ -2143,10 +2172,10 @@ TEST_CASE("MAW an Expert staff guards its holder and resists for the party (Disc
     const std::optional<MawWeaponGuard> guard =
         mawWeaponGuard(rules, holder, *pPriestly, holder.equipmentRuntime.mainHand.rulesetFields);
     REQUIRE(guard.has_value());
-    CHECK_EQ(guard->guard, 19);
-    CHECK_EQ(guard->armorClass, 8);
-    CHECK_EQ(guard->resistance, 8);
-    CHECK_EQ(mawStaffPartyResistance(rules, holder, gameData.itemTable), 8);
+    CHECK_EQ(guard->guard, 28);
+    CHECK_EQ(guard->armorClass, 11);
+    CHECK_EQ(guard->resistance, 11);
+    CHECK_EQ(mawStaffPartyResistance(rules, holder, gameData.itemTable), 11);
 
     // The weakest staff of a family has no flat guard: unpowered, it gives nothing at Expert, as in MAW.
     holder.equipmentRuntime.mainHand.rulesetFields.itemPower = 0;

@@ -1436,17 +1436,40 @@ TEST_CASE("roofs: flat can be stood on, lean-to rises to the back, a gable's end
     // texture.
     CHECK(gableEnds == 2);
     // A verge: the slopes run on 48 past each gable end (the ridge east-west, the house 1024 along it), a barge board
-    // 24 high under the roof's edge at each end, two per end; the gable faces stay in the end walls' planes.
+    // 24 high under the roof's edge at each end, two per end; the gable faces stay in the end walls' planes. F71: a
+    // soffit under each slope's run past each end, 24 under it, facing down, from the end wall's plane to the verge.
     const Game::OutdoorBModel verged = raised(", roof: gable, roof_height: 200, eaves: 0, fascia: 0, verge: 48, "
         "textures: {wall: wallx, window: wallx, door: doorx, post_left: wallx, post_right: wallx, roof: roofx, "
         "gable: gablex, trim: trimx}");
     CHECK(verged.maxX - verged.minX == 1024 + 2 * 48);
     CHECK(verged.maxZ == 640 + 256 + 200);
     size_t boards = 0;
+    size_t soffits = 0;
 
     for (const Game::OutdoorBModelFace &face : verged.faces)
     {
-        boards += face.textureName == "trimx" ? 1 : 0;
+        const bool board = face.textureName == "trimx" && face.polygonType == 1;
+        boards += board ? 1 : 0;
+
+        if (face.textureName == "trimx" && !board)
+        {
+            // Under the slope, parallel to it, facing down; within the 48 past one end wall.
+            const std::array<double, 3> normal = faceNormal(verged, face);
+            CHECK(normal[2] < -0.5);
+            CHECK(normal[0] == doctest::Approx(0.0));
+            int lowX = 1 << 30;
+            int highX = -(1 << 30);
+
+            for (const uint16_t index : face.vertexIndices)
+            {
+                lowX = std::min(lowX, static_cast<int>(verged.vertices[index].x));
+                highX = std::max(highX, static_cast<int>(verged.vertices[index].x));
+            }
+
+            CHECK(highX - lowX == 48);
+            CHECK((lowX == verged.minX || highX == verged.maxX));
+            ++soffits;
+        }
 
         if (face.textureName == "gablex")
         {
@@ -1456,7 +1479,7 @@ TEST_CASE("roofs: flat can be stood on, lean-to rises to the back, a gable's end
             }
         }
 
-        if (face.textureName == "trimx")
+        if (board)
         {
             // Out at the verge, upright, facing away from the house.
             CHECK((verged.vertices[face.vertexIndices[0]].x == verged.minX
@@ -1466,14 +1489,16 @@ TEST_CASE("roofs: flat can be stood on, lean-to rises to the back, a gable's end
     }
 
     CHECK(boards == 4);
-    // `verge_walls: [e]`: only the east end runs on (a shed against the west end): two boards, the west end flush.
+    CHECK(soffits == 4);
+    // `verge_walls: [e]`: only the east end runs on (a shed against the west end): two boards and two soffits, the
+    // west end flush.
     const Game::OutdoorBModel eastOnly = raised(", roof: gable, roof_height: 200, eaves: 0, fascia: 0, verge: 48, "
         "verge_walls: [e], textures: {roof: roofx, gable: gablex, trim: trimx}");
     CHECK(eastOnly.maxX - eastOnly.minX == 1024 + 48);
     CHECK(std::count_if(eastOnly.faces.begin(), eastOnly.faces.end(), [](const Game::OutdoorBModelFace &face)
     {
         return face.textureName == "trimx";
-    }) == 2);
+    }) == 4);
     // Refused off a gable: a hip has no gable ends.
     {
         Project project = buildingProject("      - {building: building:home, at: [40, 40], facing: s, roof: hip, "
@@ -1877,12 +1902,12 @@ TEST_CASE("chests outdoors: the shipped chest of a kind (7out01 chest_N), a box 
 TEST_CASE("the ground things stand on: the game's two triangles per cell, split north-west to south-east")
 {
     LoweredOutdoorMap lowered;
-    lowered.samples.assign(static_cast<size_t>(OutdoorNodeCount) * OutdoorNodeCount, 0);
+    lowered.samples.assign(static_cast<size_t>(outdoorNodeCount()) * outdoorNodeCount(), 0);
     // A cell (10, 20) with corners north-west 0, north-east 8, south-west 2, south-east 4 (steps of 32).
-    lowered.samples[20 * OutdoorNodeCount + 10] = 0;
-    lowered.samples[20 * OutdoorNodeCount + 11] = 8;
-    lowered.samples[21 * OutdoorNodeCount + 10] = 2;
-    lowered.samples[21 * OutdoorNodeCount + 11] = 4;
+    lowered.samples[20 * outdoorNodeCount() + 10] = 0;
+    lowered.samples[20 * outdoorNodeCount() + 11] = 8;
+    lowered.samples[21 * outdoorNodeCount() + 10] = 2;
+    lowered.samples[21 * outdoorNodeCount() + 11] = 4;
     CHECK(lowered.groundHeightAt(10.0, 20.0) == doctest::Approx(0.0));
     CHECK(lowered.groundHeightAt(11.0, 20.0) == doctest::Approx(256.0));
     CHECK(lowered.groundHeightAt(10.0, 21.0) == doctest::Approx(64.0));
@@ -3440,6 +3465,63 @@ TEST_CASE("an outdoor map's own monster relations are set on entering the map, a
     std::filesystem::remove_all(root, error);
 }
 
+TEST_CASE("F73: scatter keeps clear of the sketch's placed decorations, by their radius and its own")
+{
+    // X7 p7: a dead tree grew out of a placed basalt boulder; the scatter kept off buildings and models only.
+    const std::string table = "#\tInternalName\tHint\tType\tRadius\n1\tnothing\t\t0\t0\n"
+        "464\ttree12\ttree\t0\t16\n500\tbigrock\tboulder\t0\t170\n501\tlongrock\tboulder\t0\t20\n"
+        "502\tsmallpost\tpost\t0\t0\n";
+    for (const char *pClumps : {"", "clusters: 4, cluster_radius: 4, "})
+    {
+        const Project project = buildingProject("      - {building: building:home, at: [40, 40], facing: s}\n",
+            "scatter:\n  - {decoration: tree12, count: 1200, " + std::string(pClumps) + "spacing: 0.1, "
+            "polygon: [[75, 75], [85, 75], [85, 85], [75, 85]]}\n");
+        LoweredOutdoorMap lowered;
+        std::vector<ProjectIssue> issues;
+        REQUIRE(lowerOutdoorProject(project, lowered, issues));
+        // A boulder by its table (170), one whose model is drawn 260 though its table says 20, a long piece drawn
+        // 1,800 (not a disc: kept off as nothing) and a post with no radius.
+        std::vector<OutdoorPlacedDecoration> placed(4);
+        const std::array<std::array<double, 2>, 4> cells = {{{77.0, 77.0}, {83.0, 83.0}, {77.0, 83.0}, {83.0, 77.0}}};
+        const std::array<const char *, 4> names = {"bigrock", "longrock", "hull", "smallpost"};
+
+        for (size_t index = 0; index < placed.size(); ++index)
+        {
+            placed[index].name = names[index];
+            placed[index].x = static_cast<int>((cells[index][0] - 64.0) * 512.0);
+            placed[index].y = static_cast<int>((64.0 - cells[index][1]) * 512.0);
+        }
+
+        const std::map<std::string, double> drawn = {{"longrock", 260.0}, {"hull", 1800.0}};
+        const auto nearest = [&](const OutdoorPlaces &places, size_t which)
+        {
+            double closest = 1.0e9;
+
+            for (const OutdoorPlacedDecoration &decoration : places.decorations)
+            {
+                closest = std::min(closest, std::hypot(decoration.x - placed[which].x, decoration.y - placed[which].y));
+            }
+
+            return closest;
+        };
+        OutdoorPlaces free;
+        std::vector<std::string> warnings;
+        REQUIRE(placeOutdoorThings(project, lowered, table, free, issues, warnings));
+        OutdoorPlaces kept;
+        REQUIRE(placeOutdoorThings(project, lowered, table, kept, issues, warnings, {}, placed, drawn));
+        MESSAGE(pClumps << " nearest without: " << nearest(free, 0) << " " << nearest(free, 1));
+        // Without the placed ones trees stand inside both rocks; with them none within (radius + 16) * 0.6.
+        // (Clumps may stand anywhere, so only the even spread is sure to reach every rock.)
+        const bool even = std::string(pClumps).empty();
+        CHECK((!even || nearest(free, 0) < (170.0 + 16.0) * 0.6));
+        CHECK((!even || nearest(free, 1) < (260.0 + 16.0) * 0.6));
+        CHECK(nearest(kept, 0) >= (170.0 + 16.0) * 0.6);
+        CHECK(nearest(kept, 1) >= (260.0 + 16.0) * 0.6);
+        CHECK((!even || nearest(kept, 2) < 512.0));
+        CHECK(kept.decorations.size() + 20 >= free.decorations.size());
+    }
+}
+
 TEST_CASE("scatter in clumps stands round a few middles; steep ground takes only what says so; roads meet thin")
 {
     const std::string table = "#\tInternalName\tHint\n1\tnothing\t\n377\trock17\trock\n464\ttree12\ttree\n";
@@ -3605,9 +3687,9 @@ TEST_CASE("frame.rim: a ridge beyond the square, a sea, a shelf, the edge row, a
     const LoweredOutdoorMap shaped = loweredOf(std::string(LevelLand) + rim);
 
     // Inside the square nothing changes.
-    for (int y = OutdoorPlayableFirstNode; y <= OutdoorPlayableLastNode; ++y)
+    for (int y = outdoorGrid().playableFirst; y <= outdoorGrid().playableLast; ++y)
     {
-        for (int x = OutdoorPlayableFirstNode; x <= OutdoorPlayableLastNode; ++x)
+        for (int x = outdoorGrid().playableFirst; x <= outdoorGrid().playableLast; ++x)
         {
             CAPTURE(x);
             CAPTURE(y);
@@ -3635,14 +3717,14 @@ TEST_CASE("frame.rim: a ridge beyond the square, a sea, a shelf, the edge row, a
     CHECK(sampleAt(shaped, 60, 7) * 32 == 640);
     CHECK(std::max(sampleAt(shaped, 52, 7), sampleAt(shaped, 68, 7)) * 32 >= 1600);
     // The sea: level at 0 four cells out (the edge row at 640 is the map's edge).
-    CHECK(sampleAt(shaped, 60, OutdoorPlayableLastNode + 6) == 0);
+    CHECK(sampleAt(shaped, 60, outdoorGrid().playableLast + 6) == 0);
     CHECK(sampleAt(shaped, 60, 127) * 32 == 640);
     // The shelf: between its heights, uneven, and its edge column at 2304.
     std::set<int> shelf;
 
     for (int y = 30; y < 90; ++y)
     {
-        const int height = sampleAt(shaped, OutdoorPlayableLastNode + 8, y) * 32;
+        const int height = sampleAt(shaped, outdoorGrid().playableLast + 8, y) * 32;
         CHECK(height >= 1984);
         CHECK(height <= 2816);
         shelf.insert(height);
@@ -4252,7 +4334,7 @@ TEST_CASE("D-90: items lie on the ground outdoors (sketch `items`), on the game'
     CHECK_EQ(things.items[0].objectDescriptionId, 1);
     CHECK_EQ(things.items[0].spriteId, 17568);
     CHECK(things.items[0].position[2] == doctest::Approx(std::round(lowered.groundHeightAt(50.5, 60.0) + 72.0)));
-    CHECK(things.items[0].position[0] == doctest::Approx(std::round((50.5 - OutdoorNodeCount / 2) * 512.0)));
+    CHECK(things.items[0].position[0] == doctest::Approx(std::round((50.5 - outdoorNodeCount() / 2) * 512.0)));
     CHECK_EQ(things.items[1].gold, 40);
     CHECK_EQ(things.items[1].objectDescriptionId, 2);
 
@@ -6301,7 +6383,7 @@ TEST_CASE("a waterfall: top water to the lip, a free sheet to the pool, foot wat
     };
     const auto ground = [](const LoweredOutdoorMap &lowered, int x, int y)
     {
-        return lowered.ground[static_cast<size_t>(y) * OutdoorNodeCount + x];
+        return lowered.ground[static_cast<size_t>(y) * outdoorNodeCount() + x];
     };
     const Falls upright = falls("line: [[50, 64], [50, 60]], top: 1664, foot: 640, width: 512, rocks: false, "
         "banks: false");
@@ -7294,7 +7376,7 @@ TEST_CASE("a scatter support radius preserves the calibrated sites when the deco
         {
             for (int x = 69; x <= 101; ++x)
             {
-                ground.samples[y * OutdoorNodeCount + x] = x % 8 < 4 ? 20 : 32;
+                ground.samples[y * outdoorNodeCount() + x] = x % 8 < 4 ? 20 : 32;
             }
         }
         const std::string table = "1\tnothing\t\n101\tvase\tVase\t0\t" + std::to_string(tableRadius) + "\n";
@@ -7473,7 +7555,7 @@ TEST_CASE("O-A: a level terrace area holds its nodes at one height; its slope ru
         "    - {polygon: [[80, 80], [84, 80], [84, 84], [80, 84]], height: 1280, slope: 4}\n");
     const auto at = [&lowered](int x, int y)
     {
-        return lowered.ground[static_cast<size_t>(y) * OutdoorNodeCount + static_cast<size_t>(x)];
+        return lowered.ground[static_cast<size_t>(y) * outdoorNodeCount() + static_cast<size_t>(x)];
     };
 
     for (int y = 40; y <= 46; ++y)
@@ -7734,14 +7816,14 @@ TEST_CASE("an arched bridge beds both ends and its centre pier across a slope wh
     {
         for (int x = 40; x <= 52; ++x)
         {
-            ground.samples[y * OutdoorNodeCount + x] = static_cast<uint8_t>(32 - 4 * (y - 58));
+            ground.samples[y * outdoorNodeCount() + x] = static_cast<uint8_t>(32 - 4 * (y - 58));
         }
     }
     // Two hollows lie inside the supports. The third lies outside the bridge, so the east minimum is exactly
     // halfway down a terrain edge, below every footprint corner and every terrain vertex inside that footing.
-    ground.samples[61 * OutdoorNodeCount + 41] = 4;
-    ground.samples[61 * OutdoorNodeCount + 46] = 7;
-    ground.samples[62 * OutdoorNodeCount + 50] = 4;
+    ground.samples[61 * outdoorNodeCount() + 41] = 4;
+    ground.samples[61 * outdoorNodeCount() + 46] = 7;
+    ground.samples[62 * outdoorNodeCount() + 50] = 4;
     IdsLock ids;
     OutdoorEventWords words(project, {}, ids, issues);
     OutdoorThings things;
@@ -8005,6 +8087,90 @@ TEST_CASE("P4: a rough cave mouth's shell has no two faces on each other, whatev
 
     CHECK(builds == 960);
     CHECK(found == 0);
+}
+
+TEST_CASE("F71: a rough cave mouth's shell is one surface wound one way, buried or free, whatever its seed")
+{
+    // Sablewing's cave (X7): each shell triangle's facing was chosen alone from a guess leaning up, so a triangle a
+    // shake tilted down faced into the rock and was lit from behind. Now no edge between two faces of the rock is
+    // run twice the same way, and the shell faces up and out as a whole.
+    size_t builds = 0;
+    size_t sameWay = 0;
+    size_t shared = 0;
+
+    for (const char *pShape : {"size: [1024, 1024], crest: 736, mouth: {width: 512, height: 384, depth: 256}",
+             "size: [1536, 1536], crest: 480, mouth: {width: 448, height: 384, depth: 75}",
+             "size: [1024, 1280], free: true, crest: 400, mouth: {width: 256, height: 256, depth: 128}",
+             "size: [1536, 1024], free: true, crest: 640, mouth: {width: 384, height: 320, depth: 192}"})
+    {
+        for (const char *pRoughness : {"0.5", "1"})
+        {
+            for (int seed = 1; seed <= 12; ++seed)
+            {
+                const CaveBuild build = caveBuild("  - {id: thing:den, kind: cave_mouth, at: [50, 50], "
+                    + std::string(pShape) + ", roughness: " + pRoughness + ", seed: " + std::to_string(seed)
+                    + ", title: In, into: {map: d49.blv}}\n",
+                    "  ridges:\n    - {line: [[44, 47], [56, 47]], height: 1600, width: 1}\n");
+                REQUIRE(build.issues.empty());
+                const Game::OutdoorBModel *pCave = modelNamed(build.things, "thing:den");
+                REQUIRE(pCave != nullptr);
+                using Corner = std::array<int, 3>;
+                std::map<std::pair<Corner, Corner>, int> runs;
+                double up = 0.0;
+
+                for (const Game::OutdoorBModelFace &face : pCave->faces)
+                {
+                    if (face.textureName != "dirttyl" || face.vertexIndices.size() != 3)
+                    {
+                        continue;
+                    }
+
+                    std::array<Corner, 3> corners;
+
+                    for (size_t index = 0; index < 3; ++index)
+                    {
+                        const Game::OutdoorBModelVertex &vertex = pCave->vertices[face.vertexIndices[index]];
+                        corners[index] = {vertex.x, vertex.y, vertex.z};
+                    }
+
+                    for (size_t index = 0; index < 3; ++index)
+                    {
+                        ++runs[{corners[index], corners[(index + 1) % 3]}];
+                    }
+
+                    const double ax = corners[1][0] - corners[0][0];
+                    const double ay = corners[1][1] - corners[0][1];
+                    const double bx = corners[2][0] - corners[0][0];
+                    const double by = corners[2][1] - corners[0][1];
+                    up += ax * by - ay * bx;
+                }
+
+                size_t bad = 0;
+
+                for (const auto &[edge, count] : runs)
+                {
+                    bad += count > 1 ? 1 : 0;
+                    shared += runs.count({edge.second, edge.first}) > 0 ? 1 : 0;
+                }
+
+                if (bad > 0)
+                {
+                    const std::string what = std::string(pShape) + " roughness " + pRoughness + " seed "
+                        + std::to_string(seed) + ": " + std::to_string(bad) + " edges run twice the same way";
+                    MESSAGE(what);
+                }
+
+                sameWay += bad;
+                // Seen from above the rock's triangles together face up (counter-clockwise).
+                CHECK(up > 0.0);
+                ++builds;
+            }
+        }
+    }
+
+    CHECK(builds == 96);
+    CHECK(shared > 0);
+    CHECK(sameWay == 0);
 }
 
 // ---- Masses and roofs (outdoor code batch O-D): domes, batter and buttresses, roofs to the ground, terraces and
@@ -8542,7 +8708,7 @@ namespace
 {
 double groundAt(const LoweredOutdoorMap &lowered, int x, int y)
 {
-    return lowered.ground[static_cast<size_t>(y) * OutdoorNodeCount + static_cast<size_t>(x)];
+    return lowered.ground[static_cast<size_t>(y) * outdoorNodeCount() + static_cast<size_t>(x)];
 }
 
 // The building project with more height words after the level land.
@@ -10061,6 +10227,63 @@ TEST_CASE("S8d: a door on a sill stands a whole door high from it, the wall unde
         "a door's `sill`"));
 }
 
+TEST_CASE("D-180: a door of the part's door_height in walls higher than it stands that high, the wall over it")
+{
+    // X6's arena gate: 384 high in walls 512 high (it stood a row, 256, until the walls were lower than the door).
+    const Game::OutdoorBModel gate = raisedPlot("eaves: 0, fascia: 0, textures: {door: t14a03}, door: {wall: s, "
+        "bay: 2, leaves: 2}, parts: [{size: [768, 512], wall_height: 512, roof: flat, door_height: 384, walls: {s: "
+        "[wall, wall, door, wall, wall, wall]}}]");
+    const std::vector<const Game::OutdoorBModelFace *> leaves = facesWith(gate, "t14a03");
+    REQUIRE(leaves.size() == 2);
+
+    for (const Game::OutdoorBModelFace *pLeaf : leaves)
+    {
+        CHECK(heightsOf(gate, *pLeaf) == std::array<int, 2>{640, 640 + 384});
+        // The leaf's picture once from its foot to its head.
+        CHECK(*std::max_element(pLeaf->textureVs.begin(), pLeaf->textureVs.end())
+            - *std::min_element(pLeaf->textureVs.begin(), pLeaf->textureVs.end()) == 256);
+    }
+
+    CHECK(findOutdoorCoplanarFaces({gate}).empty());
+    // Over the door the wall begins at its head; nothing of the wall stands in front of it.
+    const std::array<int, 4> doorBox = planBounds(gate, "t14a03");
+    bool over = false;
+
+    for (const Game::OutdoorBModelFace &face : gate.faces)
+    {
+        if (face.textureName == "t14a03" || std::fabs(faceNormal(gate, face)[2]) > 0.5)
+        {
+            continue;
+        }
+
+        const std::array<int, 2> heights = heightsOf(gate, face);
+        int x0 = 1 << 30;
+        int x1 = -(1 << 30);
+        int y = 0;
+
+        for (const uint16_t index : face.vertexIndices)
+        {
+            x0 = std::min(x0, static_cast<int>(gate.vertices[index].x));
+            x1 = std::max(x1, static_cast<int>(gate.vertices[index].x));
+            y = gate.vertices[index].y;
+        }
+
+        if (y == doorBox[1] && x0 >= doorBox[0] && x1 <= doorBox[2])
+        {
+            CHECK(heights[0] >= 640 + 384);
+            over = over || heights[0] == 640 + 384;
+        }
+    }
+
+    CHECK(over);
+    // A door lower than its row: a lintel of wall over it in the row.
+    const Game::OutdoorBModel low = raisedPlot("eaves: 0, fascia: 0, textures: {door: t14a03}, door: {wall: s, "
+        "bay: 2}, parts: [{size: [768, 512], wall_height: 512, roof: flat, door_height: 192, walls: {s: [wall, wall, "
+        "door, wall, wall, wall]}}]");
+    CHECK(heightsWith(low, "t14a03") == std::array<int, 2>{640, 640 + 192});
+    CHECK(findOutdoorCoplanarFaces({low}).empty());
+}
+
 TEST_CASE("S8d: a bridge's kerbs of their own width; arches of their own spans")
 {
     std::vector<ProjectIssue> issues;
@@ -11298,7 +11521,7 @@ TEST_CASE("a decoration stands on its rotated bearing points on the two native t
     std::vector<ProjectIssue> issues;
     const Project layout = buildingProject("", "decoration_feet: {arch: [[128, 0, 8], [-128, 0, 0]]}\n");
     REQUIRE(lowerOutdoorProject(layout, map, issues));
-    const auto sample = [](int x, int y) { return y * OutdoorNodeCount + x; };
+    const auto sample = [](int x, int y) { return y * outdoorNodeCount() + x; };
     std::fill(map.samples.begin(), map.samples.end(), 0);
     map.samples[sample(20, 20)] = 0;
     map.samples[sample(21, 20)] = 20;
@@ -11318,11 +11541,11 @@ TEST_CASE("explicit decoration feet meet the rounded terrain across subdivisions
 {
     LoweredOutdoorMap map;
     map.decorationFeet["stone"] = {{0, 0, 0}};
-    map.samples.assign(OutdoorNodeCount * OutdoorNodeCount, 10);
-    for (int y = 0; y < OutdoorNodeCount; ++y)
+    map.samples.assign(outdoorNodeCount() * outdoorNodeCount(), 10);
+    for (int y = 0; y < outdoorNodeCount(); ++y)
     {
-        map.samples[y * OutdoorNodeCount + 21] = 18;
-        map.samples[y * OutdoorNodeCount + 22] = 42;
+        map.samples[y * outdoorNodeCount() + 21] = 18;
+        map.samples[y * outdoorNodeCount() + 22] = 42;
     }
     // The ODM stores x=20.43 at cell 20.4296875. The seven-subdivision triangle sits lowest there in this
     // 0, 0, 256, 1024 rise above the plateau. The continuous curve and the four/eight meshes all differ.
@@ -11627,7 +11850,7 @@ TEST_CASE("D-170: the land under a sample range: corners, crossings and nodes in
 {
     LoweredOutdoorMap lowered = loweredOf(LevelLand);
     // A node at (64, 64), world (0, 0), raised 64 over the level 640.
-    lowered.samples[static_cast<size_t>(64) * OutdoorNodeCount + 64] += 2;
+    lowered.samples[static_cast<size_t>(64) * outdoorNodeCount() + 64] += 2;
     const std::array<double, 2> around = lowered.groundRangeUnder({{-256, -256}, {256, -256}, {256, 256}, {-256, 256}});
     CHECK(around[0] == doctest::Approx(640.0));
     CHECK(around[1] == doctest::Approx(704.0));
@@ -11655,7 +11878,7 @@ TEST_CASE("D-170: a porch's slab stands 4 over the land that rises to it beyond 
     // from 648 to 664, through the slab at 656 (the floor 640 and 16).
     for (int x = 36; x <= 44; ++x)
     {
-        lowered.samples[static_cast<size_t>(42) * OutdoorNodeCount + x] = 22;
+        lowered.samples[static_cast<size_t>(42) * outdoorNodeCount() + x] = 22;
     }
 
     const Game::OutdoorBModel unclear = raiseOutdoorBuilding(lowered.buildings[0]);
@@ -11675,9 +11898,9 @@ TEST_CASE("D-170: a tread the hillside reaches stands 4 over it or lies 8 under 
         // The hill climbs with the flight, its top flush with the last tread (896).
         for (int y = 49; y <= 51; ++y)
         {
-            land.samples[static_cast<size_t>(y) * OutdoorNodeCount + 51] = 24;
-            land.samples[static_cast<size_t>(y) * OutdoorNodeCount + 52] = 28;
-            land.samples[static_cast<size_t>(y) * OutdoorNodeCount + 53] = 28;
+            land.samples[static_cast<size_t>(y) * outdoorNodeCount() + 51] = 24;
+            land.samples[static_cast<size_t>(y) * outdoorNodeCount() + 52] = 28;
+            land.samples[static_cast<size_t>(y) * outdoorNodeCount() + 53] = 28;
         }
     });
     REQUIRE(things.models.size() == 1);

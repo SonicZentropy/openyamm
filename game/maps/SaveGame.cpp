@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <iostream>
 #include <limits>
 #include <span>
 #include <type_traits>
@@ -27,7 +28,7 @@ namespace OpenYAMM::Game
 {
 namespace
 {
-constexpr uint32_t SaveVersion = 204;
+constexpr uint32_t SaveVersion = 208;
 constexpr uint32_t SaveVersionAttackSpell = 19;
 constexpr uint32_t SaveVersionIndoorCorpseViews = 21;
 constexpr uint32_t SaveVersionIndoorChestViews = 22;
@@ -361,12 +362,29 @@ constexpr uint32_t SaveVersionRegeneratingDamage = 201;
 // The party's loot pouch (ItemPouch::Loot, the leather pouch tab), after the items that wait for room; older saves have
 // none.
 constexpr uint32_t SaveVersionLootPouch = 202;
+// The original facing of an outdoor runtime spawn, retained independently of its combat heading.
+constexpr uint32_t SaveVersionOutdoorSpawnYaw = 203;
+// Hesper's Implants (devdocs/hesper/IMPLANTS_SPEC.md 2): six implant sockets by ImplantSocket; versions 134-203 saved
+// four positional sockets, which are read and dropped (their ids now name other Hesper items). And the party buff
+// LavaWalk (after FleetFoot); older saves have one party buff fewer.
+constexpr uint32_t SaveVersionImplantSockets = 204;
+// Evolving implants (DECISIONS H-83): an item's implant kill count, and sockets that hold whole items (version 204 held
+// item ids, which load as items with no kills).
+constexpr uint32_t SaveVersionImplantEvolution = 205;
+// MAW's daily and per-game limits (MAW 88a9d7b4 sync): each member's next Divine Intervention
+// (CharacterRulesetState::divineInterventionReadyGameMinutes) and the gold the ordinary Arena bouts have paid
+// (MawGameState::arenaGoldPaid); older saves have neither.
+constexpr uint32_t SaveVersionMawDailyLimits = 206;
+// Fork-only from here up. Upstream numbered its own additions 203-206 from the same base of 202, so this fork's
+// fields move above them rather than sharing a number: a save claiming 203 would otherwise be read with upstream's
+// layout and every later byte misaligned. A save from this fork stamped 203 or 204 before the merge is
+// indistinguishable from upstream's and is not read correctly; nothing else changes.
 // The ruleset's enemy missile homing preference (RulesetPreferences::enemyHomingProjectiles); older saves have it
 // off, with no homing at all.
-constexpr uint32_t SaveVersionEnemyHoming = 203;
+constexpr uint32_t SaveVersionEnemyHoming = 207;
 
 // What the party has actually met, kept so the atlas can still show it after a reload.
-constexpr uint32_t SaveVersionAtlasObservations = 204;
+constexpr uint32_t SaveVersionAtlasObservations = 208;
 constexpr char SaveMagic[8] = {'O', 'Y', 'S', 'A', 'V', 'E', '1', '\0'};
 
 std::string toLowerCopy(const std::string &value)
@@ -953,6 +971,7 @@ void writeValue(BinaryWriter &writer, const CharacterRulesetState &value)
 
         writeValue(writer, value.progressionStoredMasteries);
         writeValue(writer, value.soloStoredMasteries);
+        writeValue(writer, value.divineInterventionReadyGameMinutes);
     }
 }
 
@@ -1066,7 +1085,9 @@ bool readValue(BinaryReader &reader, CharacterRulesetState &value)
                 && (reader.version() < SaveVersionProgressionMasteries
                     || (readValue(reader, value.progressionStoredMasteries)
                         && readValue(reader, value.soloStoredMasteries)))
-                && readBagTags()));
+                && readBagTags()
+                && (reader.version() < SaveVersionMawDailyLimits
+                    || readValue(reader, value.divineInterventionReadyGameMinutes))));
 }
 
 // One byte for a Standard item; the fields follow only when a ruleset set any.
@@ -1245,6 +1266,7 @@ void writeMawState(BinaryWriter &writer, const MawGameState &value, const PartyR
     writeValue(writer, party.madnessDeaths);
     writeValue(writer, party.fixedAuraEndMinutes);
     writeValue(writer, value.pendingRefills);
+    writeValue(writer, value.arenaGoldPaid);
 }
 
 void writeValue(BinaryWriter &writer, const MawMapVisit &value)
@@ -1323,7 +1345,8 @@ bool readMawState(BinaryReader &reader, MawGameState &value, PartyRulesetState &
         && (reader.version() < SaveVersionMawUsedStatDecorations || readValue(reader, value.usedStatDecorations))
         && (reader.version() < SaveVersionMawMadnessDeaths || readValue(reader, party.madnessDeaths))
         && (reader.version() < SaveVersionMawScrollAuraEnds || readValue(reader, party.fixedAuraEndMinutes))
-        && (reader.version() < SaveVersionMawPendingRefills || readValue(reader, value.pendingRefills));
+        && (reader.version() < SaveVersionMawPendingRefills || readValue(reader, value.pendingRefills))
+        && (reader.version() < SaveVersionMawDailyLimits || readValue(reader, value.arenaGoldPaid));
 }
 
 bool readValue(BinaryReader &reader, MawGameState &value)
@@ -1412,6 +1435,7 @@ void writeValue(BinaryWriter &writer, const InventoryItem &value)
     writeValue(writer, value.hardened);
     writeValue(writer, value.rulesetFields);
     writeValue(writer, value.workshopModId);
+    writeValue(writer, value.implantKills);
 }
 
 bool readValue(BinaryReader &reader, InventoryItem &value)
@@ -1435,7 +1459,8 @@ bool readValue(BinaryReader &reader, InventoryItem &value)
         && readValue(reader, value.temporaryBonusRemainingSeconds)
         && (reader.version() < SaveVersionHardenedItems || readValue(reader, value.hardened))
         && (reader.version() < SaveVersionItemRulesetFields || readValue(reader, value.rulesetFields))
-        && (reader.version() < SaveVersionWorkshopMods || readValue(reader, value.workshopModId));
+        && (reader.version() < SaveVersionWorkshopMods || readValue(reader, value.workshopModId))
+        && (reader.version() < SaveVersionImplantEvolution || readValue(reader, value.implantKills));
 }
 
 void writeValue(BinaryWriter &writer, const LloydBeacon &value)
@@ -1952,6 +1977,50 @@ bool readNarrowTalentRanks(BinaryReader &reader, std::unordered_map<std::string,
     return true;
 }
 
+// Six items since SaveVersionImplantEvolution, six item ids since SaveVersionImplantSockets (loaded as items with no
+// kills); the four positional sockets of versions 134-203 are dropped (Hesper's October stage: their ids now name other
+// items), so such a save loads with empty sockets.
+bool readCharacterImplants(BinaryReader &reader, std::array<InventoryItem, ImplantSocketCount> &implants)
+{
+    implants = {};
+
+    if (reader.version() >= SaveVersionImplantEvolution)
+    {
+        return readValue(reader, implants);
+    }
+
+    if (reader.version() >= SaveVersionImplantSockets)
+    {
+        std::array<uint32_t, ImplantSocketCount> itemIds = {};
+
+        if (!readValue(reader, itemIds))
+        {
+            return false;
+        }
+
+        for (size_t socket = 0; socket < ImplantSocketCount; ++socket)
+        {
+            implants[socket].objectDescriptionId = itemIds[socket];
+        }
+
+        return true;
+    }
+
+    std::array<uint32_t, 4> positional = {};
+
+    if (!readValue(reader, positional))
+    {
+        return false;
+    }
+
+    if (std::any_of(positional.begin(), positional.end(), [](uint32_t itemId) { return itemId != 0; }))
+    {
+        std::cerr << "Save: dropped implants of the four-socket layout (version " << reader.version() << ")\n";
+    }
+
+    return true;
+}
+
 bool readValue(BinaryReader &reader, Character &value)
 {
     // Before battle orders the attack spell sat after the quick spell.
@@ -2025,7 +2094,7 @@ bool readValue(BinaryReader &reader, Character &value)
         && (reader.version() < SaveVersionQuickItemSlots || readValue(reader, value.quickItemSlots))
         && (reader.version() < SaveVersionSoloRun || readValue(reader, value.actionBar))
         && (reader.version() < SaveVersionSpellbookSchool || readValue(reader, value.spellbookSchool))
-        && (reader.version() < SaveVersionCharacterImplants || readValue(reader, value.implants))
+        && (reader.version() < SaveVersionCharacterImplants || readCharacterImplants(reader, value.implants))
         && (reader.version() < SaveVersionConditionExpiry || readValue(reader, value.conditionExpireGameMinutes))
         && (reader.version() < SaveVersionPlaythroughStatistics || readValue(reader, value.statsMemberId))
         && (reader.version() < SaveVersionBattleOrders || readValue(reader, value.battleOrders))
@@ -2228,8 +2297,9 @@ bool readWorldCompletions(BinaryReader &reader, Party::Snapshot &value)
 // Older saves store only the character buffs that existed before the potion buffs.
 bool readPartyBuffs(BinaryReader &reader, std::array<PartyBuffState, PartyBuffCount> &partyBuffs)
 {
-    const size_t storedCount =
-        reader.version() < SaveVersionFleetFootBuff ? size_t(PartyBuffId::FleetFoot) : PartyBuffCount;
+    const size_t storedCount = reader.version() < SaveVersionFleetFootBuff ? size_t(PartyBuffId::FleetFoot)
+        : reader.version() < SaveVersionImplantSockets                       ? size_t(PartyBuffId::LavaWalk)
+                                                                              : PartyBuffCount;
 
     for (size_t buffIndex = 0; buffIndex < storedCount; ++buffIndex)
     {
@@ -4748,6 +4818,10 @@ void writeValue(BinaryWriter &writer, const OutdoorWorldRuntime::MapActorState &
     writeValue(writer, value.patrolPoints);
     writeValue(writer, value.heldItems);
     writeValue(writer, value.aggressor);
+    if (value.spawnedAtRuntime)
+    {
+        writeValue(writer, value.spawnYawRadians);
+    }
 }
 
 // Versions 133-168 saved the reach of a far hit after provokedByParty; it is read and dropped.
@@ -4761,7 +4835,7 @@ bool skipProvokedAttackReach(BinaryReader &reader)
 
 bool readValue(BinaryReader &reader, OutdoorWorldRuntime::MapActorState &value)
 {
-    return readValue(reader, value.actorId)
+    const bool readActor = readValue(reader, value.actorId)
         && readValue(reader, value.monsterId)
         && readValue(reader, value.displayName)
         && readValue(reader, value.uniqueNameId)
@@ -4928,6 +5002,13 @@ bool readValue(BinaryReader &reader, OutdoorWorldRuntime::MapActorState &value)
         && (reader.version() < SaveVersionOutdoorSpawnPatrol || readValue(reader, value.patrolPoints))
         && (reader.version() < SaveVersionActorHeldItems || readValue(reader, value.heldItems))
         && (reader.version() < SaveVersionOutdoorAggressor || readValue(reader, value.aggressor));
+    if (!readActor || !value.spawnedAtRuntime)
+    {
+        return readActor;
+    }
+    // Older saves stored only the live yaw. Keep the facing the player saw when the game was saved.
+    value.spawnYawRadians = value.yawRadians;
+    return reader.version() < SaveVersionOutdoorSpawnYaw || readValue(reader, value.spawnYawRadians);
 }
 
 void writeValue(BinaryWriter &writer, const OutdoorWorldRuntime::ChestItemState &value)

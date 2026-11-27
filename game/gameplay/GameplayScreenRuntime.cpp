@@ -1883,6 +1883,7 @@ void GameplayScreenRuntime::toggleCharacterInventoryScreen()
     characterScreen.source = GameplayUiController::CharacterScreenSource::Party;
     characterScreen.sourceIndex = partyReadOnly() != nullptr ? partyReadOnly()->activeMemberIndex() : 0;
     characterScreen.dollJewelryOverlayOpen = false;
+    characterScreen.dollImplantsOverlayOpen = false;
     characterScreen.adventurersInnRosterOverlayOpen = false;
     closeSpellbookOverlay();
 }
@@ -1910,6 +1911,7 @@ void GameplayScreenRuntime::closeCharacterScreen()
 #endif
     characterScreen.open = false;
     characterScreen.dollJewelryOverlayOpen = false;
+    characterScreen.dollImplantsOverlayOpen = false;
     characterScreen.adventurersInnRosterOverlayOpen = false;
     resetCharacterOverlayInteractionState();
 }
@@ -3089,6 +3091,7 @@ void GameplayScreenRuntime::closeUtilitySpellOverlayAfterSpellResolution(uint32_
     {
         characterScreen().open = false;
         characterScreen().dollJewelryOverlayOpen = false;
+        characterScreen().dollImplantsOverlayOpen = false;
         characterScreen().adventurersInnRosterOverlayOpen = false;
     }
 
@@ -3616,7 +3619,10 @@ void GameplayScreenRuntime::consumePendingPartyAudioRequests()
             position = listenerPosition;
         }
 
-        const bool played = request.soundId == SoundId::DullStrike
+        // A world's sound (an implant's) plays from the mounted worlds' sound table.
+        const bool played = request.scope == SoundScope::World
+            ? m_pAudioSystem->playSound(worldSound(uint32_t(request.soundId)), group, position)
+            : request.soundId == SoundId::DullStrike
             || request.soundId == SoundId::MetalVsMetal01
             || request.soundId == SoundId::MetalArmorStrike01
             || request.soundId == SoundId::MetalArmorStrike02
@@ -4392,7 +4398,8 @@ std::optional<GameplayScreenRuntime::ResolvedHudLayoutElement> GameplayScreenRun
         }
     }
     if (layoutId == "OutdoorFlyBuffIcon" || layoutId == "OutdoorLevitateBuffIcon"
-        || layoutId == "OutdoorWaterWalkBuffIcon" || layoutId == "OutdoorFleetFootBuffIcon")
+        || layoutId == "OutdoorWaterWalkBuffIcon" || layoutId == "OutdoorFleetFootBuffIcon"
+        || layoutId == "OutdoorLavaWalkBuffIcon")
     {
         std::optional<ResolvedHudLayoutElement> skull =
             resolveHudLayoutElement("ObsidianSkullBuffPanel", screenWidth, screenHeight, 0, 0);

@@ -101,8 +101,10 @@ constexpr const char *SpellInspectGoldColorCode = "\f58930";
 constexpr const char *SpellInspectResetColorCode = "\f00000";
 
 // "Damage: 12-36, average 24" in gold with white numbers ("9 x 12-36" for a fan of missiles), and under it in ivory a
-// ruleset's crit (MAW's): what one hit deals before the target's resistances.
-std::string spellInspectDamageLine(const PartySpellSystem::DamagePreview &damage)
+// ruleset's crit (MAW's): what one hit deals before the target's resistances. On a map that takes a share of every
+// spell's damage (mapPercent, IGameplayWorldRuntime::spellDamagePercent) the numbers are the dealt ones and a last
+// line says why (D-194).
+std::string spellInspectDamageLine(const PartySpellSystem::DamagePreview &damage, int mapPercent)
 {
     const auto number = [](int64_t value, const char *pAfter)
     {
@@ -133,6 +135,12 @@ std::string spellInspectDamageLine(const PartySpellSystem::DamagePreview &damage
         line += "\n" + Engine::tr("Critical hit: {chance} % chance, x{multiplier} damage",
             {{"chance", number(chance, SpellInspectResetColorCode)},
                 {"multiplier", SpellInspectNumberColorCode + std::string(multiplier) + SpellInspectResetColorCode}});
+    }
+
+    if (mapPercent != 100)
+    {
+        line += "\n" + Engine::tr("Spells deal {percent} % of their damage here.",
+            {{"percent", number(mapPercent, SpellInspectResetColorCode)}});
     }
 
     return line;
@@ -552,7 +560,8 @@ CharacterSkillUiData buildCharacterSkillUiData(const Character *pCharacter)
 
     for (const auto &[skillName, skill] : pCharacter->skills)
     {
-        if (shownSkillNames.contains(skillName))
+        // A skill not in this game's content (Implants without Hesper) is kept, unseen.
+        if (shownSkillNames.contains(skillName) || !skillAvailable(skillName))
         {
             continue;
         }
@@ -1808,11 +1817,13 @@ void GameplayHudOverlaySupport::updateSpellInspectOverlay(
     overlay.master = masteryLine(2, Engine::tr("Master"));
     overlay.grandmaster = masteryLine(3, Engine::tr("Grand Master"));
 
+    const int mapPercent = context.worldRuntime() != nullptr ? context.worldRuntime()->spellDamagePercent() : 100;
+
     if (const std::optional<PartySpellSystem::DamagePreview> damage = pActiveMember != nullptr
-            ? PartySpellSystem::damagePreview(*pParty, *pActiveMember, *context.spellTable(), spellId)
+            ? PartySpellSystem::damagePreview(*pParty, *pActiveMember, *context.spellTable(), spellId, mapPercent)
             : std::nullopt)
     {
-        overlay.damage = spellInspectDamageLine(*damage);
+        overlay.damage = spellInspectDamageLine(*damage, mapPercent);
     }
 
     overlay.sourceX = sourceRect.x;
@@ -1916,7 +1927,8 @@ void GameplayHudOverlaySupport::renderItemRarityGlow(
     float y,
     float width,
     float height,
-    float scale)
+    float scale,
+    const GameplayResolvedHudLayoutElement *pClip)
 {
     const ItemRules &rules = gameRulesFor(context.partyReadOnly()).items;
     const std::string &mode = context.settingsSnapshot().rarityGlow;
@@ -1989,6 +2001,7 @@ void GameplayHudOverlaySupport::renderItemRarityGlow(
             quad.width = width;
             quad.height = height;
             quad.tintAbgr = (ring.alpha << 24) | 0x00ffffffu;
+            clipHudQuad(quad, pClip);
         }
     }
 
@@ -2463,7 +2476,8 @@ void GameplayHudOverlaySupport::renderSearchDimmedItem(
     float x,
     float y,
     float width,
-    float height)
+    float height,
+    const GameplayResolvedHudLayoutElement *pClip)
 {
     GameplayHudBatchQuad quad;
     quad.textureHandle = icon.textureHandle;
@@ -2472,7 +2486,24 @@ void GameplayHudOverlaySupport::renderSearchDimmedItem(
     quad.width = width;
     quad.height = height;
     quad.tintAbgr = 0x5cffffffu;
+    clipHudQuad(quad, pClip);
     context.gameplayUiRuntime().submitHudQuadBatch(std::span<const GameplayHudBatchQuad>(&quad, 1));
+}
+
+void GameplayHudOverlaySupport::clipHudQuad(GameplayHudBatchQuad &quad, const GameplayResolvedHudLayoutElement *pClip)
+{
+    if (pClip == nullptr)
+    {
+        return;
+    }
+
+    const float clipX = std::max(0.0f, std::round(pClip->x));
+    const float clipY = std::max(0.0f, std::round(pClip->y));
+    quad.clipped = true;
+    quad.scissorX = uint16_t(clipX);
+    quad.scissorY = uint16_t(clipY);
+    quad.scissorWidth = uint16_t(std::max(0.0f, std::round(pClip->x + pClip->width) - clipX));
+    quad.scissorHeight = uint16_t(std::max(0.0f, std::round(pClip->y + pClip->height) - clipY));
 }
 
 void GameplayHudOverlaySupport::renderPouchIcon(
@@ -2591,18 +2622,7 @@ void GameplayHudOverlaySupport::renderSkillSwitchGem(
     quad.y = std::round(centerY - quadHeight * 0.5f);
     quad.width = std::round(quadWidth);
     quad.height = std::round(quadHeight);
-
-    if (pClip != nullptr)
-    {
-        const float clipX = std::max(0.0f, std::round(pClip->x));
-        const float clipY = std::max(0.0f, std::round(pClip->y));
-        quad.clipped = true;
-        quad.scissorX = uint16_t(clipX);
-        quad.scissorY = uint16_t(clipY);
-        quad.scissorWidth = uint16_t(std::max(0.0f, std::round(pClip->x + pClip->width) - clipX));
-        quad.scissorHeight = uint16_t(std::max(0.0f, std::round(pClip->y + pClip->height) - clipY));
-    }
-
+    clipHudQuad(quad, pClip);
     context.gameplayUiRuntime().submitHudQuadBatch(std::span<const GameplayHudBatchQuad>(&quad, 1));
 }
 } // namespace OpenYAMM::Game

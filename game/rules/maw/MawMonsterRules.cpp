@@ -577,6 +577,13 @@ GameplayMonsterBolsterResult MawMonsterRules::resolveMonsterByRules(
     ActorRulesetFacts facts =
         context.pExistingFacts != nullptr ? *context.pExistingFacts : ActorRulesetFacts{};
 
+    // A world's placed boss row (its balance file's `bosses`, H-86) takes its health multiplier once, on the actor's
+    // first resolve; the saved facts keep it from then on.
+    if (facts.empty())
+    {
+        facts.bossHealthMultiplier *= float(m_rules.mapLevels().bossHealthMultiplier(stats.id));
+    }
+
     // Every resolve takes the level the map gives now, so survivors follow banked levels, a progression change or a
     // reset when the map loads or the rules change (MON:383-665); a boss keeps its affix and rolls.
     const std::unordered_map<int, int> &levels = m_rules.monsterLevels(*context.pMonsterTable, *context.pMap);
@@ -711,10 +718,10 @@ GameplayMonsterBolsterResult MawMonsterRules::resolveMonsterByRules(
         result.moveSpeed = uint16_t(stats.speed + (400 - stats.speed) / 2 + 100);
     }
 
-    // MAW moves a Swift boss twice as far each frame while it walks.
+    // A Swift boss moves three times as fast (MAW doubles its step each frame; DEVIATIONS.md 205).
     if (mawHasBossAffix(facts, MawBossAffix::Swift))
     {
-        result.moveSpeed = uint16_t(std::min(2 * int(result.moveSpeed), 65535));
+        result.moveSpeed = uint16_t(std::min(3 * int(result.moveSpeed), 65535));
     }
 
     // A boss's first spell is cast at its skill times the boss's damage multiplier (generateBoss, MON:3074-3075).
@@ -1582,6 +1589,38 @@ size_t MawMonsterRules::arenaMinimumTypes() const
     return 12;
 }
 
+bool MawMonsterRules::allowsHitReaction(uint64_t actorKey, bool melee, float gameMinutes) const
+{
+    // A blow always staggers; a missile or a spell once per 3 game minutes per monster (MonsterHitstun.lua, MAW
+    // d405ea42, c1072c66).
+    constexpr float RangedHitReactionMinutes = 3.0f;
+
+    if (melee)
+    {
+        return true;
+    }
+
+    const auto last = m_lastRangedHitReaction.find(actorKey);
+
+    if (last != m_lastRangedHitReaction.end() && gameMinutes - last->second < RangedHitReactionMinutes)
+    {
+        return false;
+    }
+
+    m_lastRangedHitReaction[actorKey] = gameMinutes;
+    return true;
+}
+
+int MawMonsterRules::arenaWinGold(int reward) const
+{
+    // The ordinary bouts pay a million in all in a game (NORMAL_ARENA_GOLD_CAP, zzMaw_Arena.lua:300-313).
+    constexpr uint32_t ArenaGoldCap = 1000000;
+    uint32_t &paid = m_rules.state().arenaGoldPaid;
+    const uint32_t gold = std::min(uint32_t(std::max(reward, 0)), ArenaGoldCap - std::min(paid, ArenaGoldCap));
+    paid += gold;
+    return int(gold);
+}
+
 int MawMonsterRules::arenaDrawLevel(
     const MonsterTable::MonsterStatsEntry &stats, const MonsterTable &monsterTable, const MapStatsEntry &map) const
 {
@@ -1735,6 +1774,7 @@ void MawMonsterRules::decorationsRenumbered(const std::string &mapFileName, std:
 
 void MawMonsterRules::mapLoaded(const std::string &mapFileName, bool refilled) const
 {
+    m_lastRangedHitReaction.clear();
     const std::string fileName = lowerFileName(mapFileName);
     MawGameState &state = m_rules.state();
     m_usedDecorationsMap = fileName;

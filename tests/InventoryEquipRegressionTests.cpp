@@ -766,6 +766,42 @@ TEST_CASE("clubs equip without a learned skill")
     }
 }
 
+TEST_CASE("an EquipWithoutSkill weapon equips without its learned skill")
+{
+    const OpenYAMM::Tests::RegressionGameData &gameData = requireRegressionGameData();
+
+    OpenYAMM::Game::Character character = {};
+
+    OpenYAMM::Game::CharacterDollTypeEntry dollType = {};
+    dollType.canEquipArmor = true;
+    dollType.canEquipHelm = true;
+    dollType.canEquipWeapon = true;
+
+    // MM7's Iron Feather, the two-handed sword Xeen's Slayer Sword (U-17) is drawn as.
+    const OpenYAMM::Game::ItemDefinition *pIronFeather = gameData.itemTable.get(1303);
+    REQUIRE(pIronFeather != nullptr);
+    REQUIRE(pIronFeather->skillGroup == "Sword");
+
+    CHECK_FALSE(OpenYAMM::Game::GameMechanics::canCharacterEquipItem(character, *pIronFeather, &dollType));
+
+    OpenYAMM::Game::ItemDefinition slayerSword = *pIronFeather;
+    slayerSword.contentFlags.push_back("EquipWithoutSkill");
+
+    CHECK(OpenYAMM::Game::GameMechanics::canCharacterEquipItem(character, slayerSword, &dollType));
+    CHECK_FALSE(OpenYAMM::Game::GameMechanics::equipRefusalReason(character, slayerSword, &dollType).has_value());
+
+    const std::optional<OpenYAMM::Game::CharacterEquipPlan> plan =
+        OpenYAMM::Game::GameMechanics::resolveCharacterEquipPlan(
+            character,
+            slayerSword,
+            &gameData.itemTable,
+            &dollType,
+            std::nullopt,
+            false);
+    REQUIRE(plan.has_value());
+    CHECK(plan->targetSlot == OpenYAMM::Game::EquipmentSlot::MainHand);
+}
+
 TEST_CASE("negative accuracy does not block items without a stat requirement")
 {
     const OpenYAMM::Tests::RegressionGameData &gameData = requireRegressionGameData();
@@ -895,6 +931,34 @@ TEST_CASE("blaster shotgun fans seven half-strength bolts with slower recovery t
     CHECK_EQ(shotgun.rangedMinDamage + shotgun.rangedMaxDamage,
         doctest::Approx((rifle.rangedMinDamage + rifle.rangedMaxDamage) / 2.0).epsilon(0.05));
     CHECK(shotgun.rangedRecoverySeconds > rifle.rangedRecoverySeconds);
+}
+
+TEST_CASE("a BlastBlaster gun's shot explodes like a Carnage arrow and keeps its blaster damage")
+{
+    OpenYAMM::Game::CharacterAttackResult shot = {};
+    shot.mode = OpenYAMM::Game::CharacterAttackMode::Blaster;
+    shot.damageType = OpenYAMM::Game::CombatDamageType::Irresistible;
+    OpenYAMM::Game::Character gunner = {};
+
+    // An ordinary blaster: a plain bolt.
+    OpenYAMM::Game::GameMechanics::applyExplosiveArrows(gunner, shot);
+    CHECK_FALSE(shot.explosiveArrow);
+
+    // The flag worn (an equipped item's content flags reach equippedItemEffectFlags): it bursts, still irresistible.
+    gunner.equippedItemEffectFlags.insert("BlastBlaster");
+    OpenYAMM::Game::GameMechanics::applyExplosiveArrows(gunner, shot);
+    CHECK(shot.explosiveArrow);
+    CHECK(shot.damageType == OpenYAMM::Game::CombatDamageType::Irresistible);
+
+    // Bows and blows ignore it: only a Carnage bow's ExplosiveArrows turns an arrow.
+    OpenYAMM::Game::CharacterAttackResult arrow = {};
+    arrow.mode = OpenYAMM::Game::CharacterAttackMode::Bow;
+    OpenYAMM::Game::GameMechanics::applyExplosiveArrows(gunner, arrow);
+    CHECK_FALSE(arrow.explosiveArrow);
+    OpenYAMM::Game::CharacterAttackResult blow = {};
+    blow.mode = OpenYAMM::Game::CharacterAttackMode::Melee;
+    OpenYAMM::Game::GameMechanics::applyExplosiveArrows(gunner, blow);
+    CHECK_FALSE(blow.explosiveArrow);
 }
 
 TEST_CASE("projectile fans spread evenly across the arc around the aim")

@@ -663,6 +663,7 @@ int adjustedIncomingDamageForMember(
     hit.attackerCurrentHp = sourceActor ? sourceActor->currentHp : 0;
     hit.attackerMaxHp = sourceActor ? sourceActor->maxHp : 0;
     hit.attack2 = event.ability == GameplayActorAttackAbility::Attack2;
+    hit.deathBlast = event.deathBlast;
     hit.spellId = event.spellId;
     hit.rolledAmount = event.damage;
     hit.attackerDebuffed = sourceActor && sourceActor->damageDebuffed;
@@ -1370,6 +1371,7 @@ GameplayCombatController::CombatEvent GameplayCombatController::buildPartyProjec
     uint32_t sourcePartyMemberIndex,
     uint32_t targetActorId,
     int damage,
+    CombatDamageType damageType,
     int spellId,
     bool hit,
     bool killed,
@@ -1382,6 +1384,7 @@ GameplayCombatController::CombatEvent GameplayCombatController::buildPartyProjec
     event.sourcePartyMemberIndex = sourcePartyMemberIndex;
     event.targetActorId = targetActorId;
     event.damage = hit ? damage : 0;
+    event.damageType = damageType;
     event.spellId = spellId;
     event.hit = hit;
     event.killed = killed;
@@ -1930,6 +1933,12 @@ void GameplayCombatController::handlePendingCombatEvents(
                         std::round(static_cast<float>(event.damage) * pSourceMember->vampiricHealFraction))));
             }
 
+            // Hesper's Siphoner: its share of the damage, missiles and spells alike, back as HP and SP over 2 s.
+            if (event.hit && event.damage > 0 && pSourceMember != nullptr && pSourceMember->implantSiphonPercent > 0.0f)
+            {
+                context.party.addImplantSiphon(event.sourcePartyMemberIndex, event.damage);
+            }
+
             continue;
         }
 
@@ -2106,6 +2115,24 @@ void GameplayCombatController::handlePendingCombatEvents(
                 gameplayCombatTraceWrite(out.str());
             });
             continue;
+        }
+
+        // Hesper's Mirror Carapace: a chance to send a monster's physical missile (never a spell) back at its shooter,
+        // owned by the wearer (the reflected-damage path, which co-op relays), at the damage it would have dealt.
+        if (event.type == CombatEventType::PartyProjectileImpact && !event.affectsAllParty && pTargetMember != nullptr
+            && targetMemberIndex && pTargetMember->reflectPercent > 0.0f && context.pWorldRuntime != nullptr
+            && event.damage > 0 && event.spellId == 0)
+        {
+            std::mt19937 reflectRng = buildMonsterAttackRng(event, 0x7ef1ec7u, animationTicks(context.pRuntime));
+
+            if (std::uniform_real_distribution<float>(0.0f, 100.0f)(reflectRng) < pTargetMember->reflectPercent)
+            {
+                context.pWorldRuntime->applyReflectedDamageToActor(
+                    event.sourceId, event.damage, event.damageType, static_cast<uint32_t>(*targetMemberIndex));
+                showHitStatus(context.pRuntime,
+                    Engine::tr("{name} sends the missile back", {{"name", pTargetMember->name}}));
+                continue;
+            }
         }
 
         const bool isPhysicalProjectile =
@@ -2493,11 +2520,23 @@ void GameplayCombatController::recordPartyProjectileImpact(
     m_pendingCombatEvents.back().firedDistance = firedDistance;
 }
 
+void GameplayCombatController::recordMonsterBlastImpact(
+    uint32_t sourceId,
+    int damage,
+    CombatDamageType damageType,
+    bool deathBlast)
+{
+    queueCombatEvent(buildPartyProjectileImpactEvent(
+        sourceId, damage, 0, 0, true, damageType, GameplayActorAttackAbility::Attack1));
+    m_pendingCombatEvents.back().deathBlast = deathBlast;
+}
+
 void GameplayCombatController::recordPartyProjectileActorImpact(
     uint32_t sourceId,
     uint32_t sourcePartyMemberIndex,
     uint32_t targetActorId,
     int damage,
+    CombatDamageType damageType,
     int spellId,
     bool hit,
     bool killed,
@@ -2510,6 +2549,7 @@ void GameplayCombatController::recordPartyProjectileActorImpact(
             sourcePartyMemberIndex,
             targetActorId,
             damage,
+            damageType,
             spellId,
             hit,
             killed,

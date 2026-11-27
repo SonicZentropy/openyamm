@@ -326,7 +326,8 @@ public:
         std::string &failure);
     bool executeMapEvent(uint16_t eventId, std::string &failure);
     // A scenario's own Lua (lua_event) run as an event of the current map, after the map's event support.
-    bool runLuaEvent(const std::string &source, PlayerId player, std::string &failure);
+    // worldCommon: the map's world's events/common scripts load before the source (its helpers, as map events have).
+    bool runLuaEvent(const std::string &source, PlayerId player, bool worldCommon, std::string &failure);
     bool selectDialogAction(size_t actionIndex, std::string &failure);
     bool selectDialogActionById(uint32_t actionId, std::string &failure);
     bool answerPendingInputPrompt(
@@ -403,6 +404,8 @@ public:
     bool chargeActor(size_t actorIndex, std::string &failure);
     // The actor starts its frenzy now (its frenzy modifier's roar, then the frenzy).
     bool frenzyActor(size_t actorIndex, std::string &failure);
+    // The actor starts its detonation's charge now (its detonate modifier's charge, then the blast).
+    bool detonateActor(size_t actorIndex, std::string &failure);
     // The map's charges so far (empty without a map that runs them).
     std::optional<GameplayChargeCounts> chargeCounts() const;
     // The active map's projectiles (null without a map).
@@ -437,6 +440,8 @@ public:
     MawRules *mawRules();
     // Runs a debug console line as typed; output gets what the console printed. False when it reported an error.
     bool runConsoleLine(const std::string &line, std::string &output, std::string &failure);
+    // A left press and release in the scenario's 640 x 480 gameplay viewport.
+    void clickHud(float x, float y);
     // The launch directives debug.startup_console_file and debug.exit_pose_path, done as the game does them; output
     // is the console's report, or the exit pose file's text.
     bool runStartupConsoleFile(const std::filesystem::path &path, std::string &output, std::string &failure);
@@ -454,6 +459,10 @@ public:
     // Wears the first pack item of this id that any member carries (the wearer's own bag first) on the member in the
     // slot, under the game's wearing rules; a refused item stays where it was.
     bool equipCarriedItem(size_t memberIndex, uint32_t itemId, EquipmentSlot slot, std::string &failure);
+    // Fits the first pack item of this id any member carries into the member's implant socket (Party::fitImplant, as
+    // the implants overlay does); a refused implant stays where it was and `result` says why.
+    bool fitCarriedImplant(size_t memberIndex, uint32_t itemId, ImplantSocket socket, Party::ImplantFitResult &result,
+        std::string &failure);
     // Right-clicks the target member's portrait with the carrier's first pack item of this id under the cursor,
     // through the live input path (on the inventory page when `inventoryOpen`). By default the press lands on the
     // portrait and a scroll's text must close with the release; with `releaseOverPortrait` (Modern controls) the
@@ -512,6 +521,8 @@ public:
     EventRuntimeState *eventRuntimeState();
     const EventRuntimeState *eventRuntimeState() const;
     const IGameplayWorldRuntime *worldRuntime() const;
+    // The music track the map plays for the party where it stands: its world.yml music area's or the map's own.
+    int musicTrack() const;
     // The status lines shown since the last call (" | " between them), over steps, map moves and walks: the lines the
     // events asked for and not yet shown are shown first, as the game's next frame shows them.
     std::string takeStatusLines();

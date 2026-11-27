@@ -428,6 +428,8 @@ struct EventRuntimeState
         std::string socket;
         float seconds = 0.0f;
         float scale = 1.0f;
+        // Above 0 (with seconds): the scale grows (or shrinks) to this over the seconds (a detonation's charge).
+        float endScale = 0.0f;
         bool stop = false;
     };
 
@@ -723,6 +725,10 @@ struct EventRuntimeState
     std::optional<bool> snowEnabled;
     std::optional<bool> rainEnabled;
     std::optional<std::string> outdoorSkyTextureOverride;
+    // evt.CallMapHook(name): the active map's own event titled "hook:<name>" runs once the calling event is done (its
+    // world runtime, runMapHookRequests), in the map's program: a world script's (or a behaviour's) way into a map's
+    // own Lua, whichever program called. Not saved.
+    std::vector<std::string> mapHookRequests;
     // evt.SetFog / evt.ClearFog: a map script's fog over an indoor map's scene fog (devdocs/INDOOR_FOG.md "Fog from
     // Lua"), faded in over `seconds` from the fog shown; each call raises `revision`. Not saved: the map's Lua sets it
     // again on load.

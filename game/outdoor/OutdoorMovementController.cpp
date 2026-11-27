@@ -194,14 +194,14 @@ bool bboxIntersects(
 
 bool terrainSlopeTooHigh(const OutdoorMapData &outdoorMapData, float x, float y)
 {
-    const float gridXFloat = outdoorWorldToGridXFloat(x);
-    const float gridYFloat = outdoorWorldToGridYFloat(y);
-    const int gridX = std::clamp(static_cast<int>(std::floor(gridXFloat)), 0, OutdoorMapData::TerrainWidth - 2);
-    const int gridY = std::clamp(static_cast<int>(std::floor(gridYFloat)), 0, OutdoorMapData::TerrainHeight - 2);
-    const size_t index00 = static_cast<size_t>(gridY * OutdoorMapData::TerrainWidth + gridX);
-    const size_t index01 = static_cast<size_t>((gridY + 1) * OutdoorMapData::TerrainWidth + gridX);
-    const size_t index10 = static_cast<size_t>(gridY * OutdoorMapData::TerrainWidth + (gridX + 1));
-    const size_t index11 = static_cast<size_t>((gridY + 1) * OutdoorMapData::TerrainWidth + (gridX + 1));
+    const float gridXFloat = outdoorWorldToGridXFloat(outdoorMapData, x);
+    const float gridYFloat = outdoorWorldToGridYFloat(outdoorMapData, y);
+    const int gridX = std::clamp(static_cast<int>(std::floor(gridXFloat)), 0, outdoorMapData.terrainSide - 2);
+    const int gridY = std::clamp(static_cast<int>(std::floor(gridYFloat)), 0, outdoorMapData.terrainSide - 2);
+    const size_t index00 = static_cast<size_t>(gridY * outdoorMapData.terrainSide + gridX);
+    const size_t index01 = static_cast<size_t>((gridY + 1) * outdoorMapData.terrainSide + gridX);
+    const size_t index10 = static_cast<size_t>(gridY * outdoorMapData.terrainSide + (gridX + 1));
+    const size_t index11 = static_cast<size_t>((gridY + 1) * outdoorMapData.terrainSide + (gridX + 1));
     const int z00 = static_cast<int>(outdoorMapData.heightMap[index00]) * OutdoorMapData::TerrainHeightScale;
     const int z01 = static_cast<int>(outdoorMapData.heightMap[index01]) * OutdoorMapData::TerrainHeightScale;
     const int z10 = static_cast<int>(outdoorMapData.heightMap[index10]) * OutdoorMapData::TerrainHeightScale;
@@ -232,18 +232,22 @@ bool terrainSlopeTooHigh(const OutdoorMapData &outdoorMapData, float x, float y)
     return (maxZ - minZ) > OutdoorMapData::TerrainTileSize;
 }
 
-bool isOutdoorLandMaskWater(const std::optional<std::vector<uint8_t>> &outdoorLandMask, float x, float y)
+bool isOutdoorLandMaskWater(
+    const OutdoorMapData &outdoorMapData,
+    const std::optional<std::vector<uint8_t>> &outdoorLandMask,
+    float x,
+    float y)
 {
     if (!outdoorLandMask || outdoorLandMask->empty())
     {
         return false;
     }
 
-    const float gridX = outdoorWorldToGridXFloat(x);
-    const float gridY = outdoorWorldToGridYFloat(y);
-    const int tileX = std::clamp(static_cast<int>(std::floor(gridX)), 0, OutdoorMapData::TerrainWidth - 2);
-    const int tileY = std::clamp(static_cast<int>(std::floor(gridY)), 0, OutdoorMapData::TerrainHeight - 2);
-    const int landMaskWidth = OutdoorMapData::TerrainWidth - 1;
+    const float gridX = outdoorWorldToGridXFloat(outdoorMapData, x);
+    const float gridY = outdoorWorldToGridYFloat(outdoorMapData, y);
+    const int tileX = std::clamp(static_cast<int>(std::floor(gridX)), 0, outdoorMapData.terrainSide - 2);
+    const int tileY = std::clamp(static_cast<int>(std::floor(gridY)), 0, outdoorMapData.terrainSide - 2);
+    const int landMaskWidth = outdoorMapData.terrainSide - 1;
     const size_t tileIndex = static_cast<size_t>(tileY * landMaskWidth + tileX);
 
     if (tileIndex >= outdoorLandMask->size())
@@ -260,7 +264,8 @@ bool isOutdoorPositionWater(
     float x,
     float y)
 {
-    return isOutdoorTerrainWater(outdoorMapData, x, y) || isOutdoorLandMaskWater(outdoorLandMask, x, y);
+    return isOutdoorTerrainWater(outdoorMapData, x, y)
+        || isOutdoorLandMaskWater(outdoorMapData, outdoorLandMask, x, y);
 }
 
 float pointSegmentDistanceSquared2d(
@@ -1298,7 +1303,27 @@ float faceSignedDistance(const OutdoorFaceGeometryData &geometry, const bx::Vec3
     return vecDot(geometry.normal, vecSubtract(point, geometry.vertices[0]));
 }
 
-bool floorRiseHasClearance(
+// The 2D distance from a point to a face's outline seen from above; 0 inside it.
+float pointPolygonDistance2d(float x, float y, const std::vector<bx::Vec3> &vertices)
+{
+    if (isPointInsideOutdoorPolygon(x, y, vertices))
+    {
+        return 0.0f;
+    }
+
+    float distanceSquared = std::numeric_limits<float>::max();
+
+    for (size_t index = 0; index < vertices.size(); ++index)
+    {
+        const size_t nextIndex = (index + 1) % vertices.size();
+        distanceSquared = std::min(distanceSquared, pointSegmentDistanceSquared2d(
+            x, y, vertices[index].x, vertices[index].y, vertices[nextIndex].x, vertices[nextIndex].y));
+    }
+
+    return std::sqrt(distanceSquared);
+}
+
+bool actorFloorRiseHasClearance(
     const std::vector<OutdoorFaceGeometryData> &faces,
     const std::vector<size_t> &candidateFaceIndices,
     const FloorSample &floor,
@@ -1356,8 +1381,25 @@ bool floorRiseHasClearance(
             continue;
         }
 
-        if (maxZ > bodyMinZ && minZ < bodyMaxZ
-            && isPointInsideOrNearPolygon(position.x, position.y, geometry.vertices, radius - CollisionEpsilon))
+        if (maxZ <= bodyMinZ || minZ >= bodyMaxZ)
+        {
+            continue;
+        }
+
+        const float distance = pointPolygonDistance2d(position.x, position.y, geometry.vertices);
+
+        if (distance > radius - CollisionEpsilon)
+        {
+            continue;
+        }
+
+        // The sweep moves the body's low sphere, its centre radius + 1 over the feet: a face that stays under that
+        // sphere's rounded bottom at its distance is a lip the sweep crosses (a tread's edge a few units over rising
+        // land), not a body in the lift (D-192). A flat bottom here stalled walkers uphill only.
+        const float roundedBottomZ =
+            position.z + GroundSnapHeight + radius - std::sqrt(std::max(0.0f, radius * radius - distance * distance));
+
+        if (maxZ > roundedBottomZ + CollisionEpsilon)
         {
             return false;
         }
@@ -1879,7 +1921,8 @@ OutdoorMoveState OutdoorMovementController::initializeStateForBody(
     state.supportOnWater = floor.hasFloor
         && (floor.isFluid
         || (!floor.fromBModel
-            && (isOutdoorTerrainWater(*m_pOutdoorMapData, x, y) || isOutdoorLandMaskWater(m_outdoorLandMask, x, y))));
+            && (isOutdoorTerrainWater(*m_pOutdoorMapData, x, y)
+                || isOutdoorLandMaskWater(*m_pOutdoorMapData, m_outdoorLandMask, x, y))));
     state.supportOnBurning = floor.hasFloor && floor.isBurning;
     state.airborne = state.footZ > groundZ + GroundSnapHeight;
     state.landedThisFrame = false;
@@ -2882,8 +2925,8 @@ OutdoorMoveState OutdoorMovementController::resolveMoveForBody(
     if (landedThisFrame
         && !finalFloor.fromBModel
         && isOutdoorVoidCell(*m_pOutdoorMapData,
-            int(std::floor(outdoorWorldToGridXFloat(partyNewPosition.x))),
-            int(std::floor(outdoorWorldToGridYFloat(partyNewPosition.y)))))
+            int(std::floor(outdoorWorldToGridXFloat(*m_pOutdoorMapData, partyNewPosition.x))),
+            int(std::floor(outdoorWorldToGridYFloat(*m_pOutdoorMapData, partyNewPosition.y)))))
     {
         // The void's floor (terrain.void) is no ground: a party that walked over the world's edge is lifted back onto
         // the rim by the map's rescue, whose fall is the only one it takes.
@@ -2902,7 +2945,7 @@ OutdoorMoveState OutdoorMovementController::resolveMoveForBody(
         // A terrain lift may put the feet above a low tread/bridge underside: that is not overhead.
         // For a very large lift still cover the head's entire ascent, so it cannot tunnel past a roof.
         const float clearanceBottom = std::min(partyNewPosition.z, state.footZ + bodyHeight);
-        if (!floorRiseHasClearance(m_faces, candidateFaceIndices, raisedSupport,
+        if (!actorFloorRiseHasClearance(m_faces, candidateFaceIndices, raisedSupport,
                 {partyNewPosition.x, partyNewPosition.y, clearanceBottom}, bodyRadius, bodyHeight, true))
         {
             OutdoorMoveState blocked = state;
@@ -3100,14 +3143,14 @@ OutdoorMoveState OutdoorMovementController::resolveOutdoorActorMove(
         [&](FloorSample &floor) -> bool
     {
         if (floor.hasFloor && floor.height + GroundSnapHeight > actorPosition.z + CollisionEpsilon
-            && !floorRiseHasClearance(m_faces, candidateFaceIndices, floor, actorPosition, bodyRadius, bodyHeight))
+            && !actorFloorRiseHasClearance(m_faces, candidateFaceIndices, floor, actorPosition, bodyRadius, bodyHeight))
         {
             // An upper floor without clearance must not hide usable support below it.
             floor = queryFloorLevel(
                 *m_pOutdoorMapData, bModelGround, m_faces, state, &candidateFaceIndices, bodyRadius, 0.0f,
                 actorPosition.x, actorPosition.y, actorPosition.z, FloorSupportMode::ActorConditionalBModels);
             if (floor.hasFloor && floor.height + GroundSnapHeight > actorPosition.z + CollisionEpsilon
-                && !floorRiseHasClearance(
+                && !actorFloorRiseHasClearance(
                     m_faces, candidateFaceIndices, floor, actorPosition, bodyRadius, bodyHeight))
             {
                 return false;
@@ -3369,7 +3412,7 @@ OutdoorMoveState OutdoorMovementController::resolveOutdoorActorMove(
                     hasFaceAttribute(pGeometry->attributes, FaceAttribute::Fluid), false,
                     hit.bModelIndex, hit.faceIndex
                 };
-                if (!floorRiseHasClearance(
+                if (!actorFloorRiseHasClearance(
                         m_faces, candidateFaceIndices, stepFloor, actorPosition, bodyRadius, bodyHeight))
                 {
                     actorVelocity.x = 0.0f;

@@ -19,6 +19,7 @@ add_executable(openyamm_unit_tests
     MapWorldOwnershipTests.cpp
     ChestRegressionTests.cpp
     CompletionCertificateTests.cpp
+    WebOfWorldsTests.cpp
     ContentManifestTests.cpp
     WorldDecorationTests.cpp
     RulesetTests.cpp
@@ -34,6 +35,7 @@ add_executable(openyamm_unit_tests
     HeldWeaponTests.cpp
     SoloTalentTests.cpp
     MonsterModifierTests.cpp
+    BossDetonateTests.cpp
     CinematicRuntimeTests.cpp
     SceneOverlayTests.cpp
     Mm9ActorRulesTests.cpp
@@ -59,6 +61,7 @@ add_executable(openyamm_unit_tests
     MawCraftingTests.cpp
     MawDimensionMapTests.cpp
     MawGapTests.cpp
+    MawUpstreamSyncTests.cpp
     MawBossAffixTests.cpp
     MawSpellClassTests.cpp
     MawAuraReportTests.cpp
@@ -172,6 +175,7 @@ add_executable(openyamm_unit_tests
     WaterRenderingTests.cpp
     PartyRegressionTests.cpp
     TechnologySkillTests.cpp
+    ImplantTests.cpp
     PathMapTests.cpp
     PathPlannerTests.cpp
     RegressionMapLoader.cpp
@@ -207,6 +211,7 @@ add_executable(openyamm_unit_tests
     Utf8TextTests.cpp
     TerrainDecorationTests.cpp
     OutdoorMeadowTests.cpp
+    OutdoorMapV2Tests.cpp
     ../game/outdoor/TerrainDecorationData.cpp
     ../game/outdoor/TerrainDecorationRenderer.cpp
     TextureFilteringTests.cpp
@@ -396,8 +401,10 @@ add_executable(openyamm_unit_tests
     ../game/tables/MonsterRelationAddOns.cpp
     ../game/tables/MonsterProjectileTable.cpp
     ../game/tables/MergedBaseTables.cpp
+    ../game/tables/WebOfWorldsTable.cpp
     ../game/tables/PotionEffectTable.cpp
     ../game/rules/CombatRules.cpp
+    ../game/rules/CrowdControlDiminishing.cpp
     ../game/rules/ExperienceRules.cpp
     ../game/rules/GameRules.cpp
     ../game/rules/ItemRules.cpp
@@ -591,6 +598,7 @@ add_executable(openyamm_runtime_tests
     MapStateResetRuntimeTests.cpp
     MawMm9ShopRuntimeTests.cpp
     CoopNetTests.cpp
+    HeldKeyRepeatTests.cpp
 )
 
 target_include_directories(openyamm_runtime_tests PRIVATE
