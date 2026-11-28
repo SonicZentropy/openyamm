@@ -430,6 +430,16 @@ std::string AtlasScreen::regionTexture(const WorldRecord &record) const
     return "worlds/" + record.map->worldId + "/icons/" + stem;
 }
 
+// True when the world ships a thumbnail for this region under its icon package. Region tiles ask for art by
+// map-file stem, and worlds do not all carry one for every map, so ask before resolving to avoid a per-frame miss.
+bool AtlasScreen::recordHasRegionArt(const WorldRecord &record, const std::string &stem) const
+{
+    static Engine::DirectoryAssetPathCache directories;
+    static Engine::AssetPathLookupCache paths;
+    return Engine::findCookedOrImageAssetPath(assetFileSystem(),
+        "worlds/" + record.map->worldId + "/icons", stem, directories, paths).has_value();
+}
+
 void AtlasScreen::rebuildWorld()
 {
     m_world = WorldDatabase(m_data.mapStats(), m_data.houseTable(), m_data.npcDialogTable(),
@@ -1145,13 +1155,23 @@ void AtlasScreen::drawMap()
                 const Rect tile{x - 33 * designScale(), y - tileHeight / 2 * designScale(),
                                 66 * designScale(), tileHeight * designScale()};
                 regionalTile = tile;
-                if (m_guide && region.kind == WorldRecordKind::Region)
+                // A plane the presentation positions maps to an overview tile even when its own scene is
+                // indoor (MM8's Plane of Earth is a .blv, still listed with Air/Fire/Water at position
+                // 0.92), so gate on the tile's own art rather than on the record kind.
+                if (m_guide && (region.kind == WorldRecordKind::Region || region.position))
                 {
                     // Resolve the art here, but paint it after the tile's own button: button("button_square")
                     // fills the whole hit area with an opaque plate, which painted over the thumbnail and left
                     // only the plate and its pin dot visible.
-                    regionalTexture = regionTexture(region);
-                    regionSize = textureSize(regionalTexture);
+                    // Only ask for art the world actually ships: a region with no thumbnail of its own (MM8's
+                    // Plane of Earth has none in any pack) otherwise misses and logs once per frame in Guide mode.
+                    const std::string regionTextureStem =
+                        std::filesystem::path(region.map->fileName).stem().string();
+                    if (recordHasRegionArt(region, regionTextureStem))
+                    {
+                        regionalTexture = regionTexture(region);
+                        regionSize = textureSize(regionalTexture);
+                    }
                     if (std::getenv("OPENYAMM_ATLAS_TRACE") != nullptr)
                     {
                         std::cout << "[atlas-tile] " << region.name() << " file=" << region.map->fileName
