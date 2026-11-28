@@ -1,4 +1,5 @@
 #include "engine/Localization.h"
+#include "engine/ImageAssetLoader.h"
 #include "game/ui/screens/AtlasScreen.h"
 #include "game/data/GameDataRepository.h"
 #include "game/data/GameDataLoader.h"
@@ -414,12 +415,18 @@ void AtlasScreen::select(const WorldRecord &record)
 
 std::string AtlasScreen::regionTexture(const WorldRecord &record) const
 {
-    const std::string base = "worlds/" + record.map->worldId + "/icons/"
-        + std::filesystem::path(record.map->fileName).stem().string();
-    for (const char *pExtension : {".png", ".bmp", ".pcx"})
-        if (assetFileSystem().exists(base + pExtension))
-            return base + pExtension;
-    return base;
+    // Region art ships inside the world's icon tier package (worlds/<world>/icons_x2/out01.bmp), not under a
+    // plain worlds/<world>/icons/ folder, so probing literal extensions there never matched and every schematic
+    // region tile drew its outline and pin dot over empty space. Resolve through the same tier-aware finder the
+    // Atlas port tests use, which searches the scale tiers and the cooked .oytex files.
+    static Engine::DirectoryAssetPathCache directories;
+    static Engine::AssetPathLookupCache paths;
+    const std::string stem = std::filesystem::path(record.map->fileName).stem().string();
+    const std::optional<std::string> resolved = Engine::findCookedOrImageAssetPath(
+        assetFileSystem(), "worlds/" + record.map->worldId + "/icons", stem, directories, paths);
+    if (resolved)
+        return *resolved;
+    return "worlds/" + record.map->worldId + "/icons/" + stem;
 }
 
 void AtlasScreen::rebuildWorld()
