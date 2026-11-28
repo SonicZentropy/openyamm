@@ -4691,6 +4691,15 @@ void GameplayPartyOverlayRenderer::renderJournalOverlay(GameplayScreenRuntime &c
     }
     else if (journalScreen.view == GameplayUiController::JournalView::Map)
     {
+#ifdef OPENYAMM_WITH_ATLAS
+        // journal.yml defines JournalAtlasButton, but nothing drew it: the click target was wired into
+        // GameplayOverlayInputController without a matching render call here, so the button existed only as an
+        // invisible hit area. Same availability gate as that handler, so a hidden button is also unclickable.
+        if (context.interactionState().interactiveAtlasAvailable)
+        {
+            renderInteractiveTextureLayout("JournalAtlasButton");
+        }
+#endif
         renderInteractiveTextureLayout("JournalMapZoomInButton");
         renderInteractiveTextureLayout("JournalMapZoomOutButton");
         const GameplayScreenRuntime::HudLayoutElement *pMapNote =

@@ -4593,6 +4593,11 @@ const SkyPresetLibrary *OutdoorGameView::skyPresetLibrary() const
 void OutdoorGameView::setSettingsSnapshot(const GameSettings &settings)
 {
     m_gameSettings = settings;
+
+#ifdef OPENYAMM_WITH_ATLAS
+    // See IndoorGameView::setSettingsSnapshot: the settings copy is default-filled when bindSettings runs.
+    m_gameSession.gameplayScreenRuntime().refreshInteractiveAtlasAvailability();
+#endif
     refreshViewDistanceCache();
 
     if (!m_gameSettings.combatText)

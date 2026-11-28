@@ -4051,20 +4051,37 @@ void GameplayScreenRuntime::resetOverlayInteractionState(bool hasFollowers)
     interactionState() = {};
     interactionState().followerPanelOpen = hasFollowers && settingsSnapshot().followerPanel;
 #ifdef OPENYAMM_WITH_ATLAS
-    // The Atlas is offered only when the player turned it on and the map they are on belongs to a world the
-    // Atlas has a presentation for; the frame reset above would otherwise clear it. AtlasScreen falls back to
-    // MM7 when a world has no presentation, so being on MM9 would otherwise open MM7's map.
-    if (settingsSnapshot().interactiveAtlas)
+    refreshInteractiveAtlasAvailability();
+#endif
+}
+
+#ifdef OPENYAMM_WITH_ATLAS
+// The Atlas is offered only when the player turned it on and the map they are on belongs to a world the Atlas
+// has a presentation for. AtlasScreen falls back to MM7 when a world has no presentation, so without the world
+// check, standing on an MM9 map would open MM7's map.
+//
+// Called from the per-frame reset and again once a view hands over its settings. Each view binds the runtime to
+// its own GameSettings *copy* before that copy has been filled in, so a value read during map load is still the
+// default and would latch the Atlas off no matter how the player had configured it.
+//
+// This also runs from view teardown, which unbinds the settings and clears the map first, so nothing here may
+// assume either is present: settingsSnapshot() is an unchecked dereference, and GameSession::data() asserts a
+// repository that release builds do not check. With no map to ask about, the answer is simply "not available".
+void GameplayScreenRuntime::refreshInteractiveAtlasAvailability()
+{
+    interactionState().interactiveAtlasAvailable = false;
+
+    if (m_pSettings != nullptr && m_pSettings->interactiveAtlas && m_session.hasDataRepository()
+        && m_session.hasCurrentMapFileName())
     {
-        const MapStatsEntry *pCurrentMap = m_session.hasCurrentMapFileName()
-            ? m_session.data().mapStats().findByFileName(m_session.currentMapFileName())
-            : nullptr;
+        const MapStatsEntry *pCurrentMap =
+            m_session.data().mapStats().findByFileName(m_session.currentMapFileName());
         interactionState().interactiveAtlasAvailable = pCurrentMap != nullptr
             && (pCurrentMap->worldId == "mm6" || pCurrentMap->worldId == "mm7"
                 || pCurrentMap->worldId == "mm8");
     }
-#endif
 }
+#endif
 
 void GameplayScreenRuntime::toggleFollowerPanel()
 {

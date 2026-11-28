@@ -591,6 +591,20 @@ bool AssetFileSystem::initialize(
             shutdown();
             return false;
         }
+
+        // An extra mount has to be honoured here as well as in the loose-folder branch below. An installed copy
+        // ships index.json, so it takes this branch, and without this loop --extra-mount mounted nothing at all:
+        // a development overlay could replace a map or a data table that the packs do not carry, but not a file
+        // the packs already ship, which is the common case (engine/ui, engine/data_tables).
+        for (auto extraRoot = m_installedContentOptions.extraMountRoots.rbegin();
+             extraRoot != m_installedContentOptions.extraMountRoots.rend(); ++extraRoot)
+        {
+            if (!mountExtraDevelopmentRoot(*extraRoot))
+            {
+                shutdown();
+                return false;
+            }
+        }
     }
     else
     {
