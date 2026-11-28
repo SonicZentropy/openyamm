@@ -4051,8 +4051,18 @@ void GameplayScreenRuntime::resetOverlayInteractionState(bool hasFollowers)
     interactionState() = {};
     interactionState().followerPanelOpen = hasFollowers && settingsSnapshot().followerPanel;
 #ifdef OPENYAMM_WITH_ATLAS
-    // The Atlas is offered only when the player turned it on; the frame reset above would otherwise clear it.
-    interactionState().interactiveAtlasAvailable = settingsSnapshot().interactiveAtlas;
+    // The Atlas is offered only when the player turned it on and the map they are on belongs to a world the
+    // Atlas has a presentation for; the frame reset above would otherwise clear it. AtlasScreen falls back to
+    // MM7 when a world has no presentation, so being on MM9 would otherwise open MM7's map.
+    if (settingsSnapshot().interactiveAtlas)
+    {
+        const MapStatsEntry *pCurrentMap = m_session.hasCurrentMapFileName()
+            ? m_session.data().mapStats().findByFileName(m_session.currentMapFileName())
+            : nullptr;
+        interactionState().interactiveAtlasAvailable = pCurrentMap != nullptr
+            && (pCurrentMap->worldId == "mm6" || pCurrentMap->worldId == "mm7"
+                || pCurrentMap->worldId == "mm8");
+    }
 #endif
 }
 
