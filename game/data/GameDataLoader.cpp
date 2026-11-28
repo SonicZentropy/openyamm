@@ -3314,6 +3314,31 @@ bool GameDataLoader::loadJournalTables(const Engine::AssetFileSystem &assetFileS
         std::cerr << "Failed to parse journal quest table\n";
         return false;
     }
+    // The quest rows and the locations they point at are authored in separate files, so the locations are
+    // optional: a ruleset without them keeps every quest and simply has no guide relationship targets.
+    const std::string questLocationsPath = engineDataTablePath("quest_locations.txt");
+    if (const std::optional<std::string> locationsContents = assetFileSystem.readTextFile(questLocationsPath))
+    {
+        const std::optional<Engine::TextTable> locationsTable =
+            Engine::TextTable::parseTabSeparated(*locationsContents);
+        if (!locationsTable)
+        {
+            std::cerr << "Failed to parse " << questLocationsPath << '\n';
+            return false;
+        }
+
+        std::vector<std::vector<std::string>> locationRows;
+        for (size_t rowIndex = 0; rowIndex < locationsTable->getRowCount(); ++rowIndex)
+        {
+            locationRows.push_back(locationsTable->getRow(rowIndex));
+        }
+
+        if (!m_journalQuestTable.loadLocationRows(locationRows))
+        {
+            std::cerr << "Failed to parse " << questLocationsPath << " relationships\n";
+            return false;
+        }
+    }
 
     if (!m_journalHistoryTable.loadFromRows(historyRows))
     {

@@ -509,8 +509,13 @@ void AtlasScreen::drawScreen(float)
         return;
     }
     textInRect(canvasRect(25, 15, 245, 30), Engine::tr("Interactive Atlas"), "fondamento", 20, 0xffbcddeeu);
+    // Width is shared between however many worlds the ruleset offers: three headers do not fit at the two-world
+    // size, and a fourth would overflow the panel.
+    const float worldCount = float(std::max(size_t(1), m_availableWorlds.size()));
+    const float worldButtonWidth = std::min(105.0f, (230.0f - 10.0f * (worldCount - 1.0f)) / worldCount);
     for (size_t i = 0; i < m_availableWorlds.size(); ++i)
-        if (button("atlas-catalog-" + m_availableWorlds[i], canvasRect(285 + i * 115, 17, 105, 27),
+        if (button("atlas-catalog-" + m_availableWorlds[i],
+                   canvasRect(285 + i * (worldButtonWidth + 10), 17, worldButtonWidth, 27),
                    m_availableWorlds[i], "button", true, m_presentation.worldId == m_availableWorlds[i]))
         {
             selectWorld(m_availableWorlds[i]);
