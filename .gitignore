@@ -73,3 +73,6 @@ __pycache__/
 /tools/upscaling/*.zip
 /tools/upscaling/*.json
 /tools/upscaling/realesrgan-ncnn-vulkan
+
+# Throwaway --user-data profiles from atlas/run testing.
+/atlas-*/
