@@ -195,6 +195,60 @@ Verify by relaunching and checking the log: `attempt to call a nil value` and
 `failed to load map assets` must both be **0**. Each future upstream release that
 adds registration names needs this file regenerated the same way.
 
+### `engine/ui/gameplay/journal.yml` — the button lives here
+
+Same failure mode, one layer up. `JournalAtlasButton` is not drawn in C++; it is
+a **yml node**, and the pack's `journal.yml` does not have it. Without a shadow the
+Atlas data loads, the console reports the mod, and no button appears anywhere.
+
+The pack's copy and `assets_dev`'s differ by exactly one insertion — 31 lines at
+packed line 496, before `JournalMapZoomInButton` — so the merge is additive:
+
+```bash
+python - <<'PY'
+import zipfile, glob, os
+pack = glob.glob(r"Z:/Games/DungeonCrawlers/OpenYAMM/assets/packs/engine.core-*.zip")[0]
+with zipfile.ZipFile(pack) as z:
+    packed = z.read("ui/gameplay/journal.yml").decode("utf-8","replace")
+dev = open("assets_dev/engine/ui/gameplay/journal.yml", encoding="utf-8", newline="").read()
+a = packed.splitlines(keepends=True)
+b = dev.replace("\r\n", "\n").splitlines(keepends=True)   # pack is LF, dev is CRLF
+merged = "".join(a[:495]) + "".join(b[495:526]) + "".join(a[495:])
+os.makedirs("mods/interactive_atlas/engine/ui/gameplay", exist_ok=True)
+open("mods/interactive_atlas/engine/ui/gameplay/journal.yml","w",encoding="utf-8",newline="").write(merged)
+PY
+```
+
+Two traps in that snippet, both hit for real:
+
+- **Line endings differ.** The pack is LF, `assets_dev` is CRLF. Normalise `dev` to
+  the pack's convention; writing the dev file's CRLF into a LF package adds a byte
+  per line. Match the file being shadowed, not the working copy.
+- **The block includes its trailing blank separators.** Slicing 30 lines drops a
+  blank and leaves two packed `- id:` siblings fused; it is 31 lines. Assert
+  `block[0]` is the button and `block[-1]`/`block[-2]` are blank before writing.
+
+Validate before launching — a malformed yml is worse than a missing button:
+
+```bash
+python -c "import yaml; yaml.safe_load(open('mods/interactive_atlas/engine/ui/gameplay/journal.yml',encoding='utf-8'))"
+```
+
+Then confirm the engine took it: the log must contain
+`journal.yml replaces the game's file`.
+
+### The general rule for any fork UI or event feature
+
+A fork feature that ships data into an install needs **every layer the packs own**,
+not just the new files. For the Atlas that is three: the registrations
+(`event_support.lua`), the widget tree (`journal.yml`), and the data
+(`engine/world/atlas/*.yml`, `worlds/**`). Adding a fourth kind of asset means
+asking which packed file describes it and shadowing that too.
+
+The dev build cannot tell you: its overlay supplies the engine layers silently, so
+a missing shadow only shows up against a real install on the current upstream
+release.
+
 `mountNamedMods()` (`engine/AssetFileSystem.cpp`) reads the catalog and mounts
 what `enabled.yml` lists, in order. **A mod the list does not name is off** — an
 installed folder changes nothing by itself, which is the safer default. Refusals
