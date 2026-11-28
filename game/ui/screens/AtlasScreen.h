@@ -29,6 +29,7 @@ private:
     void drawScreen(float deltaSeconds) override;
     void select(const WorldRecord &record);
     void selectWorld(const std::string &worldId);
+    bool recordHasRegionArt(const WorldRecord &record, const std::string &stem) const;
     std::string regionTexture(const WorldRecord &record) const;
     void drawMap();
     void drawConnectionGraph();
