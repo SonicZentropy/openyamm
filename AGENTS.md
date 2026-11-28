@@ -158,6 +158,8 @@ Engine and gameplay
 - Saved map states and rebuilt maps: [Saved map states](devdocs/SAVED_MAP_STATE_IDENTITY.md)
 - Named mods (`mods/<id>/mod.yml`, `mods/enabled.yml`, id ranges, `mods` command): [Named mods](devdocs/NAMED_MODS.md)
 - Localization (`assets_dev/languages/`, `tools/l10n.py`, `qps`): [Localization](devdocs/LOCALIZATION.md)
+- Getting a fork build into a real Steam/GOG install (DLLs, `app/current`, `mods/`):
+  [Deploying to a Windows install](devdocs/DEPLOYING-TO-A-WINDOWS-INSTALL.md)
 - Turn-based combat and its scenarios: [Turn-based combat audit](devdocs/TURN_BASED_COMBAT_AUDIT.md)
 - Battle orders and the upkeep list: [Battle orders](devdocs/BATTLE_ORDERS.md)
 - Scripted monsters and bosses (per-actor Lua): [Actor scripting](devdocs/ACTOR_SCRIPTING_INVESTIGATION.md)
