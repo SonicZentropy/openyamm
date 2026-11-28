@@ -224,6 +224,40 @@ launch and grep the log.
 
 ---
 
+## Which artefact to copy, and keeping it current
+
+Two files come out of `build-atlas/game`, and they are not interchangeable:
+
+| File | Size | Use |
+|---|---|---|
+| `openyamm.exe` | ~3 GB with symbols | gdb's target. Windows will not load a PE over 2 GB, so it cannot be run. |
+| `oy_run.exe` | ~50 MB stripped | **the one to run and to copy into an install** |
+
+`build/` is a different, stale tree — an engine-only build from before the Atlas
+work. Deploy from `build-atlas/` only.
+
+The trap: ninja rebuilds `openyamm.exe` and knows nothing about `oy_run.exe`, so
+unless the `objcopy` step runs afterwards the stripped twin silently keeps an
+older build. Both files then have different timestamps and it looks like two
+trees are building at once.
+
+Run `build-atlas.cmd` from the repo root instead of driving cmake by hand. It
+builds, then always refreshes `oy_run.exe` and `openyamm.dbg`, and refuses to
+report success if either step failed:
+
+```
+build-atlas.cmd          incremental
+build-atlas.cmd clean    full rebuild
+```
+
+To check by hand whether a deployed binary is stale, compare `oy_run.exe` with
+the sources:
+
+```bash
+find . -name '*.cpp' -o -name '*.h' | xargs ls -t | head -3   # newest sources
+ls -l build-atlas/game/oy_run.exe                              # must be newer
+```
+
 ## Checklist
 
 ```
