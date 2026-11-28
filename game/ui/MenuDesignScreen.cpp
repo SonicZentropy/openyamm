@@ -551,7 +551,9 @@ bool MenuDesignScreen::button(const std::string &id, const Rect &rect, const std
         const float markY = pIconRect->y + pIconRect->height / 2;
         const float markRadius = std::max(2.0f, pIconRect->width / 2);
         const uint32_t markColor = !enabled ? 0xff6b777au : hovered ? 0xffe8fbffu : 0xffa4d1e8u;
-        drawTextureColor(ArtRoot + "disk.png",
+        // "disk.png" was never shipped in the menu art set (every other omenu_* file exists), so this drew
+        // nothing and logged a miss per frame. Use the shipped dot glyph, which is the same mark at this size.
+        drawTextureColor(ArtRoot + "glyph_dot.png",
             {markX - markRadius, markY - markRadius, markRadius * 2, markRadius * 2}, markColor);
     }
 
