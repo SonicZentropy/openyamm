@@ -408,6 +408,12 @@ public:
     void resetPortraitFxStates(size_t memberCount);
     // Opens the follower panel on a map load when the party has followers and the player left it open.
     void resetOverlayInteractionState(bool hasFollowers = false);
+#ifdef OPENYAMM_WITH_ATLAS
+    // Whether the Journal Map tab shows its Atlas button: the interactive_atlas setting is on and the current
+    // map belongs to a world the Atlas has a presentation for. Recomputed by views once their settings arrive,
+    // because they bind this runtime to a settings copy that is still default-filled during map load.
+    void refreshInteractiveAtlasAvailability();
+#endif
     // The panel button and key: the choice is remembered in the settings.
     void toggleFollowerPanel();
     bool initializeHouseVideoPlayer();

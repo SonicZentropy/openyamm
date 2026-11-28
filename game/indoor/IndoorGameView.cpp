@@ -998,6 +998,12 @@ void IndoorGameView::setSettingsSnapshot(const GameSettings &settings)
 {
     m_settings = settings;
 
+#ifdef OPENYAMM_WITH_ATLAS
+    // bindSettings passed the runtime this member before it held anything but defaults, so the Atlas
+    // availability computed during map load saw interactive_atlas as off. Recompute now the real value is here.
+    m_gameSession.gameplayScreenRuntime().refreshInteractiveAtlasAvailability();
+#endif
+
     if (!m_settings.combatText)
     {
         m_combatFloatingText.clear();
