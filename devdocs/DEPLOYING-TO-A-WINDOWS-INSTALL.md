@@ -121,40 +121,67 @@ Everything appears to work while the dev tree is present, and breaks the day it
 moves. Check this line first whenever the game behaves as though content is
 missing or stale.
 
-## 4. Data the packs do not ship: `mods/`
+## 4. Data the packs do not ship: a named mod
 
-`mountMods()` (`engine/AssetFileSystem.cpp:1168`) runs unconditionally in the
-packaged branch, next to the language and named-mod mounts:
-
-```cpp
-if (!mountLanguagePack(true) || !mountNamedMods(true) || !mountMods(m_installedContentOptions.modsRoot))
-```
-
-Each folder mirrors a package root: `mods/engine/x` replaces `engine/x`,
-`mods/worlds/<id>/y` replaces `worlds/<id>/y`. There is **no `mod.yml`, no enable
-list and no flag** — this is the loose-file mod support, not the named-mod system.
-It lives outside `app/3.4`, so an update cannot touch it.
-
-`modsRoot` is `current_path() / "mods"` (`main.cpp:488`), i.e. the install root
-when started the normal way. Starting the exe from `app\3.4` directly looks for
-`app\3.4\mods` and finds nothing.
-
-### Copy only what is missing
-
-For the Atlas that is the presentation, one data table, the per-map event
-sidecars and one generated icon:
+The Atlas data is not in the packs, so it ships as a **named mod**: a folder in
+`<install>/mods/` with a manifest and an entry in `mods/enabled.yml`. A named mod
+is switchable, is listed by the `mods` console command, and — unlike a bare folder
+— is a declared unit rather than anonymous loose files.
 
 ```
-mods/engine/world/atlas/{mm6,mm7,mm8}.yml
-mods/engine/data_tables/quest_locations.txt
-mods/worlds/{mm6,mm7,mm8}/events/maps/*_00_*.lua
-mods/worlds/mm8/icons_x2/eleme.bmp
+mods/
+  enabled.yml                  format: 1 / enabled: [interactive_atlas]
+  interactive_atlas/
+    mod.yml                    format 1, id must equal the folder name
+    engine/...                 files as the engine package holds them
+    worlds/<world>/...         files as a world package holds them
 ```
 
-639 files, 0.7 MB.
+`engine/` and `worlds/` inside the mod mirror the package roots, so no path is
+rewritten: `mods/interactive_atlas/engine/world/atlas/mm8.yml` replaces
+`engine/world/atlas/mm8.yml`, and `worlds/mm6/events/maps/*.lua` replace theirs.
+
+The Atlas mod carries 640 files (~0.7 MB): the three presentation tables, the
+per-map event sidecars that give a map's events their sites, rewards and NPC
+topics, `engine/data_tables/quest_locations.txt`, and the generated MM8 Plane of
+Earth icon.
+
+`mountNamedMods()` (`engine/AssetFileSystem.cpp`) reads the catalog and mounts
+what `enabled.yml` lists, in order. **A mod the list does not name is off** — an
+installed folder changes nothing by itself, which is the safer default. Refusals
+are logged with a reason and shown by the `mods` console command.
+
+The folder lives outside `app/<version>`, so an update cannot touch it.
+
+### Watch the working directory
+
+`modsRoot` is `current_path() / "mods"` (`game/app/main.cpp:488`), and
+`enterUserDataDirectory()` **`current_path(root)`** when `--user-data` is given
+(`main.cpp:345`). So:
+
+- a normal launch from the install folder reads `<install>/mods` ✓
+- a launch with `--user-data <dir>` reads `<dir>/mods`, **not** the install's
+
+That second case is the trap. Testing an installed named mod with `--user-data`
+looks in the wrong place and reports nothing at all, which reads as "the mod is
+broken" when it is simply not being looked for.
+
+### Checking it mounted
+
+Run from the install root with no `--user-data`, and look for:
+
+```
+Mods: interactive_atlas 1.0 is on (Interactive Atlas)
+Mods: interactive_atlas: engine/world/atlas/mm8.yml is a new file
+```
+
+"is a new file" is expected for every Atlas file — the packs carry none of them.
+Only the first ~200 are logged; a later `Mods: and N more files` line gives the
+rest. In game, `mods` (after `console=true` in `settings.ini`) lists it.
 
 Do **not** copy all of `assets_dev`. It also mirrors packed game data with
 dev-tree copies and would shadow real content with development versions.
+
 
 ## 5. Verifying
 
@@ -203,6 +230,6 @@ launch and grep the log.
 [ ] copy oy_run.exe over app/3.4/openyamm.exe   (stock kept as .stock-backup)
 [ ] copy libgcc_s_seh-1, libstdc++-6, libwinpthread-1 from C:\msys64\ucrt64\bin
 [ ] write "3.4" into app/current
-[ ] stage mods/ with the atlas ymls, quest_locations.txt, *_00_*.lua and eleme.bmp
+[ ] stage mods/interactive_atlas + enabled.yml, quest_locations.txt, *_00_*.lua and eleme.bmp
 [ ] launch from the install root and confirm the Development assets and Mods lines
 ```
