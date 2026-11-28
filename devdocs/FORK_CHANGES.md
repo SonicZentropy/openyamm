@@ -270,6 +270,113 @@ and anything that later runs many scenarios in one process (a suite driver, a te
 loops) will meet it as a crash or as silently damaged state. Finding it wants a page-heap or an
 Application Verifier run, which has not been done.
 
+## The Interactive Atlas
+
+The MM6/MM7/MM8 in-game map database, built on the atlas presentation layer. It is
+gated behind `OPENYAMM_WITH_ATLAS` and its data lives in `assets_dev` because the
+installed packs do not carry it, so an installed copy needs the overlay described in
+`devdocs/DEPLOYING-TO-A-WINDOWS-INSTALL.md`.
+
+Getting it to render took five separate defects. They were independent, which is why
+each fix kept revealing the next — read the symptom table before touching any of it.
+
+| Symptom | Cause |
+|---|---|
+| no Atlas button in the journal Map tab | flag computed before settings arrived |
+| button present, no data | overlay data never mounted |
+| tiles resolve but draw nothing | art painted **under** the tile button |
+| tiles blank, no trace line for one map | record classified `Dungeon`, skipped |
+| markers look like a dot-stamped glyph | `button(..., &marker)` plus own label |
+
+### The availability flag is computed when settings arrive, not before
+
+`IndoorGameView`/`OutdoorGameView` hold a **by-value** `GameSettings m_settings =
+GameSettings::createDefault()` and hand the runtime a pointer to that copy at
+`bindSettings()`, while the real values only arrive later in `setSettingsSnapshot()`.
+The flag was computed in `resetOverlayInteractionState()` in between, so it always
+read `false` and the button never appeared whatever the toggle said.
+
+`refreshInteractiveAtlasAvailability()` now recomputes it from both
+`setSettingsSnapshot()` paths, and `resetOverlayInteractionState` defaults the flag to
+unavailable and guards `m_pSettings != nullptr && hasDataRepository() &&
+hasCurrentMapFileName()`. Those guards are load-bearing: `settingsSnapshot()` is
+`return *m_pSettings;` and teardown nulls it, and `GameSession::data()`'s assert is
+compiled out under `NDEBUG` — unguarded, this was a SIGSEGV during
+`IndoorGameView::shutdown()`.
+
+### `--extra-mount` must be honoured in the packaged branch
+
+An installed copy ships `index.json`, so `AssetFileSystem::initialize` takes the
+packaged branch, which mounted language, named mods and `mods/` but **not**
+`extraMountRoots` — the loop only existed in the loose-folder branch. An overlay could
+add files the packs lacked but never replace one they ship, which is the common case
+(`engine/ui`, `engine/data_tables`). The loop was added to the packaged branch.
+
+This is an engine fix, not an atlas workaround: the flag's own help text already
+promised the behaviour.
+
+### Region thumbnails resolve through the icon scale tiers
+
+`AtlasScreen::regionTexture()` built `worlds/<world>/icons/<stem>` and probed
+`.png`, `.bmp` and `.pcx` with `exists()`. The art ships **inside a scale tier** —
+`worlds/mm8/icons_x2/out01.bmp` — and no plain `icons/` directory exists in the packs
+or in `assets_dev`, so every probe missed and each region tile drew its outline and pin
+dot over empty space.
+
+It now resolves through `findCookedOrImageAssetPath()`, which searches the tiers, the
+cooked `.oytex` files and matches case-insensitively.
+`AssetFileSystem::resolveVirtualPathCandidates` already rewrites an `icons` directory to
+`icons<suffix>` across the icon packages, so passing `icons` is correct and needs no
+`_x2` literal.
+
+### Art is painted after the tile's own button, not under it
+
+`button(..., "button_square", ..., &marker)` fills the whole hit area — which is
+exactly the tile rect — with an opaque plate, then stamps a dot glyph. The thumbnail
+was drawn first, so the plate covered it and every Guide-mode tile read as a large
+bordered square with a mark in the middle.
+
+Order is now: resolve art → button skin → thumbnail → outline → marker, with the
+button's own glyph suppressed when a thumbnail covers the tile.
+
+### An overview placement is tiled whatever the record kind
+
+`isOutdoor()` decides `Region` vs `Dungeon` from `ends_with(".odm")`. MM8 ships its
+**Plane of Earth** as `eleme.blv` while Air, Fire and Water are `.odm`, so it became a
+`Dungeon` and the tile loop skipped it — it was *absent* from the atlas next to the
+other three planes.
+
+It genuinely is an indoor scene (`eleme.scene.yml` says so), so reclassifying the map
+was the wrong fix and was reverted. The atlas presentation, which is what draws,
+positions `eleme.blv` at `[0.92, 0.32]` with no parent — the only top-level positioned
+`.blv` in MM6, MM7 or MM8. The tile is now gated on `kind == Region || region.position`,
+and the **art lookup stays gated separately** so a tile with no shipped art costs
+nothing per frame.
+
+### `button(..., &marker)` always paints a dot
+
+Both pin loops drew their own content into the marker rect — the site pins a location
+count or `B`/`C`/`D`/`T`/`N`, the feature pins a count or a kind letter — and then
+`button()` stamped a dot on top, so every marker read as a digit with a blob through
+it. Passing `nullptr` keeps the plate and hit area and draws no glyph.
+
+Three call sites hit this. Any Atlas marker that "looks like a weird icon" is two
+layers in one rect, not bad art.
+
+### Plane of Earth's thumbnail is generated
+
+No `eleme` image exists in any pack — 562 icon stems in MM8 and `elem*` is exactly
+`elema`, `elemf`, `elemw` — so `assets_dev/worlds/mm8/icons_x2/eleme.bmp` is generated
+from Water's looping landmass, rotated and mirrored so it is not a recognisable copy of
+its neighbour, then remapped to earth tones. PNG bytes under a `.bmp` name, which is
+what every one of those `.bmp` files already is.
+
+### The pin glyph where the art was missing
+
+`MenuDesignScreen` drew the map pin from `omenu_disk.png`, which was never shipped, and
+logged a miss per frame — 31,600 identical lines in one session. It now draws
+`omenu_glyph_dot.png`, the shipped file that is the same mark at that size.
+
 ## Imported upstream work
 
 - **PR #29, "Engine changes from the Amber Island port"** (branch `amber-core`, 24 commits, 95 files): merged clean.
