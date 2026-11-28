@@ -880,7 +880,9 @@ bool AtlasScreen::drawLocationMarkers(const WorldRecord &map, const Rect &image,
                            24 * designScale(), 24 * designScale()};
         const std::string buttonId = "atlas-site-" + pin.id;
         hovered = hovered || pointerInside(hitArea);
-        if (button(buttonId, hitArea, "", "button_square", true, false, "fondamento", &marker))
+        // No pin glyph: the marker draws its own label or count below, and button()'s dot
+        // landed on top of the digit.
+        if (button(buttonId, hitArea, "", "button_square", true, false, "fondamento", nullptr))
         {
             if (dungeon && pin.records.size() == 1)
             {
@@ -1439,7 +1441,8 @@ bool AtlasScreen::drawFeatureMarkers(const WorldRecord &map, const Rect &image, 
         const bool selected = std::any_of(pin.features.begin(), pin.features.end(),
             [this](const WorldMapFeature *pFeature) { return pFeature->id == m_selectedFeature; });
         hovered = hovered || pointerInside(hit);
-        if (button(id, hit, "", "button_square", true, selected, "fondamento", &marker))
+        // Same as the site pins: the marker draws its own letter or count, so no dot glyph.
+        if (button(id, hit, "", "button_square", true, selected, "fondamento", nullptr))
         {
             m_siteSelection.clear();
             for (const WorldMapFeature *pFeature : pin.features)
