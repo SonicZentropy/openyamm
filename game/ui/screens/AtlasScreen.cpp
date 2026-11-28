@@ -17,6 +17,7 @@
 #include <iostream>
 #include <cmath>
 #include <charconv>
+#include <cstdlib>
 
 namespace OpenYAMM::Game
 {
@@ -1128,6 +1129,9 @@ void AtlasScreen::drawMap()
             const float x = image.x + region.position->first * image.width;
             const float y = image.y + region.position->second * image.height;
             float tileHeight = 50;
+            std::string regionalTexture;
+            std::optional<TextureSize> regionSize;
+            Rect regionalTile{};
             if (schematic)
             {
                 for (const WorldRecord &other : m_world.records())
@@ -1140,11 +1144,20 @@ void AtlasScreen::drawMap()
                     }
                 const Rect tile{x - 33 * designScale(), y - tileHeight / 2 * designScale(),
                                 66 * designScale(), tileHeight * designScale()};
+                regionalTile = tile;
                 if (m_guide && region.kind == WorldRecordKind::Region)
                 {
-                    const std::string regionalTexture = regionTexture(region);
-                    if (textureSize(regionalTexture))
-                        drawTexture(regionalTexture, tile);
+                    // Resolve the art here, but paint it after the tile's own button: button("button_square")
+                    // fills the whole hit area with an opaque plate, which painted over the thumbnail and left
+                    // only the plate and its pin dot visible.
+                    regionalTexture = regionTexture(region);
+                    regionSize = textureSize(regionalTexture);
+                    if (std::getenv("OPENYAMM_ATLAS_TRACE") != nullptr)
+                    {
+                        std::cout << "[atlas-tile] " << region.name() << " file=" << region.map->fileName
+                                  << " tex=" << regionalTexture
+                                  << " resolved=" << (regionSize ? "yes" : "NO") << std::endl;
+                    }
                 }
                 outline(tile, 0xff597284u);
                 textInRect({tile.x - 15 * designScale(), tile.y + tile.height,
@@ -1156,11 +1169,18 @@ void AtlasScreen::drawMap()
                                y - (schematic ? tileHeight / 2 : 14) * designScale(),
                                (schematic ? 66 : 28) * designScale(), (schematic ? tileHeight : 28) * designScale()};
             markerHovered = markerHovered || pointerInside(hitArea);
-            if (button("atlas-pin-" + region.id, hitArea, "", "button_square", true, false, "fondamento", &marker))
+            if (button("atlas-pin-" + region.id, hitArea, "", "button_square", true, false, "fondamento",
+                regionSize ? nullptr : &marker))
             {
                 select(region);
                 setDesignClip(std::nullopt);
                 return;
+            }
+            if (regionSize)
+            {
+                // Over the button skin, so the region thumbnail is what the tile shows.
+                drawTexture(regionalTexture, regionalTile);
+                outline(regionalTile, 0xff597284u);
             }
             drawEllipseOutline({x - 2 * designScale(), y - 2 * designScale(), 4 * designScale(), 4 * designScale()},
                                designScale(), 0xff8dc5e1u);
