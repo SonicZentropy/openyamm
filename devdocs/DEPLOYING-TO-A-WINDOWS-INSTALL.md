@@ -146,6 +146,55 @@ per-map event sidecars that give a map's events their sites, rewards and NPC
 topics, `engine/data_tables/quest_locations.txt`, and the generated MM8 Plane of
 Earth icon.
 
+### `engine/scripts/common/event_support.lua` — the one engine file it must carry
+
+The per-map sidecars (`*_00_autonote_refs.lua` and friends) call the Atlas
+registration API by bare name — `SetMapAutonoteRefs`, `SetMapSiteReference`,
+`SetGlobalQBitGrants` and fourteen more. Those names are defined in
+`scripts/common/event_support.lua`, which is an **engine** file and therefore
+comes from `engine.core-*.zip`.
+
+Upstream 3.5's packed copy does **not** define them. On 3.5 an install carrying
+only the data files dies like this:
+
+```
+Failed to load local event Lua: events/maps/oute3.lua + ... + oute3_shrine.lua:
+  3126: attempt to call a nil value (global 'SetMapAutonoteRefs')
+GameApplication: loadCurrentSessionMap failed to load map assets for oute3.odm
+```
+
+A dev build hides this, because `assets_dev/engine/scripts/common/event_support.lua`
+supplies the block through the overlay. A packaged install has no overlay, so the
+pack's copy wins, the call is undefined, and **one** undefined call fails the whole
+chunk — every map on the world, not just the annotated one.
+
+The fix is to ship the block, not the whole file. Appending only:
+
+- keeps 3.5's newer content, including its `CyberneticsSkill` / `Cybernetics` names
+  at `0x0144`, which the dev tree still calls `ImplantsSkill` / `Implants`. Copying
+  the dev file wholesale would silently revert that upstream rename.
+- adds 179 lines; the rest of the file already matches the pack.
+
+The block needs `ensureMetaScope` (16 uses) and `function support.` (148), both
+already present in 3.5, so it is additive and self-consistent.
+
+```bash
+python - <<'PY'
+import zipfile, glob, os
+pack = glob.glob(r"Z:/Games/DungeonCrawlers/OpenYAMM/assets/packs/engine.core-*.zip")[0]
+with zipfile.ZipFile(pack) as z:
+    p = z.read("scripts/common/event_support.lua")
+dev = open("assets_dev/engine/scripts/common/event_support.lua","rb").read()
+block = dev[dev.find(b"-- The Atlas's registration API."):]
+os.makedirs("mods/interactive_atlas/engine/scripts/common", exist_ok=True)
+open("mods/interactive_atlas/engine/scripts/common/event_support.lua","wb").write(p + block)
+PY
+```
+
+Verify by relaunching and checking the log: `attempt to call a nil value` and
+`failed to load map assets` must both be **0**. Each future upstream release that
+adds registration names needs this file regenerated the same way.
+
 `mountNamedMods()` (`engine/AssetFileSystem.cpp`) reads the catalog and mounts
 what `enabled.yml` lists, in order. **A mod the list does not name is off** — an
 installed folder changes nothing by itself, which is the safer default. Refusals
