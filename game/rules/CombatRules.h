@@ -335,6 +335,10 @@ public:
     // How fast a party member's missile turns toward the actor it was aimed at, in radians per second; 0 (Standard)
     // flies straight.
     virtual float partyMissileHomingTurnRate() const;
+    // Whether the party member homing may steer right now: the player homing preference (MAW homingProjectiles); the
+    // rules default from the weapon mastery applies. When false, the party member homing stays off and the missile
+    // flies straight.
+    virtual bool partyMissileHomingEnabled() const;
     // Whether bows, crossbows, thrown weapons and a dragon's breath stay silent, so the party's attack is the melee one
     // at its pace (MAW's Bow preference, disableBow). Standard: no.
     virtual bool bowDisabled() const;

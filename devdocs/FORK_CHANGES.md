@@ -207,6 +207,24 @@ brackets the original age scaling uses.
 The price is the caster alone: the party keeps the full heal, cleanse and spell point restore, only the
 one who prayed pays.
 
+### The party member homing follows the player homing preference
+
+Files: `game/rules/CombatRules.h/.cpp`, `game/rules/maw/MawCombatRules.h/.cpp`, `game/outdoor/OutdoorWorldRuntime.cpp`,
+`game/indoor/IndoorWorldRuntime.cpp`, `tests/MawGapTests.cpp`.
+
+The enemy homing toggle above gave monsters a switch; the party member homing never had the
+matching one, because the engine steered it through `partyMissileHomingTurnRate`, which the engine rules
+answer (Standard: straight) or, for MAW, the player homing preference at 40 rad/s - and nothing let that
+preference turn the steering off.
+
+The preference now also answers `CombatRules::partyMissileHomingEnabled`, consulted by both world
+runtimes before attaching a party member homing missile: with the preference on the missile steers (at the
+rules turn rate, or the weapon Grandmaster homing rate when the weapon mastery grants it); with it off the
+missile flies the line it was fired on, so the party dodges by stepping out of it, exactly as it already did
+against a monster.
+
+No save, settings or asset change: the field already existed. It is the missing half of the toggle above.
+
 ## Save format
 
 ### This fork's own fields travel in a trailing block

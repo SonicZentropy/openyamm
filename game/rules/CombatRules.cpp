@@ -281,6 +281,11 @@ float CombatRules::partyMissileHomingTurnRate() const
     return 0.0f;
 }
 
+bool CombatRules::partyMissileHomingEnabled() const
+{
+    return true;
+}
+
 bool CombatRules::bowDisabled() const
 {
     return false;

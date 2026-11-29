@@ -42,6 +42,9 @@ public:
     bool characterMissileHits(const CharacterMissileOnMonster &missile) const override;
     // With the homing preference on, party missiles re-aim at their target as they fly.
     float partyMissileHomingTurnRate() const override;
+    // The player homing preference decides whether the party member homing may steer: on, party missiles re-aim at
+    // their target as they fly; off, they fly straight, whatever a Grandmaster homing weapon grants.
+    bool partyMissileHomingEnabled() const override;
     // The Bow preference (MAW's disableBow).
     bool bowDisabled() const override;
     // A monster's missile flies the line it was fired on, so an ordinary mage or archer is dodged by stepping out

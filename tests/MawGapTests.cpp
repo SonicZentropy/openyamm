@@ -1785,6 +1785,27 @@ TEST_CASE("a missile at MAW's lock rate hits a party strafing across its flight 
     CHECK(hits(4000.0f, 768.0f, 45.0f, 60.0f));
 }
 
+TEST_CASE("the party member homing follows the player homing preference, weapon mastery or not")
+{
+    RulesetOptions options;
+    MawRules rules(options, MawMapLevels{}, installedItemData());
+    const CombatRules &combat = rules.gameRules().combat;
+
+    // The preference on: the party member homing re-aims at its target as it flies (MAW homingProjectiles at 40
+    // rad/s, the whole flight); a weapon whose mastery grants homing may steer with its own turn rate.
+    options.preferences.homingProjectiles = true;
+    rules.setOptions(options);
+    CHECK(combat.partyMissileHomingEnabled());
+    CHECK(combat.partyMissileHomingTurnRate() == doctest::Approx(40.0f));
+
+    // The preference off: no party member homing, whatever a Grandmaster homing weapon mastery grants, so the
+    // party member homing flies the line it was fired on and is dodged by stepping out of it.
+    options.preferences.homingProjectiles = false;
+    rules.setOptions(options);
+    CHECK_FALSE(combat.partyMissileHomingEnabled());
+    CHECK(combat.partyMissileHomingTurnRate() == doctest::Approx(0.0f));
+}
+
 TEST_CASE("MAW blasters shoot with the melee rows and put the bow away (A1.11)")
 {
     REQUIRE_MESSAGE(OpenYAMM::Tests::regressionGameDataLoaded(), OpenYAMM::Tests::regressionGameDataFailure().c_str());

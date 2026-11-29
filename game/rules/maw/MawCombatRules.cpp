@@ -2754,6 +2754,11 @@ float MawCombatRules::partyMissileHomingTurnRate() const
     return m_rules.options().preferences.homingProjectiles ? HomingTurnRadiansPerSecond : 0.0f;
 }
 
+bool MawCombatRules::partyMissileHomingEnabled() const
+{
+    return m_rules.options().preferences.homingProjectiles;
+}
+
 bool MawCombatRules::bowDisabled() const
 {
     return m_rules.options().preferences.bowDisabled;

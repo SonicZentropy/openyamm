@@ -20525,7 +20525,12 @@ void OutdoorWorldRuntime::attachPartyMissileHoming(
     bool weaponHoming)
 {
     const float rulesTurnRate = gameRulesFor(m_pParty).combat.partyMissileHomingTurnRate();
-    const float turnRate = std::max(rulesTurnRate, weaponHoming ? WeaponHomingRadiansPerSecond : 0.0f);
+    // The player homing decides whether the party member homing may steer: on, they steer (at the rules turn
+    // rate, or the weapon Grandmaster homing); off, they fly straight, whatever the weapon grants.
+    const bool partyHomingEnabled = gameRulesFor(m_pParty).combat.partyMissileHomingEnabled();
+    const float turnRate = partyHomingEnabled
+        ? std::max(rulesTurnRate, weaponHoming ? WeaponHomingRadiansPerSecond : 0.0f)
+        : 0.0f;
 
     if (!targetActorIndex || turnRate <= 0.0f || *targetActorIndex >= m_mapActors.size())
     {
