@@ -1762,7 +1762,7 @@ std::optional<uint32_t> MawSkillRules::statLabelRgb(const std::string &statName)
 
 int MawSkillRules::followerSkillBonus(uint32_t professionId, const std::string &canonicalSkill, int tableBonus) const
 {
-    if (canonicalSkill != "Learning")
+    if (canonicalSkill != "Ascension")
     {
         return tableBonus;
     }
@@ -1778,7 +1778,14 @@ int MawSkillRules::followerSkillBonus(uint32_t professionId, const std::string &
 
 bool MawSkillRules::followerSkillBonusNeedsSkill(const std::string &canonicalSkill) const
 {
-    return canonicalSkill == "Learning";
+    return canonicalSkill == "Ascension";
+}
+
+std::string MawSkillRules::learningSkillName() const
+{
+    // The Scholar, Teacher and Instructor followers raise Ascension, which the Learning slot was renamed into; Learning
+    // is its own skill again and takes no follower bonus.
+    return "Ascension";
 }
 
 namespace

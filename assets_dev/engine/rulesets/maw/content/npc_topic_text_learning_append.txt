@@ -1,0 +1,3 @@
+12000	Learning allows you to gain more experience from your travels and encounters. Expert Learning adds 20 % experience to everything the member earns.
+12001	Learning allows you to gain more experience from your travels and encounters. Master Learning adds 30 % experience to everything the member earns.
+12002	Learning allows you to gain more experience from your travels and encounters. Grand Master Learning adds 50 % experience to everything the member earns.

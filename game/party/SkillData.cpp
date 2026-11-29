@@ -119,7 +119,7 @@ const std::array<std::string, 65> CanonicalClassNames = {
 // Skill ids are positions in this list. The 40 classic skills keep their MMerge ids (teacher topics name skills by
 // id); the technology skills are appended from FirstTechnologySkillId and never renumber the classic ones, and the
 // ruleset skills follow from FirstRulesetSkillId.
-const std::array<std::string, 49> CanonicalSkillNames = {
+const std::array<std::string, 50> CanonicalSkillNames = {
     "Staff",
     "Sword",
     "Dagger",
@@ -169,6 +169,7 @@ const std::array<std::string, 49> CanonicalSkillNames = {
     "Enlightenment",
     "Retaliation",
     "Implants",
+    "Ascension",
 };
 
 const std::vector<std::string> WeaponSheetSkillNames = {
@@ -187,14 +188,14 @@ const std::vector<std::string> ArmorSheetSkillNames = {
 };
 
 const std::vector<std::string> MiscSheetSkillNames = {
-    "Alchemy", "Armsmaster", "Bodybuilding", "IdentifyItem", "IdentifyMonster", "Learning", "DisarmTraps",
-    "Meditation", "Merchant", "Perception", "RepairItem", "Stealing",
+    "Alchemy", "Armsmaster", "Bodybuilding", "IdentifyItem", "IdentifyMonster", "Learning", "Ascension",
+    "DisarmTraps", "Meditation", "Merchant", "Perception", "RepairItem", "Stealing",
 };
 
 // The Misc group while a world provides implants (implantsAvailable).
 const std::vector<std::string> MiscSheetSkillNamesWithImplants = {
-    "Alchemy", "Armsmaster", "Bodybuilding", "IdentifyItem", "IdentifyMonster", "Learning", "DisarmTraps",
-    "Meditation", "Merchant", "Perception", "RepairItem", "Stealing", "Implants",
+    "Alchemy", "Armsmaster", "Bodybuilding", "IdentifyItem", "IdentifyMonster", "Learning", "Ascension",
+    "DisarmTraps", "Meditation", "Merchant", "Perception", "RepairItem", "Stealing", "Implants",
 };
 
 const std::vector<std::string> TechnologySheetSkillNames = {
@@ -474,7 +475,10 @@ bool isTechnologySkill(const std::string &skillName)
 bool isRulesetSkill(const std::string &skillName)
 {
     const std::optional<uint32_t> skillId = skillIdForSkillName(skillName);
-    return skillId && *skillId >= FirstRulesetSkillId && *skillId < ImplantsSkillId;
+
+    // MAW's four skills, then Ascension (whose id came after Implants): only a ruleset's class table gives them caps.
+    return skillId && ((*skillId >= FirstRulesetSkillId && *skillId < ImplantsSkillId)
+        || *skillId == AscensionSkillId);
 }
 
 void setImplantsAvailable(bool available)

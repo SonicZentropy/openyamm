@@ -1056,7 +1056,7 @@ MawCombatRules::MawCombatRules(MawRules &rules)
                 }
                 else
                 {
-                    extra *= std::pow(1.015, skillLevel(*pAttacker, "Learning"));
+                    extra *= std::pow(1.015, skillLevel(*pAttacker, "Ascension"));
                 }
 
                 hit.amount += int(mawRound(extra));

@@ -891,14 +891,14 @@ TEST_CASE("MAW Enlightenment grows a Shaman's small pool by its share, floored (
 
 TEST_CASE("MAW Shaman spell damage counts the items' Ascension on top of the schools (Discord, 2026-11-23)")
 {
-    // MAW's damage roll reads Learning with its item bonuses (zzMaw-Spells.lua:1978-1993); a Shaman has Learning only
+    // MAW's damage roll reads Ascension with its item bonuses (zzMaw-Spells.lua:1978-1993); a Shaman has Ascension only
     // from items (Legendary 25: +10). Costs and heals keep the schools' share alone, as MAW's ascension() does.
     Character shaman = member("Shaman", 20);
     shaman.skills["FireMagic"] = {"FireMagic", 14, SkillMastery::Expert};
     shaman.skills["BodyMagic"] = {"BodyMagic", 7, SkillMastery::Expert};
     CHECK(mawAscension(shaman, MawAscensionUse::Damage).skill == doctest::Approx(3));
 
-    shaman.itemSkillBonuses["Learning"] = 10;
+    shaman.itemSkillBonuses["Ascension"] = 10;
     CHECK(mawAscension(shaman, MawAscensionUse::Damage).skill == doctest::Approx(13));
     CHECK(mawAscension(shaman, MawAscensionUse::Cost).skill == doctest::Approx(3));
     CHECK(mawAscension(shaman, MawAscensionUse::Heal).skill == doctest::Approx(3));

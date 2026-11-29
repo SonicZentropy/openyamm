@@ -166,10 +166,11 @@ struct MawAscension
     SkillMastery mastery = SkillMastery::None;
 };
 
-// The caster's Ascension (CLASSES_SPELLS_SPEC.md §2.1): the Learning skill; Elementalists a quarter of their four
-// elements (floored for cast time) at Grandmaster for spells and their cast time; Shamans a seventh of their seven
-// schools at Grandmaster for costs, heals and damage, damage adding the items' Ascension (their cast time and crowd
-// control read Learning, which they cannot learn); Death Knights and Assassins none.
+// The caster's Ascension (CLASSES_SPELLS_SPEC.md §2.1): the Ascension skill, which used to be Learning under another
+// name; Elementalists a quarter of their four elements (floored for cast time) at Grandmaster for spells and their cast
+// time; Shamans a seventh of their seven schools at Grandmaster for costs, heals and damage, damage adding the items'
+// Ascension (their cast time and crowd control read Ascension, which they cannot learn); Death Knights and Assassins
+// none.
 MawAscension mawAscension(const Character &caster, MawAscensionUse use);
 // The Shaman's sum of the seven elemental and self schools (spell damage x (1 + sum/200), heals x (1 + sum/400));
 // 0 for every other class.

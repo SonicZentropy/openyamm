@@ -83,6 +83,8 @@ public:
     // MAW 1a0a6168, db72a6d5).
     int followerSkillBonus(uint32_t professionId, const std::string &canonicalSkill, int tableBonus) const override;
     bool followerSkillBonusNeedsSkill(const std::string &canonicalSkill) const override;
+    // Ascension: the Learning slot's follower bonuses are Ascension's, not the restored Learning skill's.
+    std::string learningSkillName() const override;
     // Any member's skill x mastery against the monster's level less the party's average level, or a Grandmaster;
     // the highest mastery decides what is shown (zzMAW-Skills.lua, CanIdentifyMonster).
     IdentifyMonsterReveal identifyMonsterReveal(const Party &party, int monsterLevel) const override;

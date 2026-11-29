@@ -69,6 +69,11 @@ bool ExperienceRules::learningGrantsExperience() const
     return true;
 }
 
+std::optional<int> ExperienceRules::learningPercentForMastery(SkillMastery) const
+{
+    return std::nullopt;
+}
+
 void ExperienceRules::prepareNewParty(Party &) const
 {
 }

@@ -32,6 +32,9 @@ public:
     int trainingLevelCap(int tableCap) const override;
     float trainingDurationMinutes(float standardMinutes) const override;
     bool learningGrantsExperience() const override;
+    // Learning is back beside Ascension and pays a flat 10/20/30/50 % by mastery; Ascension's own spell power is
+    // unaffected by it.
+    std::optional<int> learningPercentForMastery(SkillMastery mastery) const override;
     uint64_t maximumExperience() const override;
     // Doom and the modes after it (MenuExtraSettings.lua:272-301, zzMaw-Items.lua:4537-4552): Beyond Madness first sets
     // everyone to level 1 with no experience or skill points and every skill at 1; then the gold becomes 5000, every

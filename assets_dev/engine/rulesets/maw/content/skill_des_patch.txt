@@ -1,6 +1,6 @@
 key	column	value
-Learning	Description	Ascension raises the power of the character's spells: damage and healing grow with every point, at the price of higher mana costs and longer casting. Each rank of mastery takes back part of the mana cost.
-Learning	Normal	Mana cost reduced by 12.5%
-Learning	Expert	Mana cost reduced by 25%
-Learning	Master	Mana cost reduced by 37.5%
-Learning	GrandMaster	Mana cost reduced by 50%
+Learning	Description	Learning adds a share of the experience the character earns, by mastery: 10 %, 20 %, 30 % or 50 %. The share is flat, not per point of skill.
+Learning	Normal	Adds 10% experience
+Learning	Expert	Adds 20% experience
+Learning	Master	Adds 30% experience
+Learning	GrandMaster	Adds 50% experience

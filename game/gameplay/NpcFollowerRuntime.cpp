@@ -233,6 +233,9 @@ int hiredNpcSkillBonus(
     const SkillRules *pRules)
 {
     int bonus = 0;
+    // The skill these followers' Learning bonus goes to: Learning itself, or what the ruleset made of that slot (MAW:
+    // Ascension). Learning is its own skill again beside it.
+    const std::string learningSkill = pRules != nullptr ? pRules->learningSkillName() : std::string("Learning");
 
     for (const EventRuntimeState::HiredNpcFollower &follower : followers)
     {
@@ -245,7 +248,7 @@ int hiredNpcSkillBonus(
             bonus = strongestOnly ? std::max(bonus, adjusted) : bonus + adjusted;
         };
 
-        if (skillName == "Learning")
+        if (skillName == learningSkill)
         {
             if (professionId == 4) add(5);
             else if (professionId == 13) add(10);

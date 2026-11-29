@@ -1,0 +1,64 @@
+key	column	value
+Learning	Archer	G
+Learning	WarriorMage	G
+Learning	MasterArcher	G
+Learning	Sniper	G
+Learning	Cleric	G
+Learning	Priest	G
+Learning	PriestLight	G
+Learning	PriestDark	G
+Learning	DarkElf	G
+Learning	Patriarch	G
+Learning	Dragon	G
+Learning	GreatWyrm	G
+Learning	Druid	G
+Learning	GreatDruid	G
+Learning	Warlock	G
+Learning	ArchDruid	G
+Learning	Knight	G
+Learning	Cavalier	G
+Learning	BlackKnight	G
+Learning	Champion	G
+Learning	Minotaur	G
+Learning	MinotaurLord	G
+Learning	Monk	G
+Learning	Initiate	G
+Learning	Master	G
+Learning	Ninja	G
+Learning	Paladin	G
+Learning	Crusader	G
+Learning	Hero	G
+Learning	Villain	G
+Learning	Ranger	G
+Learning	Hunter	G
+Learning	BountyHunter	G
+Learning	RangerLord	G
+Learning	Thief	G
+Learning	Rogue	G
+Learning	Assassin	G
+Learning	Spy	G
+Learning	Troll	G
+Learning	WarTroll	G
+Learning	Vampire	G
+Learning	Nosferatu	G
+Learning	Sorcerer	G
+Learning	Wizard	G
+Learning	Necromancer	G
+Learning	Lich	G
+Learning	ArchMage	G
+Learning	Dark Archmage	G
+Learning	Peasant	G
+Learning	High Priest	G
+Learning	Master Wizard	G
+Learning	Seraphim	G
+Learning	Angel	G
+Learning	Archangel	G
+Learning	Death Knight	G
+Learning	Death Lord	G
+Learning	Lich King	G
+Learning	Shaman	G
+Learning	Sekhem	G
+Learning	Marabou	G
+Learning	Elementalist	G
+Learning	Elemental Adept	G
+Learning	Master of Elements	G

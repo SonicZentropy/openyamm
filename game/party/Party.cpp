@@ -1357,8 +1357,9 @@ bool conditionRequiresGrandmasterProtectionFromMagic(CharacterCondition conditio
 }
 
 // MM8 multiplies only the trained level by mastery; item and follower bonuses add once, and any nonzero total
-// (even from bonuses alone) earns the flat 9 percent.
-int learningPercentForExperienceGain(const Character &member)
+// (even from bonuses alone) earns the flat 9 percent. A ruleset may replace the formula with a flat bonus by mastery
+// (MAW), where its skill levels run far past the ones MM8 tuned this for.
+int learningPercentForExperienceGain(const Character &member, const ExperienceRules &rules)
 {
     const CharacterSkill *pSkill = member.findSkill("Learning");
     const bool trained = pSkill != nullptr && pSkill->level > 0 && pSkill->mastery != SkillMastery::None;
@@ -1368,6 +1369,12 @@ int learningPercentForExperienceGain(const Character &member)
     if (baseLevel + bonusLevel <= 0)
     {
         return 0;
+    }
+
+    if (const std::optional<int> fixed = rules.learningPercentForMastery(
+            trained ? pSkill->mastery : SkillMastery::None))
+    {
+        return *fixed;
     }
 
     const int multiplier = trained ? utilitySkillMasteryMultiplier(pSkill->mastery) : 1;
@@ -4043,8 +4050,8 @@ uint32_t Party::grantSharedExperience(uint32_t totalExperience, ExperienceReason
             continue;
         }
 
-        const int learningPercent =
-            rules().experience.learningGrantsExperience() ? learningPercentForExperienceGain(member) : 0;
+        const int learningPercent = rules().experience.learningGrantsExperience()
+            ? learningPercentForExperienceGain(member, rules().experience) : 0;
         const uint32_t learnedExperience =
             experiencePerEligibleMember + experiencePerEligibleMember * learningPercent / 100;
         const uint32_t grantedExperience = static_cast<uint32_t>(std::max(
@@ -8039,6 +8046,51 @@ bool Party::setMemberClassName(size_t memberIndex, const std::string &className,
     GameMechanics::refreshCharacterBaseResources(*pMember, false, m_pClassMultiplierTable);
     m_lastStatus = "class changed";
     return true;
+}
+
+void Party::migrateLearningSlotSkill()
+{
+    const std::string target = rules().skills.learningSkillName();
+
+    if (target.empty() || target == "Learning")
+    {
+        return;
+    }
+
+    const auto migrateCharacter = [&target](Character &character)
+    {
+        const auto legacy = character.skills.find("Learning");
+
+        if (legacy == character.skills.end())
+        {
+            return;
+        }
+
+        CharacterSkill skill = legacy->second;
+        character.skills.erase(legacy);
+        skill.name = target;
+
+        // Saves from the split itself cannot hold both; if one does, the better level wins.
+        const auto existing = character.skills.find(target);
+
+        if (existing != character.skills.end() && existing->second.level >= skill.level)
+        {
+            return;
+        }
+
+        character.skills[target] = skill;
+    };
+
+    for (Character &member : m_members)
+    {
+        migrateCharacter(member);
+        GameMechanics::refreshCharacterBaseResources(member, false, m_pClassMultiplierTable);
+    }
+
+    for (AdventurersInnMember &member : m_adventurersInnMembers)
+    {
+        migrateCharacter(member.character);
+    }
 }
 
 void Party::grantClassChangeMasteries()

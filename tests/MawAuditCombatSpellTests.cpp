@@ -1831,7 +1831,7 @@ TEST_CASE("Skill popups show the numbers the rules use (TXT-2-5, TXT-2-6, TXT-2-
     shaman.skills["Staff"] = {"Staff", 20, SkillMastery::Grandmaster};
     Character assassin = auditMember("Assassin", 40);
     Character knight = auditMember("DeathKnight", 40);
-    knight.skills["Learning"] = {"Learning", 10, SkillMastery::Expert};
+    knight.skills["Ascension"] = {"Ascension", 10, SkillMastery::Expert};
     Party party = auditParty(rules, {shaman, assassin, knight});
     party.setItemTable(&gameData.itemTable);
     const SkillRules &skills = rules.gameRules().skills;
@@ -1843,8 +1843,8 @@ TEST_CASE("Skill popups show the numbers the rules use (TXT-2-5, TXT-2-6, TXT-2-
     // A Shaman's Mind returns round(20^1.25) = 42 spell points a blow; an Assassin's Poisons rows give the energy.
     CHECK(plainText(popup(0, "MindMagic").description).find("restores 42 spell points") != std::string::npos);
     CHECK_EQ(popup(1, "WaterMagic").masteryLines[3], "You regenerate 14 energy per second");
-    // A Death Knight has no Ascension: no mana cut for a trained Learning.
-    CHECK(plainText(popup(2, "Learning").description).find("Mana cost: +0 %") != std::string::npos);
+    // A Death Knight has no Ascension: no mana cut for a trained Ascension.
+    CHECK(plainText(popup(2, "Ascension").description).find("Mana cost: +0 %") != std::string::npos);
 
     // Holding a staff, only the Staff popup names a paralyse chance.
     uint32_t staff = 0;

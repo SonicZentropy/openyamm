@@ -407,7 +407,28 @@ uint64_t MawExperienceRules::maximumExperience() const
 
 bool MawExperienceRules::learningGrantsExperience() const
 {
-    return false;
+    // Learning is its own skill again, beside Ascension (which was the Learning slot for a while): it grants the
+    // experience MAW's spells never took away from it, flat by mastery.
+    return true;
+}
+
+std::optional<int> MawExperienceRules::learningPercentForMastery(SkillMastery mastery) const
+{
+    // MAW's skill levels run to 100, where MM8's per-point formula (9 + mastery x level) would pay hundreds of percent:
+    // the bonus is flat by mastery instead, the numbers MM6-MM8 are remembered for.
+    switch (mastery)
+    {
+        case SkillMastery::Normal:
+            return 10;
+        case SkillMastery::Expert:
+            return 20;
+        case SkillMastery::Master:
+            return 30;
+        case SkillMastery::Grandmaster:
+            return 50;
+        default:
+            return 0;
+    }
 }
 
 std::optional<int> MawExperienceRules::runDeaths() const
@@ -470,15 +491,20 @@ void MawExperienceRules::prepareRosterCharacter(Character &character) const
         resetForMadness(character);
     }
 
-    // Nobody starts with Learning (Ascension): its points come back, s + (s - 1) + ... + 2 (zzMAW-Skills.lua:1543-1560).
-    if (const auto learning = character.skills.find("Learning"); learning != character.skills.end())
+    // Nobody starts with Ascension (the skill the Learning slot was renamed into); its points come back,
+    // s + (s - 1) + ... + 2 (zzMAW-Skills.lua:1543-1560). The restored Learning skill is cleared the same way, since
+    // MAW's class table starts nobody with it either.
+    for (const char *pSkillName : {"Ascension", "Learning"})
     {
-        for (uint32_t level = learning->second.level; level > 1; --level)
+        if (const auto learned = character.skills.find(pSkillName); learned != character.skills.end())
         {
-            character.skillPoints += level;
-        }
+            for (uint32_t level = learned->second.level; level > 1; --level)
+            {
+                character.skillPoints += level;
+            }
 
-        character.skills.erase(learning);
+            character.skills.erase(learned);
+        }
     }
 
     if (rulesetChallengeModeDifficulty(mode))

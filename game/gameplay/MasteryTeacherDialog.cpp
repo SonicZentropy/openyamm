@@ -190,7 +190,8 @@ int masteryTeacherCost(const std::string &skillName, SkillMastery targetMastery)
             || canonicalSkill == "Dodging"
             || canonicalSkill == "Unarmed"
             || canonicalSkill == "Armsmaster"
-            || canonicalSkill == "Learning")
+            || canonicalSkill == "Learning"
+            || canonicalSkill == "Ascension")
         {
             return 2000;
         }
@@ -253,7 +254,8 @@ int masteryTeacherCost(const std::string &skillName, SkillMastery targetMastery)
             || canonicalSkill == "Dodging"
             || canonicalSkill == "Unarmed"
             || canonicalSkill == "Armsmaster"
-            || canonicalSkill == "Learning")
+            || canonicalSkill == "Learning"
+            || canonicalSkill == "Ascension")
         {
             return 5000;
         }
@@ -312,7 +314,8 @@ int masteryTeacherCost(const std::string &skillName, SkillMastery targetMastery)
             || canonicalSkill == "Dodging"
             || canonicalSkill == "Unarmed"
             || canonicalSkill == "Armsmaster"
-            || canonicalSkill == "Learning")
+            || canonicalSkill == "Learning"
+            || canonicalSkill == "Ascension")
         {
             return 8000;
         }
@@ -410,7 +413,8 @@ MasteryRequirementFailure masteryRequirementFailure(
                 : MasteryRequirementFailure::EnduranceTooLow;
         }
 
-        if (skillName == "Learning")
+        // Learning and Ascension are both the old Learning slot's lessons: Master needs Intellect 50 for either.
+        if (skillName == "Learning" || skillName == "Ascension")
         {
             const int intellect = GameMechanics::resolveCharacterDisplayedBasePrimaryStat(
                 character,

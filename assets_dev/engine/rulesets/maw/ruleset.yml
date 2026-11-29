@@ -38,9 +38,8 @@ options:
   challengeModes: [none, doom, road_to_insanity, beyond_madness, austerity]
   randomizer: false
   preferences: true
-# Skills shown under another name: Learning no longer gives experience but powers spells (CLASSES_SPELLS_SPEC.md §2).
-skillNames:
-  Learning: Ascension
+# Ascension (AscensionSkillId, game/party/SkillData.h) was the Learning skill under another name for a while; it is its
+# own skill now and Learning is back beside it, so no skillNames entry renames anything (CLASSES_SPELLS_SPEC.md §2).
 # The new-game Rules panel. Monster HP and damage are relative to MAW for a level-100 party
 # (devdocs/maw/data/difficulty.yml relative_to_maw.level_100); groups are monster group sizes, loot the rarity weight
 # bonus. Normal uses MAW's otherwise unreachable difficulty index 2 (devdocs/maw/DEVIATIONS.md item 1).
@@ -157,6 +156,15 @@ tables:
     appendColumns: patches/class_skills.columns.txt
     keyColumn: 0
     headerRow: 0
+  # Ascension has its own row (the caps that row carried) and the restored Learning skill is open to every class at
+  # Grandmaster. Written by hand in content/, applied after the generated patches above (the patch tool rewrites
+  # patches/ and tables/).
+  - table: class_skills.txt
+    mode: override
+    path: content/class_skills_patch.txt
+    append: content/class_skills_append.txt
+    keyColumn: 0
+    headerRow: 0
   - table: class_starting_skills.txt
     mode: override
     path: patches/class_starting_skills.txt
@@ -225,9 +233,29 @@ tables:
     append: content/npc_topic_respec.txt
     keyColumn: 0
     headerRow: 0
+  # The restored Learning skill's lessons, offered by the same teacher who teaches Ascension (topics 12000-12002).
+  - table: npc_topic.txt
+    mode: override
+    path: content/npc_topic_learning_patch.txt
+    append: content/npc_topic_learning_append.txt
+    keyColumn: 0
+    headerRow: 0
   - table: npc_topic_text.txt
     mode: override
     path: content/npc_topic_text_patch.txt
+    keyColumn: 0
+    headerRow: 0
+  - table: npc_topic_text.txt
+    mode: override
+    path: content/npc_topic_text_learning_patch.txt
+    append: content/npc_topic_text_learning_append.txt
+    keyColumn: 0
+    headerRow: 0
+  # Ascension's lessons (topics 414-416, 1571, 1572) point at its own skill id; Learning's are the three above.
+  - table: teacher_topics.txt
+    mode: override
+    path: content/teacher_topics_patch.txt
+    append: content/teacher_topics_append.txt
     keyColumn: 0
     headerRow: 0
   - table: class_starting_skills.txt

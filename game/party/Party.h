@@ -1115,6 +1115,10 @@ public:
     // Every member's and Adventurer's Inn character's class-change masteries, for saves from before promotions granted
     // them (SaveVersionClassChangeMasteries).
     void grantClassChangeMasteries();
+    // MAW's Ascension used to be the Learning skill under another name: a save from before the split keeps those skill
+    // levels as Ascension instead of turning them into the restored Learning (SkillRules::learningSkillName,
+    // SaveVersionMawAscensionSkill). Nothing moves in a ruleset whose Learning slot is Learning itself.
+    void migrateLearningSlotSkill();
     // Every carried, stored and worn Special item of the members and Adventurer's Inn characters gets its own
     // enchantment (ItemGenerator::assignSpecialItemEnchants), for saves from before Special items had them
     // (SaveVersionSpecialItemEnchants, OY-553).

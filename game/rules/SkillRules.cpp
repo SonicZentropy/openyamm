@@ -72,6 +72,11 @@ void SkillRules::afterClassChanged(Character &, const ClassSkillTable *) const
 {
 }
 
+std::string SkillRules::learningSkillName() const
+{
+    return "Learning";
+}
+
 uint32_t SkillRules::masteryRequiredLevel(const std::string &, SkillMastery mastery) const
 {
     switch (mastery)

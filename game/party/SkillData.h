@@ -45,6 +45,10 @@ constexpr uint32_t FirstRulesetSkillId = 44;
 // MAW's skills had their ids. An ordinary skill raised with skill points; every class can reach Grandmaster, but only a
 // script teaches it (the Archive of the Eaten), so no class card or mercenary lists it (isTaughtOnlySkill).
 constexpr uint32_t ImplantsSkillId = 48;
+// MAW's Ascension, which used to be the Learning skill under another name (ruleset `skillNames`). It has its own id so
+// Learning can be its own skill again: Ascension keeps the spell-power role and its per-class caps, Learning keeps the
+// experience bonus. Only a ruleset's class table gives Ascension caps, like the other ruleset skills.
+constexpr uint32_t AscensionSkillId = 49;
 
 struct CharacterSkill
 {

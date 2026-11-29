@@ -164,7 +164,7 @@ TEST_CASE("technology skills are appended after the classic skill ids")
         "IdentifyMonster", "Armsmaster", "Stealing", "Alchemy", "Learning", "Throwing"};
     const std::vector<std::string> allSkills = allCanonicalSkillNames();
 
-    REQUIRE_EQ(allSkills.size(), 49u);
+    REQUIRE_EQ(allSkills.size(), 50u);
     CHECK(std::equal(classicSkills.begin(), classicSkills.end(), allSkills.begin()));
     CHECK_EQ(FirstTechnologySkillId, 40u);
     CHECK_EQ(skillNameForSkillId(40).value_or(""), "EnergyGuns");
@@ -175,7 +175,12 @@ TEST_CASE("technology skills are appended after the classic skill ids")
     CHECK_EQ(skillNameForSkillId(47).value_or(""), "Retaliation");
     // Implants (once the technology skill Cybernetics) came after MAW's skills.
     CHECK_EQ(skillNameForSkillId(ImplantsSkillId).value_or(""), "Implants");
-    CHECK_FALSE(skillNameForSkillId(49).has_value());
+    // MAW's Ascension came after Implants, so Learning could be its own skill again.
+    CHECK_EQ(skillNameForSkillId(AscensionSkillId).value_or(""), "Ascension");
+    CHECK_EQ(AscensionSkillId, 49u);
+    CHECK_FALSE(skillNameForSkillId(50).has_value());
+    CHECK(isRulesetSkill("Ascension"));
+    CHECK_FALSE(isRulesetSkill("Learning"));
     CHECK_FALSE(isTechnologySkill("Implants"));
     CHECK_FALSE(isRulesetSkill("Implants"));
     CHECK(isTaughtOnlySkill("Implants"));
@@ -226,7 +231,10 @@ TEST_CASE("the sheet's skill groups are unchanged and Technology shows only with
     CHECK_EQ(skillSheetGroupSkillNames(SkillSheetGroup::Armor),
         std::vector<std::string>{"LeatherArmor", "ChainArmor", "PlateArmor", "Shield", "Dodging", "Cover", "Retaliation",
             "ManaShield"});
-    CHECK_EQ(skillSheetGroupSkillNames(SkillSheetGroup::Misc).size(), implantsAvailable() ? 13u : 12u);
+    CHECK_EQ(skillSheetGroupSkillNames(SkillSheetGroup::Misc).size(), implantsAvailable() ? 14u : 13u);
+    CHECK(std::find(skillSheetGroupSkillNames(SkillSheetGroup::Misc).begin(),
+              skillSheetGroupSkillNames(SkillSheetGroup::Misc).end(), std::string("Ascension"))
+        != skillSheetGroupSkillNames(SkillSheetGroup::Misc).end());
     CHECK_EQ(skillSheetGroupSkillNames(SkillSheetGroup::Magic).size(), 12u);
     CHECK_EQ(skillSheetGroupSkillNames(SkillSheetGroup::Technology),
         std::vector<std::string>{"EnergyGuns", "EnergyBlades", "ShieldTech", "Hacking"});

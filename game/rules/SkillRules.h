@@ -176,6 +176,9 @@ public:
     // member gains it only once they have learned the skill (Standard: no).
     virtual int followerSkillBonus(uint32_t professionId, const std::string &canonicalSkill, int tableBonus) const;
     virtual bool followerSkillBonusNeedsSkill(const std::string &canonicalSkill) const;
+    // The skill the ruleset's Learning slot names: follower bonuses and the save migration follow it (MAW: Ascension,
+    // which that slot was renamed into for a while). Learning is its own skill again beside it.
+    virtual std::string learningSkillName() const;
     virtual void updateRegeneration(Party &party, const IGameplayWorldRuntime &world, float deltaSeconds) const;
     // What Identify Monster tells the party about a monster of this level (its ruleset level, else its table level).
     // Standard: the best able member's skill and mastery against the level.

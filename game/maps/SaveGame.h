@@ -99,6 +99,11 @@ constexpr uint32_t SaveVersionSpecialItemEnchants = 177;
 // by health when loaded (Party::arrangeDefaultFormationByHealth).
 constexpr uint32_t SaveVersionFormationsEverywhere = 179;
 
+// MAW's Ascension (the Learning skill under another name until then) is its own skill from this version on, with
+// Learning back beside it; an older MAW save's Learning level becomes Ascension when loaded
+// (Party::migrateLearningSlotSkill).
+constexpr uint32_t SaveVersionMawAscensionSkill = 207;
+
 // The party keeps potions, bottles and reagents and the Workbench materials in its shared pouches from this version on
 // (Party::pouchItems; the members' bag tags are gone); an older save's move there out of the members' bags when
 // loaded (Party::gatherPouchItems).

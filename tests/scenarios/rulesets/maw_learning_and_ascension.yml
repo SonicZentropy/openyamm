@@ -1,0 +1,22 @@
+id: rulesets.maw_learning_and_ascension
+title: "Ruleset - MAW: Learning is back beside Ascension, open to every class, and Ascension keeps its own caps"
+world: mm8
+mode: faithful
+tags: [rulesets, maw]
+steps:
+  # The party fixture refuses a skill above its class's cap (ScenarioRunner), so this party loads only when the data
+  # agrees: a Seraphim's Ascension Master (the cap that row carried when Ascension was the Learning skill), and a
+  # Knight's Grandmaster Learning, which every class can reach now (Knights had "-" there).
+  - new_game_flow:
+      start_map: out01.odm
+      ruleset: {id: maw, difficulty: maw, progression: free}
+      party:
+        gold: 0
+        food: 10
+        members:
+          - {name: Seraph, class: Seraphim, level: 10, skills: [{name: Ascension, level: 5, mastery: 3}], equipment: {}}
+          - {name: Tark, class: Knight, level: 10, skills: [{name: Learning, level: 5, mastery: 3}], equipment: {}}
+  - advance_runtime: {seconds: 0.5}
+  - console: {line: "skill get Ascension", expect_contains: "Seraph Ascension 5 Master"}
+  - console: {line: "skill set Learning 4 E"}
+  - console: {line: "skill get Learning", expect_contains: "Seraph Learning 4 Expert"}

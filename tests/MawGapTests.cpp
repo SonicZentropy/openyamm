@@ -2329,7 +2329,7 @@ TEST_CASE("MAW legendary affixes on kills, lethal hits, skills and damage stacks
     Character bonuses;
     rules.gameRules().items.applyEquippedEnchantEffects(itemDefinition(1, "Amulet", "Misc"),
         wearer.equipmentRuntime.amulet, nullptr, nullptr, wearer, bonuses);
-    CHECK_EQ(bonuses.itemSkillBonuses["Learning"], 10);
+    CHECK_EQ(bonuses.itemSkillBonuses["Ascension"], 10);
     wearer.equipmentRuntime.amulet.rulesetFields.legendaryAffixId = 33;
     Character melee;
     rules.gameRules().items.applyEquippedEnchantEffects(itemDefinition(1, "Amulet", "Misc"),
@@ -3340,7 +3340,7 @@ TEST_CASE("MAW counts only the strongest follower's skill bonus (A5.4)")
     CHECK(standardGameRules().skills.followerSkillBonusesStack());
 }
 
-TEST_CASE("MAW skill limits and Learning: base 500, capped skills at twice the cap, no Learning experience (A5.5, A5.10)")
+TEST_CASE("MAW skill limits and Learning: base 500, capped skills at twice the cap, Learning grants experience (A5.5, A5.10)")
 {
     MawRules rules(RulesetOptions{}, MawMapLevels{}, installedItemData());
     const SkillRules &skills = rules.gameRules().skills;
@@ -3355,7 +3355,7 @@ TEST_CASE("MAW skill limits and Learning: base 500, capped skills at twice the c
     skills.applyStatBonuses(member);
     CHECK_EQ(30 + member.skillBonus("Cover"), 60);
 
-    CHECK_FALSE(rules.gameRules().experience.learningGrantsExperience());
+    CHECK(rules.gameRules().experience.learningGrantsExperience());
     CHECK(standardGameRules().experience.learningGrantsExperience());
 }
 
@@ -3978,4 +3978,28 @@ TEST_CASE("a map that excludes Swapper suppresses every Swapper combat path and 
         }
         CHECK_EQ(swappers, restricted ? 0u : 1u);
     }
+}
+
+TEST_CASE("MAW Learning is flat by mastery and grants experience, beside Ascension's own skill")
+{
+    // Ascension is a skill of its own (id 49) that keeps the caps the Learning slot carried; Learning is back on its
+    // own id with MM6-MM8's experience bonus, flat by mastery because MAW's skill levels run to 100.
+    CHECK_EQ(skillIdForSkillName("Learning").value_or(0), 38);
+    CHECK_EQ(skillIdForSkillName("Ascension").value_or(0), AscensionSkillId);
+    CHECK_EQ(AscensionSkillId, 49);
+    CHECK(isRulesetSkill("Ascension"));
+    CHECK_FALSE(isRulesetSkill("Learning"));
+    CHECK(skillAvailable("Ascension"));
+
+    MawRules rules(RulesetOptions{}, MawMapLevels{}, installedItemData());
+    const ExperienceRules &experience = rules.gameRules().experience;
+    CHECK(experience.learningGrantsExperience());
+    CHECK_EQ(experience.learningPercentForMastery(SkillMastery::None).value_or(-1), 0);
+    CHECK_EQ(experience.learningPercentForMastery(SkillMastery::Normal).value_or(-1), 10);
+    CHECK_EQ(experience.learningPercentForMastery(SkillMastery::Expert).value_or(-1), 20);
+    CHECK_EQ(experience.learningPercentForMastery(SkillMastery::Master).value_or(-1), 30);
+    CHECK_EQ(experience.learningPercentForMastery(SkillMastery::Grandmaster).value_or(-1), 50);
+
+    // The follower bonus that used to raise Learning raises Ascension under MAW, so the restored Learning takes none.
+    CHECK_EQ(rules.gameRules().skills.learningSkillName(), std::string("Ascension"));
 }

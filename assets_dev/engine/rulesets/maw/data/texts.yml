@@ -862,7 +862,7 @@ skills:
     expert: "A quarter more"
     master: "Half again as much"
     grandmaster: "Twice as much"
-  Learning:
+  Ascension:
     append: |-
       Current bonuses:
       Spell damage: +<good>{asc_damage_base}</> % base, +<good>{asc_damage_scaling}</> % per point of skill

@@ -1890,9 +1890,14 @@ TEST_CASE("the generated MAW patches apply cleanly to the engine tables")
     CHECK_EQ(classSkills.getClassCap("LichKing", "DarkMagic"), OpenYAMM::Game::SkillMastery::Grandmaster);
     CHECK_EQ(classSkills.getClassCap("MasterOfElements", "ManaShield"), OpenYAMM::Game::SkillMastery::Grandmaster);
     CHECK_EQ(classSkills.getClassCap("Seraphim", "Cover"), OpenYAMM::Game::SkillMastery::Master);
-    CHECK_EQ(classSkills.getClassCap("Shaman", "Learning"), OpenYAMM::Game::SkillMastery::None);
     CHECK_EQ(classSkills.getClassCap("Champion", "Armsmaster"), OpenYAMM::Game::SkillMastery::Grandmaster);
-    CHECK_EQ(classSkills.getClassCap("Knight", "Learning"), OpenYAMM::Game::SkillMastery::None);
+    // Learning is open to every class at Grandmaster, in the hand-written content patch after the generated ones
+    // (DEVIATIONS 206); Ascension, the skill that row used to stand for, keeps the caps it carried.
+    CHECK_EQ(classSkills.getClassCap("Shaman", "Learning"), OpenYAMM::Game::SkillMastery::Grandmaster);
+    CHECK_EQ(classSkills.getClassCap("Knight", "Learning"), OpenYAMM::Game::SkillMastery::Grandmaster);
+    CHECK_EQ(classSkills.getClassCap("Seraphim", "Ascension"), OpenYAMM::Game::SkillMastery::Master);
+    CHECK_EQ(classSkills.getClassCap("DeathKnight", "Ascension"), OpenYAMM::Game::SkillMastery::None);
+    CHECK_EQ(classSkills.getClassCap("Knight", "Ascension"), OpenYAMM::Game::SkillMastery::None);
 
     // MAW's Meteor Shower (devdocs/maw/CLASSES_SPELLS_SPEC.md §1.4): 40 mana, recovery 200 and 180 at GM.
     OpenYAMM::Game::SpellTable spellTable;

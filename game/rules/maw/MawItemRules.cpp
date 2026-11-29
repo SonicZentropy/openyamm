@@ -1882,7 +1882,7 @@ void MawItemRules::applyItemEffects(
     // Legendaries 25 and 33: Ascension +10, every melee weapon skill +10, past the item skill cap (S:2598-2628).
     if (legendaryCarrier(wearer, LegendaryAffix::Ascension) == &runtimeState)
     {
-        bonuses.itemSkillBonuses["Learning"] += 10;
+        bonuses.itemSkillBonuses["Ascension"] += 10;
     }
 
     if (legendaryCarrier(wearer, LegendaryAffix::MeleeSkills) == &runtimeState)

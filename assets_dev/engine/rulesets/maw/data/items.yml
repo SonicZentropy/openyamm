@@ -91,7 +91,7 @@ artifacts:
   1321: {drop: 1, base: armor, slot_mult: 1, printed_ac: 27, reference_ac: 27, stats: {BodyResistance: -1.2, MindResistance: -1.2}, skills: {Shield: 3}, spell_bonus: [SpiritMagic]}  # Glory Shield
   1322: {drop: 1, base: armor, slot_mult: 1, printed_ac: 20, reference_ac: 20, stats: {Endurance: 3, EarthResistance: -1.8}}  # Kelebrim
   1323: {drop: 1, base: armor, slot_mult: 1.25, printed_ac: 17, reference_ac: 17, stats: {Might: 1.5, Personality: 1.5, Luck: -1.33}, spell_bonus: [LightMagic]}  # Taledon's Helm
-  1324: {drop: 1, base: armor, slot_mult: 1.25, printed_ac: 2, reference_ac: 2, stats: {Endurance: -1}, skills: {Learning: 3}}  # Scholar's Cap
+  1324: {drop: 1, base: armor, slot_mult: 1.25, printed_ac: 2, reference_ac: 2, stats: {Endurance: -1}, skills: {Ascension: 3}}  # Scholar's Cap
   1325: {drop: 1, base: flat, slot_mult: 1.875, stats: {Personality: 0.69, WaterResistance: 2.31, ArmorClass: -0.46}, spell_bonus: [FireMagic]}  # Phynaxian Crown
   1326: {drop: 1, base: armor, slot_mult: 1, printed_ac: 20, reference_ac: 20, stats: {Might: 3, Speed: -1.04}}  # Titan's Belt
   1327: {drop: 1, base: armor, slot_mult: 1, printed_ac: 15, reference_ac: 15, stats: {Speed: 1.5, Luck: 1.5, FireResistance: -0.9, AirResistance: -0.9, WaterResistance: -0.9, EarthResistance: -0.9, MindResistance: -0.9, BodyResistance: -0.9}}  # Twilight

@@ -3549,6 +3549,13 @@ void GameSession::restoreFromSaveData(const GameSaveData &saveData)
         m_partyState->arrangeDefaultFormationByHealth();
     }
 
+    // A MAW save from when Ascension was the Learning slot: its Learning levels are Ascension's, so they keep buying
+    // spell power instead of turning into the restored Learning skill's experience bonus.
+    if (m_partyState && saveData.sourceSaveVersion < SaveVersionMawAscensionSkill)
+    {
+        m_partyState->migrateLearningSlotSkill();
+    }
+
     // Saves from before the random streams get their root seed when first loaded.
     setRandomRootSeed(saveData.randomRootSeed != 0 ? saveData.randomRootSeed : freshRandomRootSeed());
     m_namedGlobalVars = saveData.namedGlobalVars;

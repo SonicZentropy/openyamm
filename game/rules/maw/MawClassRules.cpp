@@ -964,13 +964,13 @@ MawAscension mawAscension(const Character &caster, MawAscensionUse use)
             / 7;
         // MAW's damage roll reads the Learning skill with its item bonuses (Legendary 25, artifact 1324), which a
         // Shaman can only have from items: they still count on top of the schools' share.
-        const double itemAscension = use == MawAscensionUse::Damage ? caster.skillBonus("Learning") : 0;
+        const double itemAscension = use == MawAscensionUse::Damage ? caster.skillBonus("Ascension") : 0;
         return {sum + itemAscension, SkillMastery::Grandmaster};
     }
 
-    const CharacterSkill *pLearning = caster.findSkill("Learning");
-    return {(pLearning != nullptr ? double(pLearning->level) : 0.0) + caster.skillBonus("Learning"),
-        pLearning != nullptr ? pLearning->mastery : SkillMastery::None};
+    const CharacterSkill *pAscension = caster.findSkill("Ascension");
+    return {(pAscension != nullptr ? double(pAscension->level) : 0.0) + caster.skillBonus("Ascension"),
+        pAscension != nullptr ? pAscension->mastery : SkillMastery::None};
 }
 
 double mawShamanSchoolSum(const Character &caster)

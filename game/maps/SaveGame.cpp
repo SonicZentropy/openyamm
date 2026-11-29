@@ -30,7 +30,7 @@ namespace
 {
 // Upstream's number, and only ever upstream's: this fork's own fields travel in the tagged block below and never
 // consume one. Keeping it equal to upstream is what makes a save interchangeable in both directions.
-constexpr uint32_t SaveVersion = 206;
+constexpr uint32_t SaveVersion = 207;
 constexpr uint32_t SaveVersionAttackSpell = 19;
 constexpr uint32_t SaveVersionIndoorCorpseViews = 21;
 constexpr uint32_t SaveVersionIndoorChestViews = 22;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/party/SkillData.h"
 #include "game/rules/ActorRulesetFacts.h"
 
 #include <cstdint>
@@ -80,8 +81,13 @@ public:
     virtual int trainingLevelCap(int tableCap) const;
     // The game minutes a training takes, from Standard's (a week, to the next dawn, plus 4 hours).
     virtual float trainingDurationMinutes(float standardMinutes) const;
-    // Whether Learning adds its percent to shared experience (Standard; MAW's Learning is Ascension and adds none).
+    // Whether Learning adds its percent to shared experience (Standard; MAW turned the skill into Ascension for a long
+    // while and gave none, and now that Learning is back it grants it again).
     virtual bool learningGrantsExperience() const;
+    // A fixed experience bonus by mastery, or nothing for MM8's per-point formula (9 + mastery x level + item bonuses).
+    // MAW's Learning is flat 10/20/30/50 %: its skill levels run to 100, where the per-point formula would pay hundreds
+    // of percent.
+    virtual std::optional<int> learningPercentForMastery(SkillMastery mastery) const;
     // The most experience a character can hold. Standard: 4 billion, as the original games.
     virtual uint64_t maximumExperience() const;
     // Once, when a new game's party is created, before the first map: a ruleset's own start (MAW's challenge modes:
