@@ -35,6 +35,10 @@
 #include "game/ui/SpellbookUiLayout.h"
 #include "game/ui/GameplayUiSkin.h"
 
+#ifdef OPENYAMM_WITH_ATLAS
+#include "game/world/WorldAtlasPresentation.h"
+#endif
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -4056,17 +4060,18 @@ void GameplayScreenRuntime::resetOverlayInteractionState(bool hasFollowers)
 }
 
 #ifdef OPENYAMM_WITH_ATLAS
-// The Atlas is offered only when the player turned it on and the map they are on belongs to a world the Atlas
-// has a presentation for. AtlasScreen falls back to MM7 when a world has no presentation, so without the world
-// check, standing on an MM9 map would open MM7's map.
+// The Atlas is offered only when the player turned it on and the map they are on belongs to a world that ships an
+// Atlas catalog (engine/world/atlas/<worldId>.yml). The catalog is the single source of truth for that: a world
+// without one has no Atlas, and AtlasScreen refuses to open rather than presenting another world's maps.
 //
 // Called from the per-frame reset and again once a view hands over its settings. Each view binds the runtime to
 // its own GameSettings *copy* before that copy has been filled in, so a value read during map load is still the
 // default and would latch the Atlas off no matter how the player had configured it.
 //
 // This also runs from view teardown, which unbinds the settings and clears the map first, so nothing here may
-// assume either is present: settingsSnapshot() is an unchecked dereference, and GameSession::data() asserts a
-// repository that release builds do not check. With no map to ask about, the answer is simply "not available".
+// assume either is present: settingsSnapshot() is an unchecked dereference, GameSession::data() asserts a
+// repository that release builds do not check, and the asset file system may already be unbound. With no map to ask
+// about, the answer is simply "not available".
 void GameplayScreenRuntime::refreshInteractiveAtlasAvailability()
 {
     interactionState().interactiveAtlasAvailable = false;
@@ -4076,9 +4081,9 @@ void GameplayScreenRuntime::refreshInteractiveAtlasAvailability()
     {
         const MapStatsEntry *pCurrentMap =
             m_session.data().mapStats().findByFileName(m_session.currentMapFileName());
-        interactionState().interactiveAtlasAvailable = pCurrentMap != nullptr
-            && (pCurrentMap->worldId == "mm6" || pCurrentMap->worldId == "mm7"
-                || pCurrentMap->worldId == "mm8");
+        const Engine::AssetFileSystem *pAssetFileSystem = uiRuntime().assetFileSystem();
+        interactionState().interactiveAtlasAvailable = pCurrentMap != nullptr && pAssetFileSystem != nullptr
+            && hasWorldAtlasCatalog(*pAssetFileSystem, pCurrentMap->worldId);
     }
 }
 #endif

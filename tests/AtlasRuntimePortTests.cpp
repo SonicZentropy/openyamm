@@ -7,9 +7,12 @@
 #include "game/world/WorldDatabase.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <stdexcept>
 
 using namespace OpenYAMM;
 
@@ -192,4 +195,33 @@ TEST_CASE("Atlas MM6 pilot: New Sorpigal uses installed geometry and merged data
     CHECK(texture->starts_with("worlds/mm6/"));
     std::cout << "Atlas MM6 pilot audit: maps=" << playableMaps << " site references=" << siteReferences
         << " reward events=" << rewards << '\n';
+}
+
+TEST_CASE("Atlas port: only a world that ships a catalog is offered the Atlas")
+{
+    // The catalog is the single source of truth: engine/world/atlas/<worldId>.yml. A world without one has no Atlas
+    // and never another world's — GameplayScreenRuntime withholds the journal's button on the same test, and
+    // AtlasScreen refuses to open instead of presenting MM6/MM7/MM8 maps for an MM9 or Xeen map.
+    const std::filesystem::path root = std::filesystem::temp_directory_path()
+        / ("openyamm_atlas_catalog_"
+            + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(root / "engine/world/atlas");
+    {
+        std::ofstream catalog(root / "engine/world/atlas/mm7.yml", std::ios::binary);
+        catalog << "schema: 1\nworld: mm7\nname: Antagarich\nmaps:\n  - {file: 7out01.odm}\n";
+    }
+    Engine::InstalledContentOptions options;
+    Engine::AssetFileSystem assets;
+    const Engine::AssetScaleProfile scale = Engine::createUniformAssetScaleProfile(Engine::AssetScaleTier::X1);
+    REQUIRE(assets.initialize(root, root, Engine::AssetScaleTier::X1, scale, "mm6", options));
+    CHECK(Game::hasWorldAtlasCatalog(assets, "mm7"));
+    CHECK_FALSE(Game::hasWorldAtlasCatalog(assets, "mm6"));
+    CHECK_FALSE(Game::hasWorldAtlasCatalog(assets, "mm9"));
+    CHECK_FALSE(Game::hasWorldAtlasCatalog(assets, "xeen"));
+    CHECK_FALSE(Game::hasWorldAtlasCatalog(assets, ""));
+    const Game::WorldAtlasPresentation presentation = Game::loadWorldAtlasPresentation(assets, "mm7");
+    CHECK(presentation.worldId == "mm7");
+    CHECK(presentation.name == "Antagarich");
+    CHECK_THROWS_AS(Game::loadWorldAtlasPresentation(assets, "mm9"), std::runtime_error);
+    std::filesystem::remove_all(root);
 }

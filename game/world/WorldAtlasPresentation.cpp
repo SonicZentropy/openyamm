@@ -43,6 +43,11 @@ WorldAtlasPresentation parseWorldAtlasPresentation(const std::string &text, cons
     return result;
 }
 
+bool hasWorldAtlasCatalog(const Engine::AssetFileSystem &assets, const std::string &worldId)
+{
+    return !worldId.empty() && assets.exists("engine/world/atlas/" + worldId + ".yml");
+}
+
 WorldAtlasPresentation loadWorldAtlasPresentation(const Engine::AssetFileSystem &assets, const std::string &worldId)
 {
     const std::string path = "engine/world/atlas/" + worldId + ".yml";

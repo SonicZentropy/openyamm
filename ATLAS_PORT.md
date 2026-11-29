@@ -43,6 +43,14 @@ The original branch includes changes beyond the Atlas. Merging the whole fork wo
 class patches, gate work, controller changes and content corrections. Those need separate review rather than being
 used as an automatic solution to compilation errors.
 
+### Which worlds are offered the Atlas
+
+One catalog per world, `engine/world/atlas/<worldId>.yml`, and its presence is the whole test: a world with a catalog
+shows the journal's Atlas button and opens on that world, and a world without one has no Atlas rather than another
+world's. MM6 (New Sorpigal pilot), MM7 and MM8 ship catalogs; MM9 and Xeen do not yet. Nothing falls back to MM7:
+`hasWorldAtlasCatalog` decides, `GameplayScreenRuntime::refreshInteractiveAtlasAvailability` withholds the button,
+and `AtlasScreen` refuses to construct for a catalog-less world.
+
 ## First port slice
 
 `OPENYAMM_BUILD_ATLAS_CORE` is off by default. Turning it on compiles:

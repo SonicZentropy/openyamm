@@ -31,11 +31,21 @@ std::optional<uint32_t> atlasItemId(const std::string &value)
         ? std::optional<uint32_t>{id} : std::nullopt;
 }
 
-std::string initialAtlasWorld(const Engine::AssetFileSystem &assets, const MapAssetInfo *pCurrentMap)
+// The world the Atlas opens on, and the catalog it must have. Another world's catalog is never a stand-in for a world
+// without one: the journal's button is withheld there (GameplayScreenRuntime::refreshInteractiveAtlasAvailability),
+// and a direct open is refused with the world named instead of quietly presenting MM7's map.
+std::string requiredAtlasWorld(const Engine::AssetFileSystem &assets, const MapAssetInfo *pCurrentMap)
 {
     const std::string world = pCurrentMap != nullptr ? pCurrentMap->map.worldId : assets.getActiveWorldId();
-    return assets.exists("engine/world/atlas/" + world + ".yml") ? world : "mm7";
+
+    if (!hasWorldAtlasCatalog(assets, world))
+    {
+        throw std::runtime_error("no Interactive Atlas catalog for world '" + world + "'");
+    }
+
+    return world;
 }
+
 WorldNpcState atlasNpcState(const GameDataRepository &data, const WorldKnowledge &knowledge,
     bool guide, bool hasParty)
 {
@@ -65,7 +75,7 @@ AtlasScreen::AtlasScreen(const Engine::AssetFileSystem &assets, const GameDataRe
     WorldKnowledge knowledge, std::function<void()> close, bool paused, GameAudioSystem *audio,
     const MapAssetInfo *pCurrentMap, const Party *pParty, NoteWriter writeNote, std::string rulesetRoot)
     : MenuDesignScreen(assets, paused, audio), m_knowledge(std::move(knowledge)),
-      m_presentation(loadWorldAtlasPresentation(assets, initialAtlasWorld(assets, pCurrentMap))),
+      m_presentation(loadWorldAtlasPresentation(assets, requiredAtlasWorld(assets, pCurrentMap))),
       m_world(data.mapStats(), data.houseTable(), data.npcDialogTable(), data.mergedTeacherTopicTable(),
               m_presentation.worldId, m_presentation.maps, atlasNpcState(data, m_knowledge, false, pParty != nullptr),
               atlasTransportState(data, m_knowledge, false, pParty != nullptr)),
