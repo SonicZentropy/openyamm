@@ -1,0 +1,10 @@
+format: 1
+id: necromancer_shield
+name: "Necromancers may learn Shield"
+version: "1.0"
+description: >-
+  Gives the Necromancer and its promotion, the Lich, a Basic (B) cap in the Shield skill in class_skills.txt, so they
+  can learn it from a trainer and equip a shield. The base tables are untouched; switch this off to get MMMerge back.
+tables:
+  - table: class_skills.txt
+    override: tables/class_skills.txt.override.txt

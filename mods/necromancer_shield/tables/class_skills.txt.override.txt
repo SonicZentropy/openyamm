@@ -1,0 +1,3 @@
+key	column	value
+Shield	Necromancer	B
+Shield	Lich	B

@@ -76,3 +76,6 @@ __pycache__/
 
 # Throwaway --user-data profiles from atlas/run testing.
 /atlas-*/
+
+# A named mod's switch list belongs to the player; the mod's own files are tracked (devdocs/NAMED_MODS.md).
+/mods/enabled.yml
