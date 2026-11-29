@@ -1,3 +1,3 @@
-12000	Expert Learning	0		12000. James	Expert Learning (7)	James
-12001	Master Learning	0		12001. James	Master Learning (6)	James
-12002	Grand Master Learning	0		12002. James	Grand Master Learning (5)	James
+12000	Expert Learning	0		12000. Petra Mithrit	Expert Learning (7)	Petra Mithrit
+12001	Master Learning	0		12001. Garret Mistspring	Master Learning (6)	Garret Mistspring
+12002	Grand Master Learning	0		12002. Wanda Lightsworn	Grand Master Learning (5)	Wanda Lightsworn

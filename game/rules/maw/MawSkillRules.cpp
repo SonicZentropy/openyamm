@@ -220,6 +220,14 @@ std::vector<std::string> MawSkillRules::extraHouseSkills(const std::string &hous
         return {"Cover"};
     }
 
+    // The elemental guilds and spell shops teach Learning at Normal; that slot was Ascension until it got its own id, so
+    // they teach Ascension too, or a new party could never learn the spell-power skill at all.
+    if (houseType == "Elemental Guild" || houseType == "Spell Shop" || houseType == "Fire Guild"
+        || houseType == "Air Guild" || houseType == "Water Guild" || houseType == "Earth Guild")
+    {
+        return {"Ascension"};
+    }
+
     if (houseType == "Magic Shop")
     {
         return {"ManaShield", "Enlightenment"};

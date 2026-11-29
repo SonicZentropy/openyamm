@@ -209,6 +209,13 @@ tables:
     path: content/npc_respec_patch.txt
     keyColumn: 0
     headerRow: 1
+  # The three Learning teachers (Petra Mithrit, Garret Mistspring, Wanda Lightsworn) keep teaching Ascension and take
+  # the restored Learning skill's Expert, Master and Grandmaster lessons as extra topics.
+  - table: npc.txt
+    mode: override
+    path: content/npc_learning_topics_patch.txt
+    keyColumn: 0
+    headerRow: 1
   # MAW's quests (QBits from 10001): the Druid Circlet for Dantillion in Murmurwoods (events/Global_maw.lua).
   - table: english/quests.txt
     mode: override
