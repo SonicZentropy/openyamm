@@ -1,0 +1,11 @@
+format: 1
+id: dark_elf_mind_magic
+name: "Dark Elves learn Mind Magic"
+version: "1.0"
+description: >-
+  Gives the Dark Elf and its promotion, the Patriarch, a Master (M) cap in Mind Magic in class_skills.txt, where the
+  base table has no Mind Magic at all for either. MAW's Meditation spell is Mind Magic, so without this a Dark Elf can
+  learn the Meditation skill but never cast it. The base table is untouched; switch this off to get MMMerge back.
+tables:
+  - table: class_skills.txt
+    override: tables/class_skills.txt.override.txt

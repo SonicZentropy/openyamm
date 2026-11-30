@@ -1,3 +1,0 @@
-key	column	value
-Meditation	DarkElf	G
-Meditation	Patriarch	G
