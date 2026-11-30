@@ -223,6 +223,7 @@ add_library(openyamm_game STATIC
     tables/MonsterRelationAddOns.cpp
     tables/MergedBaseTables.cpp
     tables/WebOfWorldsTable.cpp
+    tables/MapEntranceTable.cpp
     tables/PotionEffectTable.cpp
     rules/CombatRules.cpp
     rules/CrowdControlDiminishing.cpp
@@ -375,6 +376,7 @@ add_library(openyamm_game STATIC
     gameplay/GameplaySpeechRules.cpp
     gameplay/PartyHostileAlert.cpp
     gameplay/GameplayScreenRuntime.cpp
+    gameplay/VoiceLineQueue.cpp
     ui/GameplayAlchemyBenchRenderer.cpp
     ui/GameplayAlchemyBenchView.cpp
     ui/GameplayLootSummaryRenderer.cpp
@@ -386,6 +388,7 @@ add_library(openyamm_game STATIC
     ui/GameplayJournalAuras.cpp
     ui/GameplayJournalProgress.cpp
     ui/GameplayJournalTrainers.cpp
+    ui/GameplayMapEntrances.cpp
     ui/GameplayMapProgressBar.cpp
     ui/GameplayMapProgressText.cpp
     ui/GameplayQuickItems.cpp

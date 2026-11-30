@@ -4135,7 +4135,6 @@ void OutdoorGameView::updateItemInspectOverlayState(int width, int height, const
         input,
         width,
         height,
-        true,
         true);
 
     if (overlayContext.itemInspectOverlayReadOnly().active)
