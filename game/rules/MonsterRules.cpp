@@ -279,17 +279,27 @@ std::optional<std::string> MonsterRules::mapResetOffer(const std::string &) cons
     return std::nullopt;
 }
 
-void MonsterRules::resetMap(const std::string &) const
+void MonsterRules::requestMapRefill(const std::string &mapFileName) const
 {
+    if (std::find(m_forcedRefills.begin(), m_forcedRefills.end(), mapFileName) == m_forcedRefills.end())
+    {
+        m_forcedRefills.push_back(mapFileName);
+    }
 }
 
-bool MonsterRules::mapRefillForced(const std::string &) const
+void MonsterRules::resetMap(const std::string &mapFileName) const
 {
-    return false;
+    requestMapRefill(mapFileName);
 }
 
-void MonsterRules::mapLoaded(const std::string &, bool) const
+bool MonsterRules::mapRefillForced(const std::string &mapFileName) const
 {
+    return std::find(m_forcedRefills.begin(), m_forcedRefills.end(), mapFileName) != m_forcedRefills.end();
+}
+
+void MonsterRules::mapLoaded(const std::string &mapFileName, bool) const
+{
+    std::erase(m_forcedRefills, mapFileName);
 }
 
 std::vector<std::string> MonsterRules::actorBadges(const ActorRulesetFacts &) const

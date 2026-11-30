@@ -1710,6 +1710,12 @@ void MawMonsterRules::resetMap(const std::string &mapFileName) const
 
 bool MawMonsterRules::mapRefillForced(const std::string &mapFileName) const
 {
+    // A console refill works under MAW too, alongside its reset and rift rules.
+    if (MonsterRules::mapRefillForced(mapFileName))
+    {
+        return true;
+    }
+
     // A rift starts afresh at its first load, whatever state an earlier rift on the same map left; the map itself
     // refills when a reset marked it.
     const MawDimensionRun *pRun = m_rules.dimensionRun(mapFileName);
@@ -1774,6 +1780,7 @@ void MawMonsterRules::decorationsRenumbered(const std::string &mapFileName, std:
 
 void MawMonsterRules::mapLoaded(const std::string &mapFileName, bool refilled) const
 {
+    MonsterRules::mapLoaded(mapFileName, refilled);
     m_lastRangedHitReaction.clear();
     const std::string fileName = lowerFileName(mapFileName);
     MawGameState &state = m_rules.state();

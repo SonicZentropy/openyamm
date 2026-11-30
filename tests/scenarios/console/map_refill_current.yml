@@ -1,0 +1,22 @@
+id: console.map_refill_current
+title: "Console - map refill refills the area the party is standing in, with no map argument"
+world: mm6
+mode: faithful
+tags: [console, regression]
+steps:
+  # New Sorpigal has a 168-day respawn interval, so waiting is not an option for a test: `map refill` marks the current
+  # map for a forced refill and reloads it. The goblins come from the map data, not from a spawned test actor.
+  - new_game_flow:
+      start_map: oute3.odm
+      party:
+        gold: 0
+        food: 10
+        members:
+          - {name: Ragnar, class: Knight, level: 10, skills: [{name: Sword, level: 10, mastery: 2}], equipment: {}}
+  - advance_runtime: {seconds: 0.5}
+  - console: {line: map, expect_contains: "name=\"New Sorpigal\""}
+  - assert: {actor_count: {monster_id: 550, min: 1}}
+  - console: {line: "map refill", expect_contains: "Refilled oute3.odm"}
+  - advance_runtime: {seconds: 0.5}
+  - console: {line: map, expect_contains: "name=\"New Sorpigal\""}
+  - assert: {actor_count: {monster_id: 550, min: 1}}

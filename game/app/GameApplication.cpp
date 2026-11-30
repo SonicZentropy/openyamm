@@ -6713,10 +6713,40 @@ void GameApplication::registerDebugConsoleCommands()
 
     m_debugConsole.registerCommand({
         .name = "map",
-        .description = "Show current map information.",
-        .usage = "map",
-        .callback = [this, commandResult](const DebugConsole::CommandContext &)
+        .description = "Show current map information, or refill the monsters of the current map.",
+        .usage = "map | map refill",
+        .callback = [this, commandResult](const DebugConsole::CommandContext &context)
         {
+            if (!context.args.empty())
+            {
+                if (context.args.size() != 1 || toLowerCopy(context.args[0]) != "refill")
+                {
+                    return commandResult(false, "Usage: map | map refill");
+                }
+
+                const std::string fileName = m_gameSession.currentMapFileName();
+
+                if (fileName.empty())
+                {
+                    return commandResult(false, "No map to refill.");
+                }
+
+                boundGameRules().monsters.requestMapRefill(fileName);
+                synchronizeSessionFromRuntime();
+
+                if (m_pAssetFileSystem != nullptr)
+                {
+                    m_pAssetFileSystem->refreshLookupCache();
+                }
+
+                if (!loadCurrentSessionMapKeepingHeldItem(true))
+                {
+                    return commandResult(false, "Refill failed.");
+                }
+
+                return commandResult(true, "Refilled " + fileName);
+            }
+
             const std::optional<MapAssetInfo> &selectedMap = m_gameDataLoader.getSelectedMap();
             std::ostringstream out;
             out << "world=" << m_activeWorldManifest.id
@@ -6736,7 +6766,7 @@ void GameApplication::registerDebugConsoleCommands()
 
             return commandResult(true, out.str());
         },
-        .readOnly = true});
+        .readOnlyWith = readOnlyConsoleActions(true, {})});
 
     m_debugConsole.registerCommand({
         .name = "talent",

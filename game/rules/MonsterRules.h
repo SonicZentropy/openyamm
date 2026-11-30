@@ -272,6 +272,8 @@ public:
     virtual std::optional<std::string> mapResetOffer(const std::string &mapFileName) const;
     // Resets the map: its next load refills it as on the first visit, with the rules' harder numbers.
     virtual void resetMap(const std::string &mapFileName) const;
+    // Asks for a forced refill of this map on its next load, under any ruleset (the console's `map refill`).
+    void requestMapRefill(const std::string &mapFileName) const;
     // Whether the map's next load must refill it (MAW: a reset, a dimension map); the load clears it.
     virtual bool mapRefillForced(const std::string &mapFileName) const;
     // A gameplay load of the map is under way, and whether it refills the map; it clears a forced refill.
@@ -352,6 +354,10 @@ public:
     // (MAW's Road to Insanity: one open bounty at a time). Standard: nothing, every town gives its own.
     virtual std::optional<std::pair<OpenBounty, std::string>> bountyElsewhere(
         const std::vector<OpenBounty> &openBounties) const;
+
+private:
+    // Maps whose next load must refill, requested by the console or a ruleset reset; cleared by mapLoaded.
+    mutable std::vector<std::string> m_forcedRefills;
 };
 // The icons beside a monster's floating health bar: the rules' (MonsterRules::actorBadges; MAW: a boss's skull left
 // of the bar, its affix right), else the boss skull for a monster a world marks with the boss modifier
