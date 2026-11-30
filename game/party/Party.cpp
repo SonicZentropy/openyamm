@@ -4009,6 +4009,10 @@ uint32_t Party::grantMonsterKillExperience(const MonsterKillReward &kill)
     return experience;
 }
 
+// A member more than this many levels behind the party's highest is mentored: its share of the experience doubles.
+constexpr uint32_t MentoringLevelGap = 5;
+constexpr uint32_t MentoringPercent = 100;
+
 uint32_t Party::grantSharedExperience(uint32_t totalExperience, ExperienceReason reason)
 {
     if (totalExperience == 0)
@@ -4039,6 +4043,20 @@ uint32_t Party::grantSharedExperience(uint32_t totalExperience, ExperienceReason
     }
 
     const uint32_t experiencePerEligibleMember = totalExperience / eligibleMemberCount;
+
+    // A member more than MentoringLevelGap levels behind the highest in the party is being mentored: its share doubles
+    // until it catches up, so a character left at the Adventurer's Inn comes back useful sooner instead of being dead
+    // weight for the rest of the game.
+    uint32_t highestEligibleLevel = 0;
+
+    for (const Character &member : m_members)
+    {
+        if (canReceiveSharedExperience(member))
+        {
+            highestEligibleLevel = std::max(highestEligibleLevel, member.level);
+        }
+    }
+
     uint32_t totalGrantedExperience = 0;
 
     for (size_t memberIndex = 0; memberIndex < m_members.size(); ++memberIndex)
@@ -4057,8 +4075,11 @@ uint32_t Party::grantSharedExperience(uint32_t totalExperience, ExperienceReason
         const uint32_t grantedExperience = static_cast<uint32_t>(std::max(
             0.0f,
             std::floor(static_cast<float>(learnedExperience) * member.experienceGainMultiplier)));
-        addExperienceToMember(memberIndex, grantedExperience, reason);
-        totalGrantedExperience += grantedExperience;
+        const uint32_t share = highestEligibleLevel > member.level + MentoringLevelGap
+            ? grantedExperience + grantedExperience * MentoringPercent / 100u
+            : grantedExperience;
+        addExperienceToMember(memberIndex, share, reason);
+        totalGrantedExperience += share;
     }
 
     if (m_statistics.pStatistics != nullptr && reason == ExperienceReason::Event)
