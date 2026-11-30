@@ -28,6 +28,23 @@ TEST_CASE("battle orders: melee reach and beyond meet exactly at the blow's reac
     CHECK_FALSE(battleOrderDistanceHolds(inReach, std::nullopt));
 }
 
+TEST_CASE("battle orders: 100 % HP is the condition that heals anyone missing a single hit point")
+{
+    BattleOrderSituation situation;
+    situation.lowestAllyHealthShare = 1.0f;
+
+    BattleOrder heal;
+    heal.spellName = "Heal";
+    heal.allyHealthBelowPercent = 100;
+    // A full-HP ally is not below 100 %, so nothing is cast.
+    CHECK_FALSE(battleOrderConditionsHold(heal, situation, 5));
+    // One hit point missing is: 999 / 1000 reads as below.
+    situation.lowestAllyHealthShare = 0.999f;
+    CHECK(battleOrderConditionsHold(heal, situation, 5));
+    situation.lowestAllyHealthShare = 0.5f;
+    CHECK(battleOrderConditionsHold(heal, situation, 5));
+}
+
 TEST_CASE("battle orders: an ally's HP and the SP a cast keeps")
 {
     BattleOrderSituation situation;
