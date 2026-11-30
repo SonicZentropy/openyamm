@@ -24,7 +24,7 @@ def main():
     )]
     files += sorted((assets / 'engine/world/atlas').glob('*.yml'))
     files += sorted((assets / 'engine/events').glob('Global_00_*.lua'))
-    for world in ('mm7', 'mm8'):
+    for world in ('mm6', 'mm7', 'mm8'):
         maps = assets / 'worlds' / world / 'events/maps'
         files += sorted(maps.glob('*_00_*.lua'))
         files += sorted(maps.glob('*_zz_*.lua'))
