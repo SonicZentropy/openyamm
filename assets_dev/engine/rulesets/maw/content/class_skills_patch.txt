@@ -65,3 +65,4 @@ Learning	Master of Elements	G
 Regeneration	Cleric	M
 Regeneration	Seraphim	G
 Plate	Cleric	E
+Spear	Death Knight	G

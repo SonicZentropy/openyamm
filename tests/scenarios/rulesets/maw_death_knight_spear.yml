@@ -1,0 +1,18 @@
+id: rulesets.maw_death_knight_spear
+title: "Ruleset - MAW: a Death Knight reaches Grandmaster Spear"
+world: mm8
+mode: faithful
+tags: [rulesets, maw]
+steps:
+  # The party fixture refuses a starting skill above its class's cap (ScenarioRunner). Death Knight is a MAW-added
+  # column with no Spear cap in the base/modded table, so this party only loads with the new content patch cell.
+  - new_game_flow:
+      start_map: out01.odm
+      ruleset: {id: maw, difficulty: maw, progression: free}
+      party:
+        gold: 0
+        food: 10
+        members:
+          - {name: Ragnar, class: Death Knight, level: 10, skills: [{name: Spear, level: 10, mastery: 4}], equipment: {}}
+  - advance_runtime: {seconds: 0.5}
+  - console: {line: "skill get Spear", expect_contains: "Ragnar Spear 10 Grandmaster"}
