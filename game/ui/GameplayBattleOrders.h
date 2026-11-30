@@ -79,8 +79,8 @@ enum class UpkeepPreset
 // Adds to the member's upkeep list what it lacks of a kind, up to the limit. Buffs: the lasting buffs the member
 // knows, the strongest first, without those a known wider spell already gives (Day of Protection's resistances, Hour
 // of Power's Heroism), each renewed from the default time left on; Torch Light indoors only. Healing: Heal for an
-// ally below 90 % HP (the preset's threshold; the order's condition itself goes up to 100), then the cures. Returns
-// how many it added.
+// ally below 100 % HP (anyone missing a hit point; a full-HP party casts nothing), then the cures. Returns how many it
+// added.
 size_t addUpkeepPreset(Character &member, const Party &party, const SpellTable &spellTable, UpkeepPreset preset);
 // Another member's upkeep list, without the spells this member cannot cast; potions are copied as they are.
 void copyUpkeep(Character &member, const Character &source, const Party &party, const SpellTable &spellTable);

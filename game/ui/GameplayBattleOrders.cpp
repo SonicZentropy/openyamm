@@ -92,8 +92,6 @@ constexpr float DistanceKnee = 1024;
 constexpr int AllyMinimum = 10;
 // 100 means "any ally missing even one hit point": the condition fails a full-HP ally (the share must be below it).
 constexpr int AllyMaximum = 100;
-// What the Upkeep Healing preset starts at; the cap above stays free for the player to raise.
-constexpr int AllyDefault = 90;
 constexpr int KeepMaximum = 80;
 // The rows a list shows at once; a longer list scrolls. The attack list keeps a row for its fallback.
 constexpr size_t AttackVisibleRows = 6;
@@ -3593,7 +3591,7 @@ size_t GameplayBattleOrders::addUpkeepPreset(
 
     if (preset == UpkeepPreset::Healing)
     {
-        add(SpellId::Heal, uint8_t(AllyDefault), BattleOrderPlace::Anywhere);
+        add(SpellId::Heal, uint8_t(AllyMaximum), BattleOrderPlace::Anywhere);
 
         for (const SpellId cure : {SpellId::CurePoison, SpellId::CureDisease, SpellId::CureWeakness,
                  SpellId::RemoveFear, SpellId::CureParalysis, SpellId::CureInsanity, SpellId::RemoveCurse})

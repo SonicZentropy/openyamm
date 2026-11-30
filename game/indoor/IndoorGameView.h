@@ -4,6 +4,7 @@
 #include "game/audio/GameAudioSystem.h"
 #include "game/gameplay/GameplayDialogController.h"
 #include "game/gameplay/GameplayRuntimeInterfaces.h"
+#include "game/gameplay/SecretFaceSense.h"
 #include "game/items/ItemEnchantTables.h"
 #include "game/tables/CharacterDollTable.h"
 #include "game/tables/CharacterInspectTable.h"
@@ -105,6 +106,9 @@ private:
     void updateFootstepAudio(float deltaSeconds);
     void updateWaterAudio();
     void updateCombatFeedback(float deltaSeconds);
+    // The quiet line that says a secret face is near while the party's Perception is still too low to see its pulse
+    // (SecretFaceSense).
+    void updateSecretFaceSense(float deltaSeconds);
     void renderCombatFeedbackOverlay(int width, int height);
     bool beginSaveWithPreview(
         const std::filesystem::path &path,
@@ -129,6 +133,9 @@ private:
     IndoorSceneRuntime *m_pIndoorSceneRuntime = nullptr;
     GameAudioSystem *m_pGameAudioSystem = nullptr;
     std::optional<MapStatsEntry> m_map;
+    SecretFaceSense m_secretFaceSense;
+    // The map the sense was built for, so a map change rebuilds it (the faces carry FaceAttribute::IsSecret).
+    std::string m_secretFaceSenseMap;
     GameSettings m_settings = GameSettings::createDefault();
     GameSession &m_gameSession;
     int m_lastRenderWidth = 0;

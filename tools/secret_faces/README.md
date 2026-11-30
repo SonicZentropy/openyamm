@@ -86,3 +86,12 @@ corridor's dead end. These were rejected or left out:
   Perception 30.
 - **Map-specific constants:** the selection constants (`MIN_FRONT_AREA`, hint sets, `REMOTE_EXCLUDED`, `TRIGGERS`)
   encode the review above. Re-running on changed maps needs a new review of what changes.
+
+## The quiet line while the pulse is out of reach
+
+The pulse needs `party Perception >= 2 x Per`, which the deepest dungeons put past 32. Below that the party used to get
+nothing at all. `SecretFaceSense` (`game/gameplay/SecretFaceSense.*`, called from `IndoorGameView`) now puts one line in
+the status bar — *You sense something hidden nearby.* — when the party comes within 512 units (256 in height) of a
+secret face it has not reported yet, and at most once every 20 seconds, so a corridor with several does not repeat it.
+It names no face, draws nothing and marks nothing on the HUD: the pulse stays the only thing that points at a wall.
+Indoors only; outdoor secret faces still rely on the pulse.

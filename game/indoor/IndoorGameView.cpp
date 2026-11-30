@@ -8,6 +8,7 @@
 #include "game/debug/GameplayDebugTrace.h"
 #include "game/gameplay/GameplayDialogContextBuilder.h"
 #include "game/gameplay/GameMechanics.h"
+#include "game/gameplay/SecretFaceSense.h"
 #include "game/gameplay/GameplayInputFrame.h"
 #include "game/gameplay/GameplayHeldItemController.h"
 #include "game/gameplay/GameplayScreenController.h"
@@ -1232,6 +1233,7 @@ void IndoorGameView::render(int width, int height, const GameplayInputFrame &inp
     presentPendingEventFeedback();
 
     updateCombatFeedback(deltaSeconds);
+    updateSecretFaceSense(deltaSeconds);
 
     // Floating combat text is HUD: none over a cinematic.
     if (renderWorldThisFrame && !m_gameSession.cinematicRuntime().takesOverView())
@@ -1240,6 +1242,64 @@ void IndoorGameView::render(int width, int height, const GameplayInputFrame &inp
     }
 
     updateActorInspectOverlayState(width, height, input);
+}
+
+void IndoorGameView::updateSecretFaceSense(float deltaSeconds)
+{
+    const IndoorMapData *pMapData = m_pIndoorSceneRuntime != nullptr ? m_pIndoorSceneRuntime->indoorMapData() : nullptr;
+    IndoorPartyRuntime *pPartyRuntime = partyRuntime();
+
+    if (pMapData == nullptr || pPartyRuntime == nullptr || !m_map.has_value())
+    {
+        m_secretFaceSense.clear();
+        m_secretFaceSenseMap.clear();
+        return;
+    }
+
+    if (m_secretFaceSenseMap != m_map->fileName)
+    {
+        m_secretFaceSense.clear();
+        m_secretFaceSenseMap = m_map->fileName;
+
+        for (const IndoorFace &face : pMapData->faces)
+        {
+            if (!hasFaceAttribute(face.attributes, FaceAttribute::IsSecret) || face.vertexIndices.empty())
+            {
+                continue;
+            }
+
+            float x = 0.0f, y = 0.0f, z = 0.0f;
+
+            for (const uint16_t vertexIndex : face.vertexIndices)
+            {
+                if (vertexIndex >= pMapData->vertices.size())
+                {
+                    x = y = z = 0.0f;
+                    break;
+                }
+
+                const IndoorVertex &vertex = pMapData->vertices[vertexIndex];
+                x += float(vertex.x);
+                y += float(vertex.y);
+                z += float(vertex.z);
+            }
+
+            const float count = float(face.vertexIndices.size());
+            m_secretFaceSense.addFace(x / count, y / count, z / count);
+        }
+    }
+
+    // With the pulse showing, the renderer already points at the faces: no line.
+    if (m_secretFaceSense.empty() || GameMechanics::partyDetectsSecretFaces(pPartyRuntime->party(), *m_map))
+    {
+        return;
+    }
+
+    if (m_secretFaceSense.update(deltaSeconds, pPartyRuntime->partyX(), pPartyRuntime->partyY(),
+            pPartyRuntime->partyFootZ()))
+    {
+        setStatusBarEvent(Engine::tr("You sense something hidden nearby."), 4.0f);
+    }
 }
 
 void IndoorGameView::updateCombatFeedback(float deltaSeconds)

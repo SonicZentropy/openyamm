@@ -82,6 +82,7 @@ add_library(openyamm_game STATIC
     fx/ActorClipEffects.cpp
     fx/WorldFxSystem.cpp
     gameplay/GameMechanics.cpp
+    gameplay/SecretFaceSense.cpp
     gameplay/GameplayActionController.cpp
     gameplay/GameplayWorldItemPolicy.cpp
     gameplay/SearchableLootPropRuntime.cpp
