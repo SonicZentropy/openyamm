@@ -158,7 +158,7 @@ TEST_CASE("MMerge-style mercenary recruits are generated into current-map recrui
     CHECK(harness.eventRuntimeState().npcPictureOverrides.at(npcId) == recruitIt->second.npcPictureId);
 }
 
-TEST_CASE("Generated mercenaries vary between games and refresh once per calendar month")
+TEST_CASE("Generated mercenaries vary between games and refresh once per seven-day week")
 {
     REQUIRE(OpenYAMM::Tests::regressionGameDataLoaded());
     const OpenYAMM::Tests::RegressionGameData &gameData = OpenYAMM::Tests::regressionGameData();
@@ -175,28 +175,28 @@ TEST_CASE("Generated mercenaries vary between games and refresh once per calenda
             state.generatedMercenaryRecruitsByNpcId.begin()->second;
         identities.emplace(first.character.name, first.character.className, first.npcPictureId);
         REQUIRE(OpenYAMM::Game::refreshMercenaryRecruitmentForCurrentMap(
-            map, harness.party(), state, 28 * 24 * 60 - 1.0f, tables));
+            map, harness.party(), state, 7 * 24 * 60 - 1.0f, tables));
         CHECK_EQ(state.generatedMercenaryRecruitsByNpcId.at(first.npcId).character.name, first.character.name);
         CHECK_EQ(state.generatedMercenaryRecruitsByNpcId.at(first.npcId).character.className,
             first.character.className);
         CHECK_EQ(state.generatedMercenaryRecruitsByNpcId.at(first.npcId).npcPictureId, first.npcPictureId);
         REQUIRE(OpenYAMM::Game::refreshMercenaryRecruitmentForCurrentMap(
-            map, harness.party(), state, 28 * 24 * 60.0f, tables));
+            map, harness.party(), state, 7 * 24 * 60.0f, tables));
         CHECK_EQ(state.namedMapVars.at("MMerge.Mercenaries.RefillMonth"), 1);
         REQUIRE_EQ(state.generatedMercenaryRecruitsByNpcId.size(), 1u);
         const OpenYAMM::Game::EventRuntimeState::GeneratedMercenaryRecruit refreshed =
             state.generatedMercenaryRecruitsByNpcId.at(first.npcId);
         REQUIRE(OpenYAMM::Game::refreshMercenaryRecruitmentForCurrentMap(
-            map, harness.party(), state, 28 * 24 * 60 + 1.0f, tables));
+            map, harness.party(), state, 7 * 24 * 60 + 1.0f, tables));
         CHECK_EQ(state.generatedMercenaryRecruitsByNpcId.at(first.npcId).character.name, refreshed.character.name);
 
         REQUIRE(harness.party().addAdventurersInnMember(refreshed.character, refreshed.portraitPictureId));
         state.generatedMercenaryRecruitsByNpcId.erase(first.npcId);
         state.unavailableNpcIds.insert(first.npcId);
         CHECK_FALSE(OpenYAMM::Game::refreshMercenaryRecruitmentForCurrentMap(
-            map, harness.party(), state, 28 * 24 * 60 + 2.0f, tables));
+            map, harness.party(), state, 7 * 24 * 60 + 2.0f, tables));
         REQUIRE(OpenYAMM::Game::refreshMercenaryRecruitmentForCurrentMap(
-            map, harness.party(), state, 2 * 28 * 24 * 60.0f, tables));
+            map, harness.party(), state, 2 * 7 * 24 * 60.0f, tables));
         CHECK_FALSE(state.generatedMercenaryRecruitsByNpcId.contains(first.npcId));
         REQUIRE_EQ(harness.party().adventurersInnMembers().size(), 1u);
         CHECK_EQ(harness.party().adventurersInnMembers().front().character.name, refreshed.character.name);

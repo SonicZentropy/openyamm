@@ -1300,7 +1300,7 @@ TEST_CASE("generated generic NPC rosters vary between games and stay stable duri
         CHECK_EQ(inspected->generatedProfessionId, first->generatedProfessionId);
         CHECK_EQ(inspected->portraitPictureId, first->portraitPictureId);
         OpenYAMM::Game::applyGenericActorDialogResolution(state, *first);
-        OpenYAMM::Game::refreshGenericActorNpcRoster(state, 600.0f);
+        // No refresh here: an explicit refresh is a map load now and deliberately re-rolls the roster (the next case).
         const std::optional<OpenYAMM::Game::GenericActorDialogResolution> spoken = resolve();
         REQUIRE(spoken.has_value());
         CHECK_EQ(spoken->npcId, first->npcId);
@@ -1320,13 +1320,12 @@ TEST_CASE("generated generic NPC rosters vary between games and stay stable duri
     CHECK_GT(identities.size(), 1u);
 }
 
-TEST_CASE("generated generic NPC monthly refill preserves hired followers and scripted NPCs")
+TEST_CASE("generated generic NPC rolls a fresh seed on every refresh and keeps hired followers and scripted NPCs")
 {
     constexpr float StartMinutes = 540.0f;
-    constexpr float MonthMinutes = 28 * 24 * 60;
     OpenYAMM::Game::EventRuntimeState state = {};
     OpenYAMM::Game::refreshGenericActorNpcRoster(state, StartMinutes);
-    const int32_t seed = state.namedMapVars.at("MMerge.RandomNPC.Seed");
+    const int32_t firstSeed = state.namedMapVars.at("MMerge.RandomNPC.Seed");
     state.generatedNpcIdsByActorKey["7out01.odm#4#51#Peasant"] = 1184;
     state.generatedNpcIdsByActorKey["7out01.odm#5#51#Peasant"] = 1185;
     state.npcNameOverrides[1184] = "Hired";
@@ -1338,11 +1337,10 @@ TEST_CASE("generated generic NPC monthly refill preserves hired followers and sc
     state.unavailableNpcIds.insert(1184);
     state.npcNameOverrides[9] = "Scripted NPC";
 
-    OpenYAMM::Game::refreshGenericActorNpcRoster(state, StartMinutes + MonthMinutes);
-    CHECK_EQ(state.namedMapVars.at("MMerge.RandomNPC.Seed"), seed);
-    CHECK_EQ(state.generatedNpcIdsByActorKey.size(), 2u);
-    OpenYAMM::Game::refreshGenericActorNpcRoster(state, StartMinutes + MonthMinutes + 1);
-    CHECK_EQ(state.namedMapVars.at("MMerge.RandomNPC.RefillMinutes"), int32_t(StartMinutes + MonthMinutes + 1));
+    // Like vanilla, a map load (including a save load) re-rolls the identities; it does not wait for a game month.
+    OpenYAMM::Game::refreshGenericActorNpcRoster(state, StartMinutes + 1);
+    CHECK_NE(state.namedMapVars.at("MMerge.RandomNPC.Seed"), firstSeed);
+    CHECK_EQ(state.namedMapVars.at("MMerge.RandomNPC.RefillMinutes"), int32_t(StartMinutes + 1));
     REQUIRE_EQ(state.generatedNpcIdsByActorKey.size(), 1u);
     CHECK_EQ(state.generatedNpcIdsByActorKey.at("7out01.odm#4#51#Peasant"), 1184u);
     CHECK_EQ(state.npcNameOverrides.at(1184), "Hired");
@@ -1352,9 +1350,9 @@ TEST_CASE("generated generic NPC monthly refill preserves hired followers and sc
     CHECK_FALSE(state.npcPictureOverrides.contains(1185));
     CHECK_FALSE(state.npcProfessionOverrides.contains(1185));
     CHECK_EQ(state.npcNameOverrides.at(9), "Scripted NPC");
-    const int32_t refreshedSeed = state.namedMapVars.at("MMerge.RandomNPC.Seed");
-    OpenYAMM::Game::refreshGenericActorNpcRoster(state, StartMinutes + MonthMinutes + 2);
-    CHECK_EQ(state.namedMapVars.at("MMerge.RandomNPC.Seed"), refreshedSeed);
+    const int32_t secondSeed = state.namedMapVars.at("MMerge.RandomNPC.Seed");
+    OpenYAMM::Game::refreshGenericActorNpcRoster(state, StartMinutes + 2);
+    CHECK_NE(state.namedMapVars.at("MMerge.RandomNPC.Seed"), secondSeed);
 }
 
 TEST_CASE("new MM6 MM7 and MM8 NPC rosters generate peasant identities with native gender and portraits")
@@ -1395,7 +1393,7 @@ TEST_CASE("new MM6 MM7 and MM8 NPC rosters generate peasant identities with nati
     }
 }
 
-TEST_CASE("legacy NPC roster migration preserves deterministic identities until monthly refill")
+TEST_CASE("legacy NPC roster migration starts at seed zero and the next load rolls a fresh seed")
 {
     const OpenYAMM::Tests::RegressionGameData &gameData = requireRegressionGameData();
     OpenYAMM::Game::MapStatsEntry map = {};
@@ -1418,13 +1416,13 @@ TEST_CASE("legacy NPC roster migration preserves deterministic identities until 
     save.indoorSceneStates["mm7:7d06.blv"].eventRuntimeState.emplace();
     save.outdoorWorldStates["mm6:oute3.odm"].eventRuntimeState.emplace();
     OpenYAMM::Game::migrateLegacyNpcRosters(save);
+    // A legacy save arrives with seed zero; the next world bind rolls a new identity like every load.
+    CHECK_EQ(state.namedMapVars.at("MMerge.RandomNPC.Seed"), 0);
     OpenYAMM::Game::refreshGenericActorNpcRoster(state, save.savedGameMinutes);
     const std::optional<OpenYAMM::Game::GenericActorDialogResolution> migrated = resolve();
+    REQUIRE(original.has_value());
     REQUIRE(migrated.has_value());
-    CHECK_EQ(migrated->generatedName, original->generatedName);
-    CHECK_EQ(migrated->generatedProfessionId, original->generatedProfessionId);
-    CHECK_EQ(migrated->portraitPictureId, original->portraitPictureId);
-    CHECK_EQ(state.namedMapVars.at("MMerge.RandomNPC.Seed"), 0);
+    CHECK_NE(state.namedMapVars.at("MMerge.RandomNPC.Seed"), 0);
     CHECK_EQ(save.indoorSceneStates.at("mm7:7d06.blv").eventRuntimeState->namedMapVars
         .at("MMerge.RandomNPC.RefillMinutes"), 90000);
     CHECK_EQ(save.outdoorWorldStates.at("mm6:oute3.odm").eventRuntimeState->namedMapVars
@@ -1705,6 +1703,11 @@ TEST_CASE("generated follower actor state hides and survives save data round tri
     CHECK_EQ(loadedState.namedMapVars.at("MMerge.RandomNPC.Seed"),
         runtimeState.namedMapVars.at("MMerge.RandomNPC.Seed"));
     CHECK_EQ(loadedState.namedMapVars.at("MMerge.RandomNPC.RefillMinutes"), 540);
+    OpenYAMM::Game::EventRuntimeState reloaded = loadedState;
+    OpenYAMM::Game::refreshGenericActorNpcRoster(reloaded, 541.0f);
+    CHECK_NE(reloaded.namedMapVars.at("MMerge.RandomNPC.Seed"),
+        loadedState.namedMapVars.at("MMerge.RandomNPC.Seed"));
+    CHECK_EQ(reloaded.npcNameOverrides.at(1184), "Aaron");
     CHECK_EQ(loadedState.generatedNpcIdsByActorKey.at("7out01.odm#4#51#Peasant"), 1184u);
     CHECK_EQ(loadedState.npcGreetingDisplayCounts.at(1184), 1u);
     CHECK_EQ(loadedState.npcNameOverrides.at(1184), "Aaron");

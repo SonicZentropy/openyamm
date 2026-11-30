@@ -1205,11 +1205,14 @@ bool refreshMercenaryRecruitmentForCurrentMap(
         return false;
     }
 
-    const int32_t currentMonth = std::max(0, int32_t(std::floor(gameMinutes / (28 * 24 * 60))));
-    const auto [monthIt, firstVisit] =
-        runtimeState.namedMapVars.try_emplace(MercenaryRefillMonthVariable, currentMonth);
-    const bool refill = firstVisit || monthIt->second != currentMonth;
-    monthIt->second = currentMonth;
+    // The tavern roster turns over every seven in-game days. The map variable keeps its historical name so older
+    // saves migrate, but its value is now a week index.
+    constexpr float MinutesPerRefreshWeek = 7.0f * 24.0f * 60.0f;
+    const int32_t currentWeek = std::max(0, int32_t(std::floor(gameMinutes / MinutesPerRefreshWeek)));
+    const auto [weekIt, firstVisit] =
+        runtimeState.namedMapVars.try_emplace(MercenaryRefillMonthVariable, currentWeek);
+    const bool refill = firstVisit || weekIt->second != currentWeek;
+    weekIt->second = currentWeek;
 
     for (uint32_t npcId = FirstMercenaryNpcId; npcId <= LastMercenaryNpcId; ++npcId)
     {

@@ -6278,7 +6278,7 @@ void migrateLegacyNpcRosters(GameSaveData &data)
         }
         if (!state->generatedMercenaryRecruitsByNpcId.empty())
         {
-            state->namedMapVars.try_emplace("MMerge.Mercenaries.RefillMonth", currentMinute / (28 * 24 * 60));
+            state->namedMapVars.try_emplace("MMerge.Mercenaries.RefillMonth", currentMinute / (7 * 24 * 60));
         }
     };
     migrate(data.outdoorWorld.eventRuntimeState);

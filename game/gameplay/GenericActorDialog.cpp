@@ -21,7 +21,6 @@ constexpr uint32_t FirstGeneratedNpcId = 1184;
 constexpr uint32_t LastGeneratedNpcId = 1223;
 constexpr char NpcRosterSeedVariable[] = "MMerge.RandomNPC.Seed";
 constexpr char NpcRosterRefillVariable[] = "MMerge.RandomNPC.RefillMinutes";
-constexpr int32_t MinutesPerMonth = 28 * 24 * 60;
 
 uint64_t fnv1a64(const std::string &text)
 {
@@ -469,13 +468,10 @@ const std::string *generatedNpcActorKey(const EventRuntimeState &state, uint32_t
 
 void refreshGenericActorNpcRoster(EventRuntimeState &runtimeState, float gameMinutes)
 {
+    // Vanilla MM6-MM8 does not persist the random-NPC seed: every map load, including loading a save, rolls the
+    // identities afresh. The seed and refill minute are still written to namedMapVars for save compatibility, but they
+    // are never used to keep an old roster. This is called from GameSession when a world runtime is bound.
     const int32_t currentMinute = std::max(0, int32_t(std::floor(gameMinutes)));
-    const auto refillIt = runtimeState.namedMapVars.find(NpcRosterRefillVariable);
-    if (refillIt != runtimeState.namedMapVars.end()
-        && int64_t(currentMinute) <= int64_t(refillIt->second) + MinutesPerMonth)
-    {
-        return;
-    }
 
     for (auto actorIt = runtimeState.generatedNpcIdsByActorKey.begin();
          actorIt != runtimeState.generatedNpcIdsByActorKey.end();)
