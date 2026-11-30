@@ -4044,9 +4044,9 @@ uint32_t Party::grantSharedExperience(uint32_t totalExperience, ExperienceReason
 
     const uint32_t experiencePerEligibleMember = totalExperience / eligibleMemberCount;
 
-    // A member more than MentoringLevelGap levels behind the highest in the party is being mentored: its share doubles
-    // until it catches up, so a character left at the Adventurer's Inn comes back useful sooner instead of being dead
-    // weight for the rest of the game.
+    // A member more than MentoringLevelGap levels behind the highest in the party is mentored: it gets an extra award
+    // equal to its own full share, on top of the equal split everyone else keeps. The extra experience is created here,
+    // never taken from another member, so a character left at the Adventurer's Inn catches up without penalising the rest.
     uint32_t highestEligibleLevel = 0;
 
     for (const Character &member : m_members)

@@ -62,5 +62,5 @@ Learning	Marabou	G
 Learning	Elementalist	G
 Learning	Elemental Adept	G
 Learning	Master of Elements	G
-Regeneration	Cleric	E
-Regeneration	Seraphim	E
+Regeneration	Cleric	M
+Regeneration	Seraphim	G

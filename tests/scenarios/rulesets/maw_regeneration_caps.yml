@@ -1,12 +1,12 @@
 id: rulesets.maw_regeneration_caps
-title: "Ruleset - MAW: Cleric and Seraphim reach Regeneration's Expert cap (and can buy it at a temple)"
+title: "Ruleset - MAW: Cleric reaches Master and Seraphim Grandmaster in Regeneration"
 world: mm8
 mode: faithful
 tags: [rulesets, maw]
 steps:
-  # The party fixture refuses a starting skill above its class's cap (ScenarioRunner), so a Cleric and a Seraphim that
-  # load with Regeneration at Expert only do so when content/class_skills_patch.txt grants the cap: base MMMerge has "-"
-  # for both, and the cap is what lets them buy the skill at a temple's Learn Skills menu.
+  # The party fixture refuses a starting skill above its class's cap (ScenarioRunner), so this party only loads when
+  # content/class_skills_patch.txt grants Master to Cleric and Grandmaster to Seraphim: base MMMerge has "-" for both,
+  # and the cap is what lets them buy the skill at a temple's Learn Skills menu.
   - new_game_flow:
       start_map: out01.odm
       ruleset: {id: maw, difficulty: maw, progression: free}
@@ -14,10 +14,8 @@ steps:
         gold: 0
         food: 10
         members:
-          - {name: Meridia, class: Cleric, level: 10, skills: [{name: Regeneration, level: 7, mastery: 2}], equipment: {}}
-          - {name: Seraph, class: Seraphim, level: 10, skills: [{name: Regeneration, level: 7, mastery: 2}], equipment: {}}
+          - {name: Seraph, class: Seraphim, level: 10, skills: [{name: Regeneration, level: 10, mastery: 4}], equipment: {}}
+          - {name: Meridia, class: Cleric, level: 10, skills: [{name: Regeneration, level: 10, mastery: 3}], equipment: {}}
   - advance_runtime: {seconds: 0.5}
-  - console: {line: "skill get Regeneration", expect_contains: "Meridia Regeneration 7 Expert"}
-  - console: {line: "skill set Regeneration 10 G"}
-  - console: {line: "skill set Regeneration 10 M"}
-  - console: {line: "skill get Regeneration", expect_contains: "Meridia Regeneration 10 Master"}
+  # Both members loaded, which is the cap proof; `skill get` only prints the active (first) member.
+  - console: {line: "skill get Regeneration", expect_contains: "Seraph Regeneration 10 Grandmaster"}
