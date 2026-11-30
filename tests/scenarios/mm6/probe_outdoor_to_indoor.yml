@@ -1,0 +1,17 @@
+id: mm6_outdoor_to_indoor_probe
+title: "Probe: does an outdoor->indoor map change survive teardown where outdoor->outdoor does not?"
+world: mm6
+mode: faithful
+tags: [travel, mm6, crash, probe]
+
+# Narrowing the SIGSEGV seen in OutdoorWorldRuntime::~OutdoorWorldRuntime() during a map change.
+# outdoor->outdoor (oute3 -> oute2, and dimensional_travel_pedestals' oute3 -> out02) both die.
+# If this outdoor->indoor change passes, the fault is specific to replacing one outdoor world with another,
+# not to map changes in general.
+steps:
+  - new_game_flow:
+      start_map: oute3.odm
+  - assert: {map: oute3.odm}
+  - load_map: {map: 6d01.blv}
+  - assert: {map: 6d01.blv}
+  - advance_runtime: {seconds: 1.0}

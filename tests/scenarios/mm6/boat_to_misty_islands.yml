@@ -1,0 +1,39 @@
+id: mm6_boat_to_misty_islands_crash
+title: "MM6: boat travel from New Sorpigal to the Misty Islands (oute2) does not crash the outdoor world"
+world: mm6
+mode: faithful
+tags: [travel, mm6, crash]
+
+# Reproduces a hard crash the user hit in game: taking a boat to the Misty Islands killed the process with an access
+# violation inside ~OutdoorWorldRuntime(), i.e. while tearing down an outdoor world's containers.
+#
+# The reported fault was offset 0x20718e3 in the deployed build, which symbolises to
+# OpenYAMM::Game::OutdoorWorldRuntime::~OutdoorWorldRuntime() destroying a std::unordered_map. A torn container at
+# teardown is either a double free / use-after-free, or destruction of an object whose storage was already released.
+# This scenario walks the map change both ways so a harness run fails loudly instead of silently surviving.
+#
+# oute2.odm is the Misty Islands; oute3.odm is New Sorpigal, the map the party was on.
+steps:
+  - note:
+      text: >-
+        The party starts at New Sorpigal. Both maps are outdoor, so each side of the trip owns an OutdoorWorldRuntime.
+  - new_game_flow:
+      start_map: oute3.odm
+  - assert: {map: oute3.odm}
+
+  # The boat crossing itself. Two days, as the scheduled boat service charges.
+  - travel: {map: oute2.odm, days: 2}
+  - assert: {map: oute2.odm}
+
+  # A frame or two of the destination map, where the crash was observed.
+  - advance_runtime: {seconds: 1.0}
+
+  # And back, which exercises re-entering the first map's saved state.
+  - travel: {map: oute3.odm, days: 2}
+  - assert: {map: oute3.odm}
+  - advance_runtime: {seconds: 1.0}
+
+  # Third leg: a second visit to the Misty Islands, restoring its held snapshot rather than building a fresh world.
+  - travel: {map: oute2.odm, days: 2}
+  - assert: {map: oute2.odm}
+  - advance_runtime: {seconds: 1.0}
