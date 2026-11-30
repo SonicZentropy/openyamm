@@ -1415,6 +1415,12 @@ initial_state:
       legacy_attributes: 2181038594
     - face_index: 4557
       legacy_attributes: 2147484162
+    - face_index: 4372
+      legacy_attributes: 2181039106
+    - face_index: 4377
+      legacy_attributes: 2181039106
+    - face_index: 4389
+      legacy_attributes: 2181038594
   decoration_flags:
     - entity_index: 0
       flag: 1

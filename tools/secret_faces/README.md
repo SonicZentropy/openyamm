@@ -95,3 +95,17 @@ the status bar — *You sense something hidden nearby.* — when the party comes
 secret face it has not reported yet, and at most once every 20 seconds, so a corridor with several does not repeat it.
 It names no face, draws nothing and marks nothing on the HUD: the pulse stays the only thing that points at a wall.
 Indoors only; outdoor secret faces still rely on the pulse.
+
+## Item walls and item decorations
+
+Two more groups are selected because a party cannot see them at all:
+
+- **item walls**: a clickable face whose own event calls `evt.GiveItem`, outside a chest and not a door front
+  (`burial niches`, sarcophagi, a cabinet) — 11 faces in 6 maps;
+- **item decorations**: an *entity* (a BLV decoration, not a face) whose event calls `evt.GiveItem`, such as the wall
+  niches and bone cages of `6d02` (the Abandoned Temple's cage room): 20 entities in 6 maps. The event hangs on the
+  decoration, so no face in the map carries it; the pulse goes on the nearest wall faces (up to two within 300 units and
+  256 in height) so it marks the wall the niche sits in.
+
+Both are data-only: `apply` writes them through the same `initial_state.face_attribute_overrides`, and
+`mods/mm6_item_secrets/` carries the ten changed scenes as a named mod for players who run the released packs.

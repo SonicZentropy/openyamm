@@ -1,0 +1,9 @@
+format: 1
+id: mm6_item_secrets
+name: "MM6 item niches pulse"
+version: "1.0"
+description: >-
+  Flags the walls an unmarked MM6 item decoration stands against (wall niches, bone cages, barrels) as secret faces, so
+  a perceptive party sees the stock pulse next to the loot instead of clicking every wall in the room. Built by
+  tools/secret_faces/secret_faces.py from each map's event handlers; only worlds/mm6/maps scenes change.
+worlds: [mm6]

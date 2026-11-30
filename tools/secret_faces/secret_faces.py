@@ -20,6 +20,7 @@ the scenes are hard-linked to mirrors).
 import argparse
 import collections
 import json
+import math
 import os
 import re
 import sys
@@ -39,6 +40,15 @@ MIN_WALL_SHARE = 0.7            # share of the texture's wall area that is on st
 HIDDEN_DOOR_HINTS = {'', 'Wall', 'Flickering Torch'}
 CONTROL_HINTS = {'Button', 'Lever', 'Switch', 'Drawer'}
 VISIBLE_TRIGGER = re.compile(r'switch|lever|button|door|key|monolith|altar|lord|panel|lift|elevator|statue|chest', re.I)
+# A face whose event hands the party an item (alcoves, cages, wall-hoards). Chests are excluded: the chest object is
+# visible, only the wall around it is not.
+GIVE_ITEM = re.compile(r'evt\.GiveItem\(')
+OPEN_CHEST = re.compile(r'evt\.OpenChest\(')
+MIN_ITEM_AREA = 16384
+# An item decoration (a wall niche, a bone cage) is not a face: the pulse goes on the wall it sits against.
+ITEM_FACE_RADIUS = 300.0        # world units from the entity to a wall face that shows the pulse
+ITEM_FACE_HEIGHT = 256.0
+ITEM_FACE_COUNT = 2             # the nearest two: one face is often a trim the player cannot see
 
 # Remote hidden walls the screenshot review rejected (README.md, "Review decisions").
 REMOTE_EXCLUDED = {
@@ -65,6 +75,12 @@ def face_area(face, vertices):
         sy += a[2] * b[0] - a[0] * b[2]
         sz += a[0] * b[1] - a[1] * b[0]
     return 0.5 * (sx * sx + sy * sy + sz * sz) ** 0.5
+
+
+def face_center(face, vertices):
+    points = [vertices[index] for index in face['vertex_indices']]
+    return (sum(point['x'] for point in points) / len(points), sum(point['y'] for point in points) / len(points),
+            sum(point['z'] for point in points) / len(points))
 
 
 def event_bodies(source):
@@ -127,6 +143,33 @@ def map_features(world, path):
         if event:
             faces_by_event[event].append(face)
 
+    # Faces a player looks at to find an item decoration: the wall the niche or cage sits against. The entity carries
+    # the event, so no face in the map has it.
+    centers = {face['index']: face_center(face, vertices) for face in faces}
+    item_entity_faces = []
+    for entity in payload.get('entities') or []:
+        entity_bodies = [bodies.get(entity.get(key) or 0, '')
+                         for key in ('event_id_primary', 'event_id_secondary')]
+        if not any(GIVE_ITEM.search(body) and not OPEN_CHEST.search(body) for body in entity_bodies):
+            continue
+        position = entity.get('position') or {}
+        if position.get('x') is None:
+            continue
+        near = []
+        for face in faces:
+            if face['facet_type'] not in (1, 2) or face['is_portal'] or face['index'] in face_door:
+                continue
+            center = centers[face['index']]
+            if abs(center[2] - position['z']) > ITEM_FACE_HEIGHT:
+                continue
+            distance = math.hypot(center[0] - position['x'], center[1] - position['y'])
+            if distance <= ITEM_FACE_RADIUS:
+                near.append((distance, face['index']))
+        near.sort()
+        if near:
+            item_entity_faces.append(dict(entity=entity['index'], name=entity.get('name') or '',
+                                          faces=[index for _, index in near[:ITEM_FACE_COUNT]]))
+
     clickable = []
     for face in faces:
         if not face['attributes'] & CLICKABLE or face['facet_type'] not in (1, 2):
@@ -138,6 +181,7 @@ def map_features(world, path):
         rooms = (face['room_number'], face['room_behind_number'])
         clickable.append(dict(
             face=face['index'], event=event, hint=event_hint(body), texture=face['texture_name'],
+            gives_item=bool(GIVE_ITEM.search(body)), opens_chest=bool(OPEN_CHEST.search(body)),
             door=face_door.get(face['index']), opens_own=face_door.get(face['index']) in opened,
             opens_door=bool(opened), on_static=sum(static_by_room[room].get(texture, 0) for room in rooms),
             wall_share=wall_share(texture), area=areas[face['index']], secret=bool(face['attributes'] & SECRET)))
@@ -178,7 +222,7 @@ def map_features(world, path):
             wall_share=wall_share(texture), on_room_walls=bool(static_rooms[texture] & set(door.get('sector_ids') or [])),
             self_open=bool(door_events & door_openers), openers=sorted(door_openers), trigger=trigger,
             panels=same_panels, secret=[index for index in ids if faces[index]['attributes'] & SECRET]))
-    return clickable, door_rows
+    return clickable, door_rows, item_entity_faces
 
 
 def world_features(world):
@@ -203,6 +247,14 @@ def hidden_doors(clickable):
     return result
 
 
+def item_faces(clickable):
+    """Clickable faces whose event gives an item: the wall alcoves and cages a party has to find by clicking. The MM6
+    maps flag none of them, and the hint (if any) only shows once the mouse is on the face."""
+    return [row for row in clickable
+            if row['gives_item'] and not row['opens_chest'] and row['door'] is None
+            and row['area'] >= MIN_ITEM_AREA]
+
+
 def remote_walls(door_rows):
     return [row for row in door_rows if not row['self_open'] and row['openers'] and row['on_room_walls']
             and row['wall_share'] >= MIN_WALL_SHARE]
@@ -210,7 +262,7 @@ def remote_walls(door_rows):
 
 def select(world):
     selection = []
-    for map_name, (clickable, door_rows) in world_features(world).items():
+    for map_name, (clickable, door_rows, item_entity_faces) in world_features(world).items():
         for door, (front, face_ids) in sorted(hidden_doors(clickable).items()):
             if front['hint'] in HIDDEN_DOOR_HINTS and front['area'] >= MIN_FRONT_AREA:
                 selection.append(dict(map=map_name, kind='hidden door', door=door, faces=sorted(face_ids),
@@ -220,6 +272,13 @@ def select(world):
                     and (map_name, row['door']) not in REMOTE_EXCLUDED):
                 selection.append(dict(map=map_name, kind='remote hidden wall', door=row['door'],
                                       faces=sorted(row['panels']), hint='', texture=row['texture']))
+        for row in item_faces(clickable):
+            if not row['secret']:
+                selection.append(dict(map=map_name, kind='item wall', door=None, faces=[row['face']],
+                                      hint=row['hint'], texture=row['texture']))
+        for row in item_entity_faces:
+            selection.append(dict(map=map_name, kind='item decoration', door=None, faces=sorted(row['faces']),
+                                  hint=row['name'], texture=''))
         if map_name in TRIGGERS:
             selection.append(dict(map=map_name, kind='trigger', door=None, faces=TRIGGERS[map_name], hint='',
                                   texture=''))
@@ -236,7 +295,7 @@ def calibrate(args):
     maps = world_features('mm7')
     print('MM7, doors opened by clicking them (a door counts as secret when any of its faces is flagged):')
     pairs, pairs_hint = [], []
-    for clickable, door_rows in maps.values():
+    for clickable, door_rows, _ in maps.values():
         flagged = {row['door'] for row in door_rows if row['secret']}
         groups = collections.defaultdict(list)
         for row in clickable:
