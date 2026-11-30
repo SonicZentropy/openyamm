@@ -1558,6 +1558,12 @@ constexpr float AdventurersInnPortraitWidth = 62.0f;
 constexpr float AdventurersInnPortraitHeight = 72.0f;
 constexpr float AdventurersInnPortraitGapX = 3.0f;
 constexpr float AdventurersInnPortraitGapY = 3.0f;
+// The party row under the stored members: click a portrait to leave that member at the inn. Its geometry is
+// mirrored in GameplayPartyOverlayInputController.
+constexpr size_t AdventurersInnPartyColumns = 6;
+constexpr float AdventurersInnPartyPortraitY =
+    AdventurersInnPortraitY
+    + AdventurersInnVisibleRows * (AdventurersInnPortraitHeight + AdventurersInnPortraitGapY) + 10.0f;
 constexpr float AdventurersInnColumn1X = 200.0f;
 constexpr float AdventurersInnColumn1Y = 50.0f;
 constexpr float AdventurersInnColumn2X = 330.0f;
@@ -11669,6 +11675,47 @@ void GameplayPartyOverlayRenderer::renderCharacterOverlay(
                         portraitHeight);
                 }
             }
+        }
+
+        // The party's row: leave a member here by clicking their portrait. Stored members keep the grid above.
+        renderInnLabel(
+            Engine::tr("Your party - click a member to leave them here"),
+            AdventurersInnPortraitX + uiViewport.x / baseScale,
+            AdventurersInnPartyPortraitY - 10.0f + uiViewport.y / baseScale,
+            AdventurersInnPartyColumns * (AdventurersInnPortraitWidth + AdventurersInnPortraitGapX),
+            10.0f);
+
+        for (size_t memberIndex = 0;
+             memberIndex < party.members().size() && memberIndex < AdventurersInnPartyColumns;
+             ++memberIndex)
+        {
+            const Character &member = party.members()[memberIndex];
+            const float x = uiViewport.x
+                + (AdventurersInnPortraitX
+                    + static_cast<float>(memberIndex) * (AdventurersInnPortraitWidth + AdventurersInnPortraitGapX))
+                    * baseScale;
+            const float y = uiViewport.y + AdventurersInnPartyPortraitY * baseScale;
+            const float width = AdventurersInnPortraitWidth * baseScale;
+            const float height = AdventurersInnPortraitHeight * baseScale;
+            const bool hovered = characterMouseX >= x && characterMouseX < x + width
+                && characterMouseY >= y && characterMouseY < y + height;
+            const GameplayResolvedHudLayoutElement slot = {x - baseScale, y - baseScale,
+                width + 2.0f * baseScale, height + 2.0f * baseScale, baseScale};
+            GameplayUiSkin::renderTexture(
+                context,
+                hovered ? "obsidian_follower_slot_hover" : "obsidian_follower_slot_normal", slot);
+
+            const std::string portraitTextureName = context.resolvePortraitTextureName(member);
+            const std::optional<GameplayHudTextureHandle> portraitTexture =
+                context.gameplayUiRuntime().ensureHudTextureLoaded(portraitTextureName);
+
+            if (portraitTexture.has_value())
+            {
+                context.submitHudTexturedQuad(*portraitTexture, x, y, width, height);
+            }
+
+            renderInnLabel(member.name, x / baseScale, (y + height) / baseScale,
+                AdventurersInnPortraitWidth, 10.0f);
         }
 
         if (pCharacter != nullptr)

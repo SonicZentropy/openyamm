@@ -17,7 +17,7 @@ elements:
         offset_x: 0
         offset_y: 24
         width: 460
-        height: 344
+        height: 440
         z_index: 110
         asset:
           default: obsidian_guild_panel

@@ -1,0 +1,8 @@
+format: 1
+id: inn_party_swap
+name: "Adventurer's Inn: leave a member here"
+version: "1.0"
+description: >-
+  Grows the Adventurer's Inn panel so the party row below the stored members fits; the click-to-leave behaviour itself
+  is in the game binary. Only engine/ui/gameplay/adventurers_inn.yml changes.
+worlds: [mm8]

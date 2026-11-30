@@ -2784,6 +2784,7 @@ void GameplayPartyOverlayInputController::handleCharacterOverlayInput(
                     constexpr size_t VisibleRows = 4;
                     constexpr size_t VisibleColumns = 2;
                     constexpr size_t VisibleCount = VisibleRows * VisibleColumns;
+                    const bool isInnRoster = context.characterScreenReadOnly().adventurersInnRosterOverlayOpen;
                     constexpr float PortraitX = 34.0f;
                     constexpr float PortraitY = 47.0f;
                     constexpr float PortraitWidth = 62.0f;
@@ -2822,6 +2823,31 @@ void GameplayPartyOverlayInputController::handleCharacterOverlayInput(
                             target.type = GameplayCharacterPointerTargetType::AdventurersInnPortrait;
                             target.innIndex = scrollOffset + visibleIndex;
                             return target;
+                        }
+                    }
+
+                    // The row below the stored members: click a current member to leave them at the inn. The geometry is
+                    // the one GameplayPartyOverlayRenderer draws (same origin and portrait size).
+                    if (isInnRoster)
+                    {
+                        constexpr size_t PartyColumns = 6;
+                        constexpr float PartyY = PortraitY + VisibleRows * (PortraitHeight + PortraitGapY) + 10.0f;
+
+                        for (size_t memberIndex = 0; memberIndex < pParty->members().size() && memberIndex < PartyColumns;
+                             ++memberIndex)
+                        {
+                            const float x = uiViewport.x
+                                + (PortraitX + static_cast<float>(memberIndex) * (PortraitWidth + PortraitGapX))
+                                    * baseScale;
+                            const float y = uiViewport.y + PartyY * baseScale;
+
+                            if (pointerX >= x && pointerX < x + PortraitWidth * baseScale
+                                && pointerY >= y && pointerY < y + PortraitHeight * baseScale)
+                            {
+                                target.type = GameplayCharacterPointerTargetType::AdventurersInnPartyPortrait;
+                                target.partyIndex = memberIndex;
+                                return target;
+                            }
                         }
                     }
                 }
@@ -3942,6 +3968,34 @@ void GameplayPartyOverlayInputController::handleCharacterOverlayInput(
                 {
                     context.setStatusBarEvent(
                         pParty->lastStatus().empty() ? Engine::tr("Can't hire adventurer.") : pParty->lastStatus());
+                }
+
+                return;
+            }
+
+            if (target.type == GameplayCharacterPointerTargetType::AdventurersInnPartyPortrait && pParty != nullptr)
+            {
+                const Character *pMember = pParty->member(target.partyIndex);
+
+                // The inn cannot take the last member of the party: there must be someone to walk out with.
+                if (pMember == nullptr || pParty->members().size() <= 1)
+                {
+                    context.setStatusBarEvent(Engine::tr("At least one party member must stay."));
+                    return;
+                }
+
+                const std::string memberName = pMember->name;
+
+                if (pParty->dismissMemberToAdventurersInn(target.partyIndex))
+                {
+                    context.characterScreen().sourceIndex = 0;
+                    context.characterScreen().adventurersInnScrollOffset = 0;
+                    context.setStatusBarEvent(
+                        Engine::tr("{name} is waiting at the inn.", {{"name", memberName}}));
+                }
+                else
+                {
+                    context.setStatusBarEvent(Engine::tr("Can't leave that member at the inn."));
                 }
 
                 return;

@@ -503,6 +503,8 @@ enum class GameplayCharacterPointerTargetType
     AdventurersInnScrollUpButton,
     AdventurersInnScrollDownButton,
     AdventurersInnPortrait,
+    // A party member's portrait in the inn's roster overlay: click to leave that member at the inn.
+    AdventurersInnPartyPortrait,
     StatRow,
     SkillRow,
     // A switchable skill's on/off gem (skillName) and the Magic heading's rotation switch (MAW).
@@ -530,6 +532,8 @@ struct GameplayCharacterPointerTarget
     uint8_t gridY = 0;
     EquipmentSlot equipmentSlot = EquipmentSlot::MainHand;
     size_t innIndex = 0;
+    // The party index of an AdventurersInnPartyPortrait target (innIndex is for stored members).
+    size_t partyIndex = 0;
     // The bag a multibag button zooms (0-3, in the open bag's tab), a pouch button's ItemPouch or a tab button's tab.
     uint8_t bagButton = 0;
     // The bag (0-based, or a pouch's: InventoryBags::pouchBag) of an overview target; gridX and gridY are its cell.
