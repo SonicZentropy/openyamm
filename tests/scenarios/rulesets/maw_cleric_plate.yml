@@ -1,0 +1,18 @@
+id: rulesets.maw_cleric_plate
+title: "Ruleset - MAW: a Cleric reaches Expert Plate Armor but no higher"
+world: mm8
+mode: faithful
+tags: [rulesets, maw]
+steps:
+  # The party fixture refuses a starting skill above its class's cap (ScenarioRunner). Base MMMerge gives Cleric "-"
+  # in Plate Armor; the MAW content patch grants Expert only, so this party only loads with that cap.
+  - new_game_flow:
+      start_map: out01.odm
+      ruleset: {id: maw, difficulty: maw, progression: free}
+      party:
+        gold: 0
+        food: 10
+        members:
+          - {name: Meridia, class: Cleric, level: 10, skills: [{name: PlateArmor, level: 7, mastery: 2}], equipment: {}}
+  - advance_runtime: {seconds: 0.5}
+  - console: {line: "skill get PlateArmor", expect_contains: "Meridia Plate Armor 7 Expert"}
