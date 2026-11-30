@@ -1775,7 +1775,8 @@ bool HouseServiceRuntime::tryBuyStockItem(
     size_t slotIndex,
     std::string &statusText,
     ShopItemServiceResult *pResult,
-    int effectiveReputation)
+    int effectiveReputation,
+    size_t quantity)
 {
     statusText.clear();
 
@@ -1829,7 +1830,9 @@ bool HouseServiceRuntime::tryBuyStockItem(
         item,
         effectiveReputation);
 
-    if (party.gold() < price)
+    const int totalPrice = price * static_cast<int>(quantity);
+
+    if (party.gold() < totalPrice)
     {
         statusText = Engine::tr("Not enough gold.");
 
@@ -1841,31 +1844,48 @@ bool HouseServiceRuntime::tryBuyStockItem(
         return false;
     }
 
-    // A purchase goes to its pouch (alchemy reagents and bottles, MAW's crafting; OY-257), else to the bags: never the
-    // loot pouch, which holds what the party picked up or looted.
-    if (!party.tryGrantInventoryItem(item))
+    for (size_t bought = 0; bought < quantity; ++bought)
     {
-        statusText = Engine::tr("Inventory full.");
+        // A purchase goes to its pouch (alchemy reagents and bottles, MAW's crafting; OY-257), else to the bags: never the
+        // loot pouch, which holds what the party picked up or looted.
+        if (!party.tryGrantInventoryItem(item))
+        {
+            statusText = Engine::tr("Inventory full.");
+
+            if (pResult != nullptr)
+            {
+                *pResult = ShopItemServiceResult::InventoryFull;
+            }
+
+            return false;
+        }
+
+        party.addGold(-price, GoldReason::Shop);
+        takeOneFromStockSlot((*pStock)[slotIndex]);
+        if (quantity > 1)
+        {
+            statusText = Engine::tr(
+                "Bought {item} x{count} for {price} gold.",
+                {
+                    {"item", ItemRuntime::displayName(item, *pItemDefinition, &standardItemEnchantTable, &specialItemEnchantTable)},
+                    {"count", static_cast<int>(bought + 1)},
+                    {"price", totalPrice},
+                });
+        }
+        else
+        {
+            statusText = Engine::tr(
+                "Bought {item} for {price} gold.",
+                {
+                    {"item", ItemRuntime::displayName(item, *pItemDefinition, &standardItemEnchantTable, &specialItemEnchantTable)},
+                    {"price", price},
+                });
+        }
 
         if (pResult != nullptr)
         {
-            *pResult = ShopItemServiceResult::InventoryFull;
+            *pResult = ShopItemServiceResult::Success;
         }
-
-        return false;
-    }
-
-    party.addGold(-price, GoldReason::Shop);
-    takeOneFromStockSlot((*pStock)[slotIndex]);
-    statusText = Engine::tr(
-        "Bought {item} for {price} gold.",
-        {{"item",
-          ItemRuntime::displayName(item, *pItemDefinition, &standardItemEnchantTable, &specialItemEnchantTable)},
-         {"price", price}});
-
-    if (pResult != nullptr)
-    {
-        *pResult = ShopItemServiceResult::Success;
     }
 
     return true;

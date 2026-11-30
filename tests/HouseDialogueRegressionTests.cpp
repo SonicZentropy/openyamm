@@ -3521,6 +3521,64 @@ TEST_CASE("house service guild spellbook stock generates and buys")
     CHECK_GT(harness.party().inventoryItemCount(), initialInventoryCount);
 }
 
+TEST_CASE("house service shop buy max takes a whole stacked slot")
+{
+    const OpenYAMM::Tests::RegressionGameData &gameData = requireRegressionGameData();
+    OpenYAMM::Tests::HouseDialogueTestHarness harness(gameData);
+    const OpenYAMM::Game::HouseEntry *pHouseEntry = gameData.houseTable.get(1);
+    REQUIRE(pHouseEntry != nullptr);
+
+    harness.party().addGold(50000);
+    harness.party().setLootPouch(true);
+    OpenYAMM::Game::HouseServiceRuntime::ensureStock(
+        harness.party(),
+        gameData.itemTable,
+        gameData.standardItemEnchantTable,
+        gameData.specialItemEnchantTable,
+        *pHouseEntry,
+        harness.worldRuntime().gameMinutes(),
+        OpenYAMM::Game::HouseStockMode::ShopStandard);
+    std::vector<OpenYAMM::Game::InventoryItem> &stock = harness.party().campaign().ensureHouseStockState(1).standardStock;
+    const auto stockIt =
+        std::find_if(stock.begin(), stock.end(), [](const OpenYAMM::Game::InventoryItem &item)
+    {
+        return item.objectDescriptionId != 0;
+    });
+
+    REQUIRE(stockIt != stock.end());
+    const size_t slotIndex = static_cast<size_t>(std::distance(stock.begin(), stockIt));
+    stockIt->quantity = 3;
+    const OpenYAMM::Game::InventoryItem buyItem = *stockIt;
+    const int price = OpenYAMM::Game::HouseServiceRuntime::buyPrice(
+        harness.party(),
+        gameData.itemTable,
+        gameData.standardItemEnchantTable,
+        gameData.specialItemEnchantTable,
+        *pHouseEntry,
+        buyItem);
+    const int initialGold = harness.party().gold();
+    const size_t initialInventoryCount = harness.party().inventoryItemCount();
+    std::string statusText;
+
+    REQUIRE(OpenYAMM::Game::HouseServiceRuntime::tryBuyStockItem(
+        harness.party(),
+        gameData.itemTable,
+        gameData.standardItemEnchantTable,
+        gameData.specialItemEnchantTable,
+        *pHouseEntry,
+        harness.worldRuntime().gameMinutes(),
+        OpenYAMM::Game::HouseStockMode::ShopStandard,
+        slotIndex,
+        statusText,
+        nullptr,
+        0,
+        3));
+    CHECK(statusText.find("x3") != std::string::npos);
+    CHECK_EQ(harness.party().gold(), initialGold - price * 3);
+    CHECK_EQ(stock[slotIndex].objectDescriptionId, 0u);
+    CHECK_EQ(harness.party().inventoryItemCount(), initialInventoryCount + 3);
+}
+
 TEST_CASE("alchemist standard stock puts empty bottles in the top row")
 {
     const OpenYAMM::Tests::RegressionGameData &gameData = requireRegressionGameData();

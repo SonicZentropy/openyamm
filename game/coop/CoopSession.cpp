@@ -3019,7 +3019,7 @@ void CoopSession::hostHandleCommand(HostPeer &peer, Engine::ByteReader &reader)
                 break;
             }
 
-            if (operation <= uint8_t(HouseStockAction::Reroll))
+            if (operation <= uint8_t(HouseStockAction::BuyMax))
             {
                 ++peer.commandEpoch;
                 commands.houseStockAction(
