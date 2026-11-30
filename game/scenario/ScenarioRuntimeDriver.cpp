@@ -146,6 +146,8 @@ const char *scenarioDialogActionKindName(EventDialogActionKind kind)
             return "mm9_rude_racial_trainer_learn";
         case EventDialogActionKind::EventChoice:
             return "event_choice";
+        case EventDialogActionKind::NpcPark:
+            return "npc_park";
         default:
             break;
     }

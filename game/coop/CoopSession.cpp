@@ -2992,7 +2992,7 @@ void CoopSession::hostHandleCommand(HostPeer &peer, Engine::ByteReader &reader)
             action.memberIndex = reader.u32();
             action.argument = reader.text(Coop::MaxNameLength);
 
-            if (!reader.ok() || kind > uint8_t(EventDialogActionKind::EventChoice)
+            if (!reader.ok() || kind > uint8_t(EventDialogActionKind::NpcPark)
                 || operation > DialogueOperationClose)
             {
                 break;

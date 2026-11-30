@@ -1971,6 +1971,17 @@ EventDialogContent buildEventDialogContent(
                             action.label = Engine::tr("Dismiss");
                             dialog.actions.push_back(std::move(action));
                         }
+
+                        // A hired follower with a profession waits in a tavern until the party rehires them there; a
+                        // story follower (professionId == 0) is not parkable and gets no action for it.
+                        if (npcIsHired && pNpc->professionId != 0)
+                        {
+                            EventDialogAction action = {};
+                            action.kind = EventDialogActionKind::NpcPark;
+                            action.id = pNpc->professionId;
+                            action.label = Engine::tr("Wait at the tavern");
+                            dialog.actions.push_back(std::move(action));
+                        }
                     }
                 }
 

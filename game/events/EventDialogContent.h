@@ -82,6 +82,10 @@ enum class EventDialogActionKind
     Mm9RudeBountyOffice,
     // An event's choice box (AskChoiceWithAnswerSteps): id is the answer's index.
     EventChoice,
+    // A hired, professional follower (professionId != 0) the party told to wait at the tavern: it waits there to be
+    // rehired. The last of the kinds, so the coop wire's kind bound (EventDialogActionKind::EventChoice) stays the
+    // highest ordinal it ever was.
+    NpcPark,
 };
 
 enum class EventDialogParticipantVisual

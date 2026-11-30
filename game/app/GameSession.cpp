@@ -3459,6 +3459,9 @@ std::optional<GameSaveData> GameSession::buildSaveData() const
         }
     }
 
+    // The hired followers the party parked at a tavern travel with their scenes (ForkTagParkedFollowers), not as one
+    // flat list: a follower parked in one region must still wait there after a load in another.
+
     saveData.cameraYawRadians = m_cameraYawRadians;
     saveData.cameraPitchRadians = m_cameraPitchRadians;
     saveData.cameraAnglesValid = m_cameraAnglesValid;

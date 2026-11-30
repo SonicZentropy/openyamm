@@ -790,6 +790,20 @@ struct EventRuntimeState
     std::unordered_map<uint32_t, std::vector<ChestItemRequest>> chestItemRequests;
     std::unordered_set<uint32_t> unavailableNpcIds;
     std::vector<HiredNpcFollower> hiredNpcFollowers;
+    // A hired follower the party parked at a tavern: it waits there to be rehired. The party owns the active hired
+    // followers (hiredNpcFollowers); this is the one that is waiting, with the tavern it waits in. Like the
+    // campaign's npcHouseOverrides it is campaign-adjacent state, held here with the map's event state.
+    struct ParkedFollower
+    {
+        uint32_t npcId = 0;
+        uint32_t professionId = 0;
+        uint32_t weeklyCost = 0;
+        uint32_t abilityUsedDay = 0;
+        std::string name;
+        uint32_t pictureId = 0;
+        uint32_t houseId = 0;
+    };
+    std::vector<ParkedFollower> parkedFollowers;
     bool pendingDimensionDoorOverlay = false;
     DialogueRuntimeState dialogueState;
     std::array<uint8_t, 125> decorVars = {};

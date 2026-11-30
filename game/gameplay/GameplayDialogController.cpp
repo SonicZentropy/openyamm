@@ -159,6 +159,8 @@ const char *eventDialogActionKindName(EventDialogActionKind kind)
             return "mm9_rude_bounty_office";
         case EventDialogActionKind::EventChoice:
             return "event_choice";
+        case EventDialogActionKind::NpcPark:
+            return "npc_park";
     }
 
     return "unknown";
@@ -4529,6 +4531,17 @@ GameplayDialogController::Result GameplayDialogController::executeActiveDialogAc
             context.pParty->addHiredNpcFollower(follower);
             context.pParty->campaign().setNpcUnavailable(offer.npcId, true);
             context.pParty->campaign().clearNpcHouseOverride(offer.npcId);
+            // A rehired follower was parked at a tavern: the park is spent with the hire, so a later park starts
+            // clean.
+            context.eventRuntimeState.parkedFollowers.erase(
+                std::remove_if(
+                    context.eventRuntimeState.parkedFollowers.begin(),
+                    context.eventRuntimeState.parkedFollowers.end(),
+                    [npcId = offer.npcId](const EventRuntimeState::ParkedFollower &parked)
+                    {
+                        return parked.npcId == npcId;
+                    }),
+                context.eventRuntimeState.parkedFollowers.end());
             if (offer.sourceActorIndex)
             {
                 hideMapActorByIndex(context.eventRuntimeState, *offer.sourceActorIndex);
@@ -4618,6 +4631,76 @@ GameplayDialogController::Result GameplayDialogController::executeActiveDialogAc
                     {{"name", pNpc != nullptr && !pNpc->name.empty() ? Engine::localize(pNpc->name)
                                                                      : Engine::tr("The follower")}}));
         }
+
+        result.shouldCloseActiveDialog = true;
+        return result;
+    }
+
+    if (action.kind == EventDialogActionKind::NpcPark)
+    {
+        const uint32_t npcId = context.activeEventDialog.sourceId;
+        const std::optional<NpcEntry> npcEntry =
+            runtimeNpcEntry(context.pNpcDialogTable, context.eventRuntimeState, npcId);
+        const NpcEntry *pNpc = npcEntry ? &*npcEntry : nullptr;
+        const std::string npcName =
+            pNpc != nullptr && !pNpc->name.empty() ? Engine::localize(pNpc->name) : Engine::tr("The follower");
+        std::vector<EventRuntimeState::HiredNpcFollower> &followers = context.eventRuntimeState.hiredNpcFollowers;
+        const auto followerIt = std::find_if(
+            followers.begin(),
+            followers.end(),
+            [npcId](const EventRuntimeState::HiredNpcFollower &follower)
+            {
+                return follower.npcId == npcId;
+            });
+        const EventRuntimeState::HiredNpcFollower *pFollower =
+            followerIt != followers.end() ? &*followerIt : nullptr;
+
+        // A story follower (professionId == 0) is not parkable: their events are the plot's, and parking would break
+        // them, so a dialog that reaches this action for one refuses instead of parking.
+        if (pFollower == nullptr || pFollower->professionId == 0)
+        {
+            context.eventRuntimeState.messages.push_back(
+                Engine::tr("{name} cannot wait at the tavern.", {{"name", npcName}}));
+            return result;
+        }
+
+        const std::optional<uint32_t> tavernHouseId =
+            context.pCurrentMap != nullptr && context.pHouseTable != nullptr
+                ? findMercenaryRecruitmentHouseId(*context.pCurrentMap, *context.pHouseTable)
+                : std::nullopt;
+
+        if (!tavernHouseId.has_value())
+        {
+            context.eventRuntimeState.messages.push_back(
+                Engine::tr("There is no tavern here for {name} to wait in.", {{"name", npcName}}));
+            // The follower stays hired: they wait where the party is.
+            return result;
+        }
+
+        EventRuntimeState::ParkedFollower parkedFollower = {};
+        parkedFollower.npcId = npcId;
+        parkedFollower.professionId = pFollower->professionId;
+        parkedFollower.weeklyCost = pFollower->weeklyCost;
+        parkedFollower.abilityUsedDay = pFollower->abilityUsedDay;
+        parkedFollower.name = pFollower->name;
+        parkedFollower.pictureId = pFollower->pictureId;
+        parkedFollower.houseId = *tavernHouseId;
+        context.eventRuntimeState.parkedFollowers.push_back(parkedFollower);
+
+        followers.erase(followerIt);
+        context.eventRuntimeState.unavailableNpcIds.erase(npcId);
+
+        if (context.pParty != nullptr)
+        {
+            context.pParty->removeHiredNpcFollower(npcId);
+            context.pParty->campaign().setNpcUnavailable(npcId, false);
+            context.pParty->campaign().setNpcHouseOverride(npcId, *tavernHouseId);
+        }
+
+        context.eventRuntimeState.npcHouseOverrides[npcId] = *tavernHouseId;
+
+        context.eventRuntimeState.messages.push_back(
+            Engine::tr("{name} will wait in the tavern.", {{"name", npcName}}));
 
         result.shouldCloseActiveDialog = true;
         return result;
