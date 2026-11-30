@@ -451,6 +451,7 @@ TEST_CASE("a topic's can-show handler reads a map actor's position (read-only sc
     std::string title;
     CHECK(eventRuntime.canShowTopic(program, 9023, runtimeState, nullptr, &scene, &title));
     CHECK_EQ(title, "-4709 -929 -770");
+}
 
 TEST_CASE("evt.AddMonsterLoot hands the scene an item for an actor's loot and gives the party nothing")
 {
