@@ -329,29 +329,32 @@ launch and grep the log.
 
 ## Which artefact to copy, and keeping it current
 
-Two files come out of `build-atlas/game`, and they are not interchangeable:
+The build produces a single runnable binary:
 
 | File | Size | Use |
 |---|---|---|
-| `openyamm.exe` | ~3 GB with symbols | gdb's target. Windows will not load a PE over 2 GB, so it cannot be run. |
-| `oy_run.exe` | ~50 MB stripped | **the one to run and to copy into an install** |
+| `build-atlas/game/oy_run.exe` | ~50 MB stripped | **the one to run and to copy into an install** |
+
+The build keeps symbols out of the binary and in `openyamm.dbg`, so no PE ever exceeds
+2 GB — Windows refuses to load a PE over 2 GB, which is why an unstripped `openyamm.exe`
+cannot be run (and why it is not kept around).
 
 `build/` is a different, stale tree — an engine-only build from before the Atlas
 work. Deploy from `build-atlas/` only.
 
-The trap: ninja rebuilds `openyamm.exe` and knows nothing about `oy_run.exe`, so
-unless the `objcopy` step runs afterwards the stripped twin silently keeps an
-older build. Both files then have different timestamps and it looks like two
-trees are building at once.
-
-Run `build-atlas.cmd` from the repo root instead of driving cmake by hand. It
-builds, then always refreshes `oy_run.exe` and `openyamm.dbg`, and refuses to
-report success if either step failed:
+Run `build-atlas.cmd` from the repo root instead of driving cmake by hand. It builds,
+then always writes `openyamm.dbg` and refreshes `oy_run.exe`, and refuses to report
+success if either step failed:
 
 ```
 build-atlas.cmd          incremental
 build-atlas.cmd clean    full rebuild
 ```
+
+`build-atlas.cmd` deletes `build-atlas/game/openyamm.exe` after the debug split, so a
+3 GB executable never sits in the tree where a tool can try to launch it. Same for the
+unit-test binary: run `build-atlas/tests/openyamm_unit_tests_stripped.exe`, never
+`openyamm_unit_tests.exe`.
 
 To check by hand whether a deployed binary is stale, compare `oy_run.exe` with
 the sources:

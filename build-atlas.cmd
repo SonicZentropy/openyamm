@@ -1,18 +1,20 @@
 @echo off
-REM Build the Atlas-enabled OpenYAMM and refresh the runnable twin.
+REM Build the Atlas-enabled OpenYAMM and produce the runnable binary.
 REM
-REM Two artefacts come out of this, and they are NOT interchangeable:
+REM Two artefacts come out of this:
 REM
-REM   build-atlas\game\openyamm.exe   3 GB, keeps symbols. gdb's target. Windows
-REM                                   refuses to load a PE over 2 GB, so it cannot
-REM                                   be run.
+REM   build-atlas\game\openyamm.exe   3 GB, keeps symbols. cmake links this, then
+REM                                   the objcopy step below splits the symbols into
+REM                                   openyamm.dbg, writes the stripped oy_run.exe and
+REM                                   DELETES openyamm.exe. Windows refuses to load a
+REM                                   PE over 2 GB, so a 3 GB exe cannot be run and is
+REM                                   never left on disk for a tool to try.
 REM   build-atlas\game\oy_run.exe     50 MB, stripped. The one to run and the one
 REM                                   to copy into an install.
 REM
-REM The objcopy step is here for a reason: ninja rebuilds openyamm.exe but knows
-REM nothing about oy_run.exe, so without this the stripped twin silently keeps an
-REM older build while openyamm.exe moves on. Two things "updating" at different
-REM times is exactly what that looks like from the outside.
+REM The objcopy step is here for a reason: ninja relinks openyamm.exe (it is missing,
+REM so it rebuilds) but knows nothing about oy_run.exe, so without this the stripped
+REM twin silently keeps an older build while the build claims success.
 REM
 REM Optional argument, passed through: "clean" does a full rebuild first.
 
@@ -32,7 +34,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-"%BASH%" -lc "export MSYSTEM=UCRT64; export CHERE_INVOKING=1; source /etc/profile; cd \"$(cygpath -u '%CD%')/build-atlas/game\" && /c/msys64/ucrt64/bin/objcopy.exe --only-keep-debug openyamm.exe openyamm.dbg && /c/msys64/ucrt64/bin/objcopy.exe --strip-debug openyamm.exe oy_run.exe"
+"%BASH%" -lc "export MSYSTEM=UCRT64; export CHERE_INVOKING=1; source /etc/profile; cd \"$(cygpath -u '%CD%')/build-atlas/game\" && /c/msys64/ucrt64/bin/objcopy.exe --only-keep-debug openyamm.exe openyamm.dbg && /c/msys64/ucrt64/bin/objcopy.exe --strip-debug openyamm.exe oy_run.exe && rm -f openyamm.exe"
 
 if errorlevel 1 (
   echo.
