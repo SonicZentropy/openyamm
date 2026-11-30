@@ -1,0 +1,11 @@
+format: 1
+id: dark_elf_meditation
+name: "Dark Elves reach Grandmaster Meditation"
+version: "1.0"
+description: >-
+  Raises the Dark Elf and its promotion, the Patriarch, to Grandmaster (G) in Meditation in class_skills.txt: a Dark Elf
+  starts at Expert and a Patriarch could only reach Master. The base table is untouched; switch this off to get
+  MMMerge back.
+tables:
+  - table: class_skills.txt
+    override: tables/class_skills.txt.override.txt
