@@ -24,8 +24,9 @@ worlds: [mm6, mm7, mm8, mm9, xeen, hesper]
 share_model_textures: true
 packages:
   engine:
-    # Small and changed in almost every release.
-    core: [behaviors, branding, data_tables, events, fonts, hud_x2, liquids, licenses, music, scripts, ui]
+    # Small and changed in almost every release. 'world' is the engine's own world content that is not a world package:
+    # the Interactive Atlas catalogs (engine/world/atlas/<world>.yml), three small files read by the Atlas for any world.
+    core: [behaviors, branding, data_tables, events, fonts, hud_x2, liquids, licenses, music, scripts, ui, world]
     domains:
       effects:           {buckets: 1}
       rendering:         {buckets: 1}
