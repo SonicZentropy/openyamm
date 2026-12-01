@@ -1,12 +1,18 @@
-# OpenYAMM
+# EvilYAMM
 
-> **Atlas compatibility branch:** this is an initial port of Atlas geometry and exploration logic to OpenYAMM 2.3.
-> It does not yet provide a playable Atlas UI. See [ATLAS_PORT.md](ATLAS_PORT.md) for the investigation and tests.
-> The complete Atlas on its earlier engine base remains on [extended/atlas-mm8](https://github.com/coral18/openyamm/tree/extended/atlas-mm8).
+> **EvilYAMM is a fork of [OpenYAMM](https://github.com/pjasicek/openyamm).** The name is a joke, not a threat:
+> it is Open Yet Another Might and Magic with the fork's own opinions bolted on. Everything upstream ships is
+> here, synced to **v3.6**, plus the changes in
+> [What EvilYAMM adds](#what-evilyamm-adds-on-top-of-upstream) below.
+>
+> Upstream has said it will not take the Interactive Atlas, so this fork carries it outright rather than
+> proposing it. The Atlas port's own notes are in [ATLAS_PORT.md](ATLAS_PORT.md); the last upstream merge is
+> recorded in [devdocs/UPSTREAM_SYNC_LOG.md](devdocs/UPSTREAM_SYNC_LOG.md).
 
 OpenYAMM is Open Yet Another Might and Magic: a modern C++ reimplementation of
 Might and Magic VI, VII, and VIII, inspired by MMMerge and built on an engine
-that started from Might and Magic VIII.
+that started from Might and Magic VIII. EvilYAMM is that engine with this fork's
+changes on top.
 
 It uses the original game data with HD artwork, 3D monsters, a new interface,
 modern rendering, and UX improvements.
@@ -15,7 +21,7 @@ modern rendering, and UX improvements.
 
 ## Status
 
-OpenYAMM is playable across Might and Magic VI, VII, and VIII, including
+EvilYAMM is playable across Might and Magic VI, VII, and VIII, including
 continent travel between the games. Windows, Linux, Android, macOS and iOS builds
 are supported.
 
@@ -25,6 +31,8 @@ compatibility, polish, tooling, and the editor.
 
 A rebuild of Might and Magic IX as a fourth continent is in progress. It is not
 part of the releases yet.
+
+This fork tracks upstream closely. `git log upstream/main..main` is the complete record of what it adds.
 
 ## Features
 
@@ -167,6 +175,119 @@ part of the releases yet.
 
 </details>
 
+## What EvilYAMM adds on top of upstream
+
+Everything below is fork-only. `git log upstream/main..main` is the complete record; the last upstream merge
+is in [devdocs/UPSTREAM_SYNC_LOG.md](devdocs/UPSTREAM_SYNC_LOG.md).
+
+### The Interactive Atlas
+
+Upstream will not take it, so it lives here.
+
+- A playable in-game world atlas: region tiles, pins, fog from what the party has actually explored, search
+  over discovered places, and per-region art, with an Atlas button on the journal.
+- **Full MM6 coverage.** The MM6 catalog began as a two-dungeon pilot and now covers the whole of Enroth: all
+  fifteen outdoor regions with anchors read off the labelled continent overview, and forty dungeons hung off
+  the region whose authored entrance leads to them. Anchors were checked against every up/down/left/right rule
+  in `outdoor_travels.txt` — all 34 agree — so the map matches the travel table rather than a guess.
+- MM6 place knowledge wired like MM7/MM8: site references, item rewards, NPC topics and autonotes for every
+  MM6 map that has events, staged onto an install by `tools/stage_atlas_overlay.py`.
+- `tools/check_mm6_atlas_catalog.py` validates a catalog against the shipped tables: unique rows, distinct
+  in-range anchors, resolvable dungeon parents, travel-table agreement, and exact agreement with the maps that
+  ship geometry.
+- The Atlas opens only for a world that ships a catalog, instead of falling back to another world's map.
+
+### Party and companions
+
+- **Leave a member at the Adventurer's Inn** by clicking their portrait in the inn roster; take them back later
+  with Hire.
+- **Park a hired follower at a tavern.** A follower with a profession can be told, from its own dialogue, to
+  wait at the tavern: it leaves the follower panel, becomes a tavern resident and is rehired there. Its wage and
+  its share of found gold stop while parked and resume on rehire, and the park survives save/load per region.
+  Story followers (the Lua `AddFollowerNpc` cast — Nicolai, Loren, the Golem) are refused, because their events
+  own them.
+- **Catch-up experience.** A member five or more levels behind the party's highest earns double its share until
+  it closes the gap, so a character parked at the inn comes back usable.
+- **Vanilla-style NPC rosters.** Random map NPCs re-roll on load as in the originals; tavern hires refresh once
+  a week.
+
+### Combat and battle orders
+
+- **Homing is a setting, not a hardcoded rule.** Ordinary monsters fire straight, so their shots can be dodged;
+  the enemy-homing toggle is the ruleset's. Party member homing follows the player's own homing preference,
+  including turning the steering off entirely.
+- **Upkeep Healing** heals at 100 %, and an ally's HP condition on the battle-order slider reaches 100 %. A
+  full-health party is never healed.
+- Divine Intervention ages the caster a decade.
+- Monster gold reaches the party the moment its corpse is made.
+
+### Convenience
+
+- **Console map refill** repopulates whichever area the party is standing in.
+- Quicksave slots, sell trash, a workbench that keeps mixed potions, upkeep auto-brew.
+- Torch Light by day gives full shade in a closed space; baked outdoor lighting darkens the fog over covered
+  points.
+- Characters no longer age with the calendar; resting 8 hours no longer costs food.
+
+### MAW ruleset work
+
+Ruleset corrections and additions, shipped as named content rather than edits to the base tables:
+
+- **Ascension and Learning split.** Ascension keeps its own skill id and the caps the Learning slot carried;
+  Learning returns on its own id, open to every class at Grandmaster and paying experience again.
+- **Skill caps:** Clerics reach Expert Plate Armor, Master Regeneration and Master Ascension; Seraphim reach
+  Grandmaster Regeneration; Death Knights reach Grandmaster Spear.
+- **Regeneration** is learnable by Cleric and Seraphim, and purchasable.
+- Banks pay one percent a week, floored, on every continent.
+- Per-map boss affix exclusions; a `place_mon` boss is its group's one boss.
+
+### Engine, save format and event scripting
+
+- **The fork's own save fields travel in a tagged block after the shared stream** (`ForkSaveBlockMagic`), so
+  `SaveVersion` stays equal to upstream's and a save remains interchangeable in both directions.
+- Event Lua grew what the fork's scripts and the Atlas need: `evt.GetCurrentMapFileName`, `evt.QuestGold`,
+  `evt.SetTopicTitle`, can-show actors and their health, spell lessons and scripted dialogue control,
+  `evt.StartSparring` / `evt.EndSparring`, `evt.RemoveMapItem`, live NPC summons, bounded actor healing.
+- Actor profiles: world-declared base content for particular actors. World loot pools: `world.yml` names the
+  pool a world's items join. Icon package policy for several tiers in one package.
+- Imported upstream PRs #5 (SDL gamepad) and #29 (Amber Island engine changes) are live here.
+- **Headless verification.** `tests/scenarios/` carries fork scenarios — including a full MM6 boat crossing and
+  an outdoor→indoor map-change probe that guard map-transition crashes.
+
+## Named mods
+
+Single-player balance choices ship as named mods rather than edits to the base tables, so they can be switched
+off. The console's `mods` command shows the state; `mods enable <id>` takes effect at the next start. See
+[devdocs/NAMED_MODS.md](devdocs/NAMED_MODS.md).
+
+| Mod | What it does |
+| --- | --- |
+| `interactive_atlas` | The Atlas presentation tables, per-map event sidecars and quest locations (MM6/MM7/MM8). |
+| `maw_ascension` | MAW's Ascension skill and its teacher lessons. |
+| `necromancer_shield` | Necromancers and Liches may learn Basic Shield and equip one. |
+| `dark_elf_mind_magic` | Dark Elf and Patriarch reach Master Mind Magic — which is what lets a Dark Elf cast MAW's Meditation spell at all, since that spell is Mind Magic. |
+| `mm6_item_secrets` | MM6's wall-hidden item decorations pulse, so a secret is findable without clicking every wall. |
+| `inn_party_swap` | The Adventurer's Inn layout that makes room for the party row to leave a member. |
+
+## Building this fork
+
+Upstream's build instructions apply, with two Windows traps worth knowing:
+
+- `cmake` is only on `PATH` inside the MSYS2 UCRT64 login shell:
+  `C:/msys64/usr/bin/bash.exe -lc 'export MSYSTEM=UCRT64; source /etc/profile; cmake ...'`
+- After changing a widely included struct — anything inside `EventRuntimeState` counts — an incremental build
+  can link objects that disagree about its layout, and the result faults in a destructor somewhere unrelated.
+  Rebuild with `--clean-first`, then check nothing is stale:
+  `find build-atlas/game -name '*.obj' ! -newermt "$(stat -c '%y' game/events/EventRuntime.h)"` must be empty.
+  `ninja -C build-atlas -t deps <object>` proves a translation unit's dependency on a header was recorded at all.
+
+The fork's own notes: [deploying to a Windows install](devdocs/DEPLOYING-TO-A-WINDOWS-INSTALL.md),
+[upstream sync log](devdocs/UPSTREAM_SYNC_LOG.md), [everything this fork changes](devdocs/FORK_CHANGES.md).
+
+If you run a fork build inside an upstream install, the updater compares `app/current` against upstream's
+published release. Nothing is wrong with the check — point `app/current` at the version you actually built, as
+described in the deploy notes, and the notice stops.
+
 ## Assets
 
 Development assets are loaded from:
@@ -202,7 +323,7 @@ master bank, original extractions and editor assets are optional local authoring
 data. See [asset storage and optional review tools](tools/ASSET_STORAGE.md).
 The MM9 world payload is currently local and is excluded from the portable checkout.
 
-## Building
+## Building from source
 
 The engine uses C++20, SDL3, bgfx, PhysicsFS, FFmpeg, and Lua. Gameplay tables
 use tab-separated text, and scene and UI layouts use YAML.
@@ -257,7 +378,8 @@ camera poses in one run. Ready-to-run MM6/MM7/MM8 water viewpoints are in
 
 ## Releases and Updates
 
-Releases are built, checked, signed and published by the
+**This fork publishes no releases.** Releases are upstream's business: they are built, checked, signed and
+published by the
 [Packages](https://github.com/pjasicek/openyamm/actions/workflows/packages.yml) workflow when a `vX.Y` tag is pushed
 (after an approval), to `https://jasicek.net/openyamm/` and GitHub Releases; see [Releases](packaging/RELEASE.md) and
 [Incremental updates](packaging/UPDATER_PLAN.md). Every push to `main` builds and checks the same packages without publishing.
@@ -305,9 +427,12 @@ OpenYAMM's original source code, build scripts, tests, and documentation are lic
 **GNU General Public License, version 3 or later** (`GPL-3.0-or-later`), unless otherwise stated.
 Copyright (C) 2026 Petr Jasicek (pjasicek).
 
+EvilYAMM is a fork of that work and carries the same license. The fork's own changes are covered by it too;
+upstream's copyright and attribution are unchanged and must be preserved by anyone redistributing this fork.
+
 See [LICENSE](LICENSE) for the full license and [COPYRIGHT](COPYRIGHT) for the attribution and scope.
 Distributors must preserve the applicable copyright notices and make the corresponding source available
-as required by the GPL. OpenYAMM is provided without warranty.
+as required by the GPL. OpenYAMM and EvilYAMM are provided without warranty.
 
 Third-party dependencies retain their own licenses. Original Might and Magic assets, imported game data,
 and their converted or restored versions are not covered by the OpenYAMM code license; their distribution
@@ -318,5 +443,7 @@ requires the appropriate rights from their respective rights holders.
 OpenYAMM builds on years of work and research from the Might and Magic community,
 with thanks due to:
 
+- Petr Jasicek (pjasicek) and the OpenYAMM contributors — the engine, the worlds, the tooling and most of
+  this codebase are theirs. EvilYAMM is a fork and upstream is not responsible for any of it.
 - the OpenEnroth development team
 - Rodril and all MMMerge contributors
