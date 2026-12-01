@@ -100,16 +100,19 @@ int professionTransportDayReduction(uint32_t professionId, bool stable)
 
 }
 
-std::vector<HiredNpcFollowerView> buildHiredNpcFollowerViews(
+namespace
+{
+// One row per follower: the travelling list from the event runtime (which the party syncs first), then the bench from
+// the party. The bench is party state, so it reads the same on every map.
+void appendFollowerViews(
+    const std::vector<HiredNpcFollower> &followers,
+    bool parked,
     const EventRuntimeState &eventRuntimeState,
     const NpcDialogTable &npcDialogTable,
-    const MergedNpcProfessionTable &npcProfessionTable
-)
+    const MergedNpcProfessionTable &npcProfessionTable,
+    std::vector<HiredNpcFollowerView> &views)
 {
-    std::vector<HiredNpcFollowerView> views;
-    views.reserve(eventRuntimeState.hiredNpcFollowers.size());
-
-    for (const EventRuntimeState::HiredNpcFollower &follower : eventRuntimeState.hiredNpcFollowers)
+    for (const HiredNpcFollower &follower : followers)
     {
         const NpcEntry npc = resolvedNpcEntry(eventRuntimeState, npcDialogTable, follower.npcId);
         const uint32_t professionId = follower.professionId != 0 ? follower.professionId : npc.professionId;
@@ -120,12 +123,26 @@ std::vector<HiredNpcFollowerView> buildHiredNpcFollowerViews(
         view.professionId = professionId;
         view.weeklyCost = follower.weeklyCost;
         view.feePercent = follower.weeklyCost / 100u;
-        view.portraitPictureId = npc.pictureId;
-        view.name = npc.name;
+        view.portraitPictureId = follower.pictureId != 0 ? follower.pictureId : npc.pictureId;
+        view.name = !follower.name.empty() ? follower.name : npc.name;
         view.profession = pProfession != nullptr ? pProfession->profession : std::string();
+        view.parked = parked;
         views.push_back(std::move(view));
     }
+}
+}
 
+std::vector<HiredNpcFollowerView> buildHiredNpcFollowerViews(
+    const EventRuntimeState &eventRuntimeState,
+    const std::vector<HiredNpcFollower> &parkedFollowers,
+    const NpcDialogTable &npcDialogTable,
+    const MergedNpcProfessionTable &npcProfessionTable)
+{
+    std::vector<HiredNpcFollowerView> views;
+    views.reserve(eventRuntimeState.hiredNpcFollowers.size() + parkedFollowers.size());
+    appendFollowerViews(
+        eventRuntimeState.hiredNpcFollowers, false, eventRuntimeState, npcDialogTable, npcProfessionTable, views);
+    appendFollowerViews(parkedFollowers, true, eventRuntimeState, npcDialogTable, npcProfessionTable, views);
     return views;
 }
 
@@ -133,17 +150,23 @@ std::vector<HiredNpcFollowerView> buildHiredNpcFollowerViews(
     const EventRuntimeState &eventRuntimeState,
     const Party *pParty,
     const NpcDialogTable &npcDialogTable,
-    const MergedNpcProfessionTable &npcProfessionTable
-)
+    const MergedNpcProfessionTable &npcProfessionTable)
 {
     if (pParty == nullptr)
     {
-        return buildHiredNpcFollowerViews(eventRuntimeState, npcDialogTable, npcProfessionTable);
+        return buildHiredNpcFollowerViews(
+            eventRuntimeState, std::vector<HiredNpcFollower>{}, npcDialogTable, npcProfessionTable);
     }
 
     EventRuntimeState syncedRuntimeState = eventRuntimeState;
     pParty->applyGlobalNpcStateTo(syncedRuntimeState);
-    return buildHiredNpcFollowerViews(syncedRuntimeState, npcDialogTable, npcProfessionTable);
+
+    const std::span<const HiredNpcFollower> bench = pParty->parkedNpcFollowers();
+    return buildHiredNpcFollowerViews(
+        syncedRuntimeState,
+        std::vector<HiredNpcFollower>(bench.begin(), bench.end()),
+        npcDialogTable,
+        npcProfessionTable);
 }
 
 bool hiredNpcHasProfession(std::span<const HiredNpcFollower> followers, uint32_t professionId)
@@ -233,9 +256,6 @@ int hiredNpcSkillBonus(
     const SkillRules *pRules)
 {
     int bonus = 0;
-    // The skill these followers' Learning bonus goes to: Learning itself, or what the ruleset made of that slot (MAW:
-    // Ascension). Learning is its own skill again beside it.
-    const std::string learningSkill = pRules != nullptr ? pRules->learningSkillName() : std::string("Learning");
 
     for (const EventRuntimeState::HiredNpcFollower &follower : followers)
     {
@@ -248,13 +268,9 @@ int hiredNpcSkillBonus(
             bonus = strongestOnly ? std::max(bonus, adjusted) : bonus + adjusted;
         };
 
-        if (skillName == learningSkill)
-        {
-            if (professionId == 4) add(5);
-            else if (professionId == 13) add(10);
-            else if (professionId == 14) add(15);
-        }
-        else if (skillName == "Merchant")
+        // Scholar, Teacher and Instructor are not a skill bonus: they raise kill experience (their old Learning
+        // bonus), which hiredNpcExperienceBonusPercent applies. See the block head.
+        if (skillName == "Merchant")
         {
             if (professionId == 20) add(4);
             else if (professionId == 21) add(6);
@@ -295,6 +311,39 @@ int hiredNpcSkillBonus(
     }
 
     return bonus;
+}
+
+int hiredNpcExperienceBonusPercent(std::span<const HiredNpcFollower> followers)
+{
+    // The scholar followings' learning bonus as the original engine applied it: a share of the experience a kill gives,
+    // and nothing else (SP:990-1080). Ascension took over the Learning skill slot and grants no experience, so the
+    // followers pay it directly instead.
+    // One of each counts and a second of the same does not: a Scholar, a Teacher and an Instructor stack, two
+    // Instructors do not.
+    constexpr uint32_t ScholarProfessionId = 4;
+    constexpr uint32_t TeacherProfessionId = 13;
+    constexpr uint32_t InstructorProfessionId = 14;
+    bool hasScholar = false;
+    bool hasTeacher = false;
+    bool hasInstructor = false;
+
+    for (const HiredNpcFollower &follower : followers)
+    {
+        if (follower.professionId == ScholarProfessionId)
+        {
+            hasScholar = true;
+        }
+        else if (follower.professionId == TeacherProfessionId)
+        {
+            hasTeacher = true;
+        }
+        else if (follower.professionId == InstructorProfessionId)
+        {
+            hasInstructor = true;
+        }
+    }
+
+    return (hasScholar ? 5 : 0) + (hasTeacher ? 10 : 0) + (hasInstructor ? 15 : 0);
 }
 
 int hiredNpcPrimaryStatBonus(std::span<const HiredNpcFollower> followers, const std::string &statName)

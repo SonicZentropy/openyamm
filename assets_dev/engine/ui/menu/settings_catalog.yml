@@ -925,6 +925,9 @@ bindings:
 - id: trigger
   name: Interact ahead
   group: Interaction
+- id: party_rotate
+  name: Toggle party rotation
+  group: Party
 - id: char_cycle
   name: Next character
   group: Party & books

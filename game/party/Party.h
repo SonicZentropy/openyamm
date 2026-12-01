@@ -531,6 +531,9 @@ public:
         // The continents whose Ledger of Teachers the party bought in a tavern (TrainerDirectory.h).
         std::unordered_set<uint32_t> teacherLedgers;
         std::vector<HiredNpcFollower> hiredNpcFollowers;
+        // The bench: followers parked and waiting to be hired again. Party state, so the bench is the same on
+        // every map.
+        std::vector<HiredNpcFollower> parkedNpcFollowers;
         std::vector<Mm9PartyHireling> mm9Hirelings;
         // The members' formation cells (Party::formationCell), one per member; older saves have none (defaults).
         std::vector<int32_t> memberFormationCells;
@@ -1251,6 +1254,15 @@ public:
     const std::vector<ExpiringPotionEffect> &expiringPotionEffects() const;
     void clearExpiringPotionEffects();
     void rebuildMagicalBonusesFromBuffs();
+    // The bench: followers the party parked, waiting to be hired again. Party state, not a map's, so the bench is the
+    // same on every map and a follower parked on one continent can be taken back on another.
+    std::span<const HiredNpcFollower> parkedNpcFollowers() const;
+    // Parks a hired follower: it leaves the travelling list and joins the bench, keeping the fee it was hired at.
+    bool parkHiredNpcFollower(uint32_t npcId);
+    // Takes a follower off the bench. The caller charges its fee and adds it to the travelling list.
+    bool unbenchNpcFollower(uint32_t npcId, HiredNpcFollower &parked);
+    // Forgets a bench entry (the follower was hired again through its own dialogue).
+    void removeParkedNpcFollower(uint32_t npcId);
     // The most members a party holds.
     static constexpr size_t MaxMembers = 5;
 
@@ -1409,6 +1421,8 @@ private:
     float m_implantMeleeReachSeconds = 0.0f;
     bool m_debugUnlimitedMana = false;
     std::vector<HiredNpcFollower> m_hiredNpcFollowers;
+    // The bench (see parkedNpcFollowers). Saved with the party, not with a scene: the bench is global.
+    std::vector<HiredNpcFollower> m_parkedNpcFollowers;
     // World configuration like m_pRules: not saved, not reset.
     bool m_npcFollowersActive = true;
     // Whether an action moves the selection to the next ready member (gameplay.party_rotation). A setting like

@@ -152,4 +152,18 @@ public:
     Result confirmHouseBankInput(Context &context) const;
     bool rejectClosedHouseInteraction(Context &context, const HouseEntry &houseEntry) const;
 };
+
+// The fork's follower policy: up to this many hired followers, with no fee ceiling (gold is the budget). Shared with the
+// HUD so the panel and the dialogue agree on the limit.
+constexpr size_t MaxHiredNpcFollowerCount = 4;
+
+// Rehires a follower from the bench. The bench is global: any parked follower can be taken back from anywhere, so the
+// tavern a follower was parked in is not consulted. Spends the weekly fee it was parked with, moves it from
+// parkedFollowers into hiredNpcFollowers, and returns false with no change when the party cannot afford it or the
+// count is at the limit, setting refusal to the reason.
+bool rehireParkedFollower(
+    EventRuntimeState &eventRuntimeState,
+    Party &party,
+    uint32_t npcId,
+    std::string &refusal);
 }

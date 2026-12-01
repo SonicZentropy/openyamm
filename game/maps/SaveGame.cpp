@@ -6880,10 +6880,13 @@ bool readForkValue(BinaryReader &reader, std::vector<WorldMercenaryObservation> 
     return true;
 }
 
-void writeForkValue(BinaryWriter &writer, const std::vector<EventRuntimeState::ParkedFollower> &value)
+// The bench: the followers the party parked, waiting to be hired again. Party state, written once rather than per
+// held scene, because the bench is the same on every map (a follower parked on one continent is taken back on another).
+void writeParkedFollowers(BinaryWriter &writer, const std::vector<HiredNpcFollower> &parkedFollowers)
 {
-    writeValue(writer, uint32_t(value.size()));
-    for (const EventRuntimeState::ParkedFollower &follower : value)
+    writeValue(writer, uint32_t(parkedFollowers.size()));
+
+    for (const HiredNpcFollower &follower : parkedFollowers)
     {
         writeValue(writer, follower.npcId);
         writeValue(writer, follower.professionId);
@@ -6891,128 +6894,36 @@ void writeForkValue(BinaryWriter &writer, const std::vector<EventRuntimeState::P
         writeValue(writer, follower.abilityUsedDay);
         writeValue(writer, follower.name);
         writeValue(writer, follower.pictureId);
-        writeValue(writer, follower.houseId);
     }
 }
 
-bool readForkValue(BinaryReader &reader, std::vector<EventRuntimeState::ParkedFollower> &value)
+bool readParkedFollowers(BinaryReader &reader, std::vector<HiredNpcFollower> &parkedFollowers)
 {
     uint32_t count = 0;
+
     if (!readValue(reader, count) || count > reader.remainingBytes())
     {
         return false;
     }
-    value.clear();
-    value.reserve(count);
+
+    parkedFollowers.clear();
+    parkedFollowers.reserve(count);
+
     for (uint32_t index = 0; index < count; ++index)
     {
-        EventRuntimeState::ParkedFollower follower;
+        HiredNpcFollower follower = {};
+
         if (!readValue(reader, follower.npcId)
             || !readValue(reader, follower.professionId)
             || !readValue(reader, follower.weeklyCost)
             || !readValue(reader, follower.abilityUsedDay)
             || !readValue(reader, follower.name)
-            || !readValue(reader, follower.pictureId)
-            || !readValue(reader, follower.houseId))
+            || !readValue(reader, follower.pictureId))
         {
             return false;
         }
-        value.push_back(std::move(follower));
-    }
-    return true;
-}
 
-// The parked followers of every held scene, in the order they are written: the outdoor world's own state, each held
-// outdoor snapshot, then the indoor scene and each held indoor snapshot. A map is named for the same reason the atlas
-// observations name it: several snapshots of one map can be held at once. Naming them is what lets a follower parked
-// in one region still wait there after a save is loaded in another.
-void writeParkedFollowers(BinaryWriter &writer, const GameSaveData &data)
-{
-    const auto writeOne = [&writer](const std::optional<EventRuntimeState> &state)
-    {
-        writeForkValue(writer, state ? state->parkedFollowers : std::vector<EventRuntimeState::ParkedFollower>{});
-    };
-
-    writeOne(data.outdoorWorld.eventRuntimeState);
-    writeValue(writer, uint32_t(data.outdoorWorldStates.size()));
-    for (const auto &[map, snapshot] : data.outdoorWorldStates)
-    {
-        writeValue(writer, map);
-        writeOne(snapshot.eventRuntimeState);
-    }
-
-    writeOne(data.indoorScene.eventRuntimeState);
-    writeValue(writer, uint32_t(data.indoorSceneStates.size()));
-    for (const auto &[map, snapshot] : data.indoorSceneStates)
-    {
-        writeValue(writer, map);
-        writeOne(snapshot.eventRuntimeState);
-    }
-}
-
-// Reads what writeParkedFollowers wrote. A snapshot the load dropped is skipped rather than failing the save, exactly
-// as the atlas observations are.
-bool readParkedFollowers(BinaryReader &reader, GameSaveData &data)
-{
-    const auto readOne = [&reader](std::optional<EventRuntimeState> *pState)
-    {
-        std::vector<EventRuntimeState::ParkedFollower> followers;
-        if (!readForkValue(reader, followers))
-        {
-            return false;
-        }
-        if (pState != nullptr && pState->has_value())
-        {
-            (*pState)->parkedFollowers = std::move(followers);
-        }
-        return true;
-    };
-
-    if (!readOne(&data.outdoorWorld.eventRuntimeState))
-    {
-        return false;
-    }
-
-    uint32_t count = 0;
-    if (!readValue(reader, count))
-    {
-        return false;
-    }
-    for (uint32_t entry = 0; entry < count; ++entry)
-    {
-        std::string map;
-        if (!readValue(reader, map))
-        {
-            return false;
-        }
-        const auto found = data.outdoorWorldStates.find(map);
-        if (!readOne(found != data.outdoorWorldStates.end() ? &found->second.eventRuntimeState : nullptr))
-        {
-            return false;
-        }
-    }
-
-    if (!readOne(&data.indoorScene.eventRuntimeState))
-    {
-        return false;
-    }
-
-    if (!readValue(reader, count))
-    {
-        return false;
-    }
-    for (uint32_t entry = 0; entry < count; ++entry)
-    {
-        std::string map;
-        if (!readValue(reader, map))
-        {
-            return false;
-        }
-        const auto found = data.indoorSceneStates.find(map);
-        if (!readOne(found != data.indoorSceneStates.end() ? &found->second.eventRuntimeState : nullptr))
-        {
-            return false;
-        }
+        parkedFollowers.push_back(std::move(follower));
     }
 
     return true;
@@ -7100,7 +7011,7 @@ std::vector<uint8_t> captureForkFields(const GameSaveData &data)
     // stops with the park, and it waits in its houseId to be rehired.
     {
         BinaryWriter payload;
-        writeParkedFollowers(payload, data);
+        writeParkedFollowers(payload, data.party.parkedNpcFollowers);
         tags.push_back({ForkTagParkedFollowers, std::vector<uint8_t>(payload.bytes())});
     }
 
@@ -7239,7 +7150,7 @@ bool applyForkFields(std::span<const uint8_t> block, uint32_t version, GameSaveD
         }
         else if (tag == ForkTagParkedFollowers)
         {
-            if (!readParkedFollowers(payload, data))
+            if (!readParkedFollowers(payload, data.party.parkedNpcFollowers))
             {
                 return false;
             }

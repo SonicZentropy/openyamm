@@ -23,6 +23,9 @@ struct HiredNpcFollowerView
     uint32_t portraitPictureId = 0;
     std::string name;
     std::string profession;
+    // On the bench: parked, not travelling with the party. The panel lists these after the hired followers and draws
+    // them dimmed; clicking one rehires it (the bench is global, so this works on any map).
+    bool parked = false;
 };
 
 // Gold the party finds in the world, chests or corpses: follower find bonuses apply, then hired followers
@@ -36,6 +39,7 @@ struct FoundGold
 
 std::vector<HiredNpcFollowerView> buildHiredNpcFollowerViews(
     const EventRuntimeState &eventRuntimeState,
+    const std::vector<HiredNpcFollower> &parkedFollowers,
     const NpcDialogTable &npcDialogTable,
     const MergedNpcProfessionTable &npcProfessionTable
 );
@@ -60,6 +64,9 @@ int hiredNpcSkillBonus(
     const std::string &skillName,
     bool strongestOnly = false,
     const SkillRules *pRules = nullptr);
+// The followers' bonus to monster-kill experience, in percent: Scholar 5, Teacher 10, Instructor 15, added up. Like
+// the original engine's, it reaches kills only: quest, event and map-completion experience is untouched.
+int hiredNpcExperienceBonusPercent(std::span<const HiredNpcFollower> followers);
 int hiredNpcPrimaryStatBonus(std::span<const HiredNpcFollower> followers, const std::string &statName);
 int hiredNpcResistanceBonus(std::span<const HiredNpcFollower> followers, const std::string &resistanceName);
 // pParty: MM9's Edina A'Mor adds 20 % to found gold (Party::mm9HirelingPassives); nullptr without a party.

@@ -215,7 +215,27 @@ public:
     // Upkeep (devdocs/BATTLE_ORDERS.md): the spells a member's upkeep list takes. The party buffs but Invisibility
     // (any other cast ends it), the buffs on members (Bless, Preservation, Regeneration, Hammerhands, Pain Reflection,
     // Glamour, Mistform), the heals, cures and revivals of hasQuickCastCharacterTarget, Power Cure and Awaken.
+    // Whether the spell is something a member can keep up (cast again when it lapses): a character buff, a party buff,
+    // a cure or heal, or a weapon enchant the upkeep re-applies to every member's equipped weapon.
     static bool isUpkeepSpell(uint32_t spellId);
+    // A weapon enchant (Fire Aura, Vampiric Weapon): cast on an inventory item by hand, but an upkeep order enchants the
+    // whole party's equipped weapons, so it names no target.
+    static bool isUpkeepWeaponEnchantSpell(uint32_t spellId);
+    // The equipped weapon enchant the party currently carries from this spell, if any: the least remaining time among
+    // the members' equipped items (0 with the enchant present means permanent). Absent when nobody carries it.
+    struct WeaponEnchantState
+    {
+        // The members whose equipped item carries the enchant.
+        size_t carriers = 0;
+        // The fewest seconds left among them; meaningful only when not permanent.
+        float leastRemainingSeconds = 0.0f;
+        // Every carrier's enchant is permanent (Grandmaster's Fire Aura writes no timer).
+        bool permanent = false;
+    };
+    static WeaponEnchantState weaponEnchantState(
+        const Party &party,
+        size_t casterIndex,
+        uint32_t spellId);
     // An upkeep spell that is a buff: on the party, on members or several party buffs at once (not a heal, cure,
     // revival, Power Cure or Awaken). An attack order skips one while it is up on everyone it reaches (OY-487).
     static bool isUpkeepBuffSpell(uint32_t spellId);

@@ -3057,6 +3057,7 @@ Party::Snapshot Party::characterSnapshot() const
     snapshot.pouches = m_pouches;
     snapshot.rulesetState = m_rulesetState;
     snapshot.hiredNpcFollowers = m_hiredNpcFollowers;
+    snapshot.parkedNpcFollowers = m_parkedNpcFollowers;
     snapshot.mm9Hirelings = m_mm9HirelingsAlong ? m_mm9Hirelings : m_mm9HirelingsBehind;
     snapshot.memberFormationCells = m_memberFormationCells;
     snapshot.lastOutdoorMapFileName = m_lastOutdoorMapFileName;
@@ -3227,6 +3228,7 @@ void Party::assignSnapshotFields(const Snapshot &snapshot)
     m_pouches = snapshot.pouches;
     m_rulesetState = snapshot.rulesetState;
     m_hiredNpcFollowers = snapshot.hiredNpcFollowers;
+    m_parkedNpcFollowers = snapshot.parkedNpcFollowers;
     m_mm9Hirelings.clear();
     m_mm9HirelingsBehind.clear();
     (m_mm9HirelingsAlong ? m_mm9Hirelings : m_mm9HirelingsBehind) = snapshot.mm9Hirelings;
@@ -4056,9 +4058,9 @@ uint32_t Party::grantMonsterKillExperience(const MonsterKillReward &kill)
     return experience;
 }
 
-// A member more than this many levels behind the party's highest is mentored: its share of the experience doubles.
+// A member more than this many levels behind the party's highest is mentored: its share of the experience triples.
 constexpr uint32_t MentoringLevelGap = 5;
-constexpr uint32_t MentoringPercent = 100;
+constexpr uint32_t MentoringPercent = 200;
 
 uint32_t Party::grantSharedExperience(uint32_t totalExperience, ExperienceReason reason)
 {
@@ -4089,10 +4091,25 @@ uint32_t Party::grantSharedExperience(uint32_t totalExperience, ExperienceReason
         totalExperience += uint32_t(uint64_t(totalExperience) * uint32_t(hirelingPercent) / 100u);
     }
 
+    // A hired scholar raises the award before it is split, and only a kill's: the original engine reached no other
+    // experience (SP:990-1080), so this reads the reason the same way the statistics do.
+    const ExperienceReason followerBonusReason = reason != ExperienceReason::Other ? reason : m_experienceReasonScope;
+    if (followerBonusReason == ExperienceReason::Monster)
+    {
+        const int followerPercent =
+            hiredNpcExperienceBonusPercent(activeHiredNpcFollowers());
+
+        if (followerPercent > 0)
+        {
+            totalExperience += uint32_t(uint64_t(totalExperience) * uint32_t(followerPercent) / 100u);
+        }
+    }
+
     const uint32_t experiencePerEligibleMember = totalExperience / eligibleMemberCount;
 
-    // A member more than MentoringLevelGap levels behind the highest in the party is mentored: it gets an extra award
-    // equal to its own full share, on top of the equal split everyone else keeps. The extra experience is created here,
+    // A member more than MentoringLevelGap levels behind the highest in the party is mentored: it gets two extra awards
+    // equal to its own share, on top of the equal split everyone else keeps, so it earns three times its share. The
+    // extra experience is created here,
     // never taken from another member, so a character left at the Adventurer's Inn catches up without penalising the rest.
     uint32_t highestEligibleLevel = 0;
 
@@ -5827,6 +5844,54 @@ void Party::applyGlobalNpcStateTo(EventRuntimeState &runtimeState) const
             }
         }
     }
+}
+
+std::span<const HiredNpcFollower> Party::parkedNpcFollowers() const
+{
+    return m_parkedNpcFollowers;
+}
+
+bool Party::parkHiredNpcFollower(uint32_t npcId)
+{
+    const auto followerIt = std::find_if(
+        m_hiredNpcFollowers.begin(),
+        m_hiredNpcFollowers.end(),
+        [npcId](const HiredNpcFollower &follower) { return follower.npcId == npcId; });
+
+    if (followerIt == m_hiredNpcFollowers.end())
+    {
+        return false;
+    }
+
+    const HiredNpcFollower parked = *followerIt;
+    m_hiredNpcFollowers.erase(followerIt);
+    removeParkedNpcFollower(npcId);
+    m_parkedNpcFollowers.push_back(parked);
+    return true;
+}
+
+bool Party::unbenchNpcFollower(uint32_t npcId, HiredNpcFollower &parked)
+{
+    const auto parkedIt = std::find_if(
+        m_parkedNpcFollowers.begin(),
+        m_parkedNpcFollowers.end(),
+        [npcId](const HiredNpcFollower &follower) { return follower.npcId == npcId; });
+
+    if (parkedIt == m_parkedNpcFollowers.end())
+    {
+        return false;
+    }
+
+    parked = *parkedIt;
+    m_parkedNpcFollowers.erase(parkedIt);
+    return true;
+}
+
+void Party::removeParkedNpcFollower(uint32_t npcId)
+{
+    std::erase_if(
+        m_parkedNpcFollowers,
+        [npcId](const HiredNpcFollower &follower) { return follower.npcId == npcId; });
 }
 
 void Party::addHiredNpcFollower(const HiredNpcFollower &follower)

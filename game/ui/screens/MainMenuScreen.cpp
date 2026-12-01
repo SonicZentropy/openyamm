@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <iostream>
 #include <set>
 #include <stdexcept>
 #include <unordered_set>
@@ -369,6 +370,19 @@ void MainMenuScreen::loadCatalog()
         {
             throw std::runtime_error("Unknown menu binding: " + id);
         }
+    }
+
+    // One line naming every action the Keyboard tab will list: a key a player cannot find is usually missing here
+    // rather than mis-drawn, and this says which.
+    {
+        std::string listed;
+
+        for (const Binding &binding : m_bindings)
+        {
+            listed += (listed.empty() ? "" : ", ") + binding.id;
+        }
+
+        std::cout << "Settings keyboard: " << m_bindings.size() << " actions: " << listed << '\n';
     }
 }
 

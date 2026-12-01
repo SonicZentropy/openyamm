@@ -286,6 +286,9 @@ public:
     void markHouseShopTransactionPerformed(uint32_t houseId);
     void openFollowerNpcDialogue(size_t followerSlotIndex);
     void openFollowerNpcDialogueByIndex(size_t followerIndex);
+    // A click on a bench slot: a hired follower opens its dialogue, a parked one is rehired on the spot (the bench is
+    // global). A refusal goes to the status bar.
+    void activateFollowerPanelSlot(size_t followerSlotIndex);
     // The MM9 hireling's own RUDE dialogue at its root (its -15 service and dismissal behind the hire key).
     void openHirelingDialogue(uint32_t rudeId);
     void presentActiveEventDialog();

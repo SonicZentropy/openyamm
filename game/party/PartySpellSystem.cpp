@@ -3890,6 +3890,12 @@ bool PartySpellSystem::isUpkeepSpell(uint32_t spellId)
         return false;
     }
 
+    // The weapon enchants: cast on an item by hand, but upkeep enchants the party's weapons, so they hold like a buff.
+    if (isUpkeepWeaponEnchantSpell(spellId))
+    {
+        return true;
+    }
+
     if (hasQuickCastCharacterTarget(spellId) || spell == SpellId::PowerCure || spell == SpellId::Awaken
         || characterBuffOfSpell(spell))
     {
@@ -3898,6 +3904,71 @@ bool PartySpellSystem::isUpkeepSpell(uint32_t spellId)
 
     const std::optional<PartySpellDescriptor> descriptor = describeSpell(spellId);
     return descriptor && descriptor->effectKind == PartySpellCastEffectKind::PartyBuff;
+}
+
+bool PartySpellSystem::isUpkeepWeaponEnchantSpell(uint32_t spellId)
+{
+    const SpellId spell = spellIdFromValue(spellId);
+    return spell == SpellId::FireAura || spell == SpellId::VampiricWeapon;
+}
+
+PartySpellSystem::WeaponEnchantState PartySpellSystem::weaponEnchantState(
+    const Party &party,
+    size_t casterIndex,
+    uint32_t spellId)
+{
+    WeaponEnchantState state = {};
+    const SpellId spell = spellIdFromValue(spellId);
+    const Character *pCaster = party.member(casterIndex);
+
+    if (!isUpkeepWeaponEnchantSpell(spellId) || pCaster == nullptr)
+    {
+        return state;
+    }
+
+    // The enchant the spell writes, at the caster's mastery (the same mapping the cast uses), so an item enchanted by
+    // the other spell or by a weaker mastery is not mistaken for this one.
+    SkillMastery mastery = SkillMastery::Normal;
+    uint32_t skillLevel = 0;
+    static_cast<void>(resolveSpellSkill(*pCaster, spellId, PartySpellCastRequest{}, skillLevel, mastery));
+    const SpecialItemEnchantKind enchantKind = spell == SpellId::FireAura
+        ? mastery == SkillMastery::Normal
+            ? SpecialItemEnchantKind::Fire
+            : mastery == SkillMastery::Expert
+            ? SpecialItemEnchantKind::Flame
+            : SpecialItemEnchantKind::Infernos
+        : SpecialItemEnchantKind::Vampiric;
+    const uint16_t enchantId = party.specialItemEnchantTable() != nullptr
+        ? party.specialItemEnchantTable()->findId(enchantKind)
+        : 0;
+
+    if (enchantId == 0)
+    {
+        return state;
+    }
+
+    for (size_t memberIndex = 0; memberIndex < party.combatantCount(); ++memberIndex)
+    {
+        const EquippedItemRuntimeState *pItem = party.equippedItemRuntime(memberIndex, EquipmentSlot::MainHand);
+
+        if (pItem == nullptr || pItem->specialEnchantId != enchantId)
+        {
+            continue;
+        }
+
+        ++state.carriers;
+
+        if (pItem->temporaryBonusRemainingSeconds <= 0.0f)
+        {
+            state.permanent = true;
+        }
+        else if (state.carriers == 1 || pItem->temporaryBonusRemainingSeconds < state.leastRemainingSeconds)
+        {
+            state.leastRemainingSeconds = pItem->temporaryBonusRemainingSeconds;
+        }
+    }
+
+    return state;
 }
 
 bool PartySpellSystem::isUpkeepBuffSpell(uint32_t spellId)
@@ -3916,13 +3987,50 @@ std::optional<PartySpellSystem::UpkeepNeed> PartySpellSystem::upkeepNeed(
 {
     const Character *pCaster = party.member(casterIndex);
 
-    if (pCaster == nullptr || !isUpkeepSpell(spellId)
-        || party.rules().spells.castsAsAura(party, casterIndex, spellId))
+    if (pCaster == nullptr || !isUpkeepSpell(spellId))
     {
         return std::nullopt;
     }
 
     const SpellId spell = spellIdFromValue(spellId);
+
+    // Auras (MAW's Meditation and Empower Magic, and a class spell the rules hold as a toggle) are kept up by holding
+    // them, not by a buff timer. Upkeep turns one on when it is not held and never releases one it finds held, so
+    // pressing upkeep can never dispel the party's own buffs. The keeper is the member the rules name as the holder,
+    // so one member's aura satisfies the order of another's.
+    if (party.rules().spells.castsAsAura(party, casterIndex, spellId))
+    {
+        const std::unordered_map<uint32_t, uint32_t> &holders = party.rulesetState().auraHolders;
+        return holders.contains(spellId) ? std::nullopt : std::optional<UpkeepNeed>(UpkeepNeed{});
+    }
+
+    // A weapon enchant: due when some member's equipped main hand does not carry it, or does and is within the renew
+    // window. The cast itself enchants every eligible weapon, so the need names no target.
+    if (isUpkeepWeaponEnchantSpell(spellId))
+    {
+        const WeaponEnchantState state = weaponEnchantState(party, casterIndex, spellId);
+
+        if (state.carriers == 0)
+        {
+            return UpkeepNeed{};
+        }
+
+        if (state.permanent)
+        {
+            return std::nullopt;
+        }
+
+        const std::optional<float> castSeconds = castBuffSeconds(party, *pCaster, spellId);
+
+        if (!castSeconds || *castSeconds <= 0.0f)
+        {
+            return std::nullopt;
+        }
+
+        return upkeepBuffDue(state.leastRemainingSeconds, *castSeconds, renewBelowMinutes)
+            ? std::optional<UpkeepNeed>(UpkeepNeed{})
+            : std::nullopt;
+    }
 
     if (hasQuickCastCharacterTarget(spellId))
     {

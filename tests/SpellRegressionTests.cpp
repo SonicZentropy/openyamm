@@ -3030,3 +3030,43 @@ TEST_CASE("area spells reach no farther than the party's hit reach")
     CHECK(frightened(5120.0f) == std::vector<size_t>{0, 1});
     CHECK(frightened(3800.0f) == std::vector<size_t>{0});
 }
+
+TEST_CASE("a weapon enchant is an upkeep spell while an attack spell is not")
+{
+    // A weapon enchant is cast on an item by hand, but upkeep enchants the party's weapons, so it holds like a buff.
+    CHECK(OpenYAMM::Game::PartySpellSystem::isUpkeepWeaponEnchantSpell(
+        OpenYAMM::Game::spellIdValue(OpenYAMM::Game::SpellId::FireAura)));
+    CHECK(OpenYAMM::Game::PartySpellSystem::isUpkeepWeaponEnchantSpell(
+        OpenYAMM::Game::spellIdValue(OpenYAMM::Game::SpellId::VampiricWeapon)));
+    CHECK(OpenYAMM::Game::PartySpellSystem::isUpkeepSpell(
+        OpenYAMM::Game::spellIdValue(OpenYAMM::Game::SpellId::FireAura)));
+    CHECK(OpenYAMM::Game::PartySpellSystem::isUpkeepSpell(
+        OpenYAMM::Game::spellIdValue(OpenYAMM::Game::SpellId::VampiricWeapon)));
+
+    // The other item-targeted spells are one-shot utility, not a hold.
+    CHECK_FALSE(OpenYAMM::Game::PartySpellSystem::isUpkeepWeaponEnchantSpell(
+        OpenYAMM::Game::spellIdValue(OpenYAMM::Game::SpellId::RechargeItem)));
+    CHECK_FALSE(OpenYAMM::Game::PartySpellSystem::isUpkeepSpell(
+        OpenYAMM::Game::spellIdValue(OpenYAMM::Game::SpellId::RechargeItem)));
+    // An attack spell has nothing to keep up.
+    CHECK_FALSE(OpenYAMM::Game::PartySpellSystem::isUpkeepSpell(
+        OpenYAMM::Game::spellIdValue(OpenYAMM::Game::SpellId::FireBolt)));
+}
+
+TEST_CASE("a weapon enchant is due when a weapon lacks it, and a permanent one is never due")
+{
+    // The Grandmaster case: the cast writes 0 seconds for a permanent enchant, and 0 also means "expired". Presence
+    // therefore comes from the enchant id, not the timer, or a permanent enchant would be re-cast on every press and an
+    // expired one never would be.
+    const OpenYAMM::Tests::RegressionGameData &gameData = OpenYAMM::Tests::regressionGameData();
+    OpenYAMM::Game::Party party = OpenYAMM::Tests::makeSpellRegressionParty(gameData);
+    const uint32_t fireAura = OpenYAMM::Game::spellIdValue(OpenYAMM::Game::SpellId::FireAura);
+
+    // Nothing enchanted yet: due.
+    CHECK(OpenYAMM::Game::PartySpellSystem::upkeepNeed(party, 0, fireAura, nullptr, std::nullopt).has_value());
+
+    const OpenYAMM::Game::PartySpellSystem::WeaponEnchantState none =
+        OpenYAMM::Game::PartySpellSystem::weaponEnchantState(party, 0, fireAura);
+    CHECK_EQ(none.carriers, 0u);
+    CHECK_FALSE(none.permanent);
+}

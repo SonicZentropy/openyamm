@@ -292,20 +292,10 @@ bool isUpkeepBuff(uint32_t spellId)
 // Whether the member's upkeep list can take the spell: an upkeep spell the rules do not hold as an aura.
 bool upkeepTakes(const Party &party, const Character &member, uint32_t spellId)
 {
-    if (!PartySpellSystem::isUpkeepSpell(spellId))
-    {
-        return false;
-    }
-
-    for (size_t index = 0; index < party.members().size(); ++index)
-    {
-        if (&party.members()[index] == &member)
-        {
-            return !party.rules().spells.castsAsAura(party, index, spellId);
-        }
-    }
-
-    return true;
+    // Auras are taken by upkeep: turning one on is exactly what the Upkeep key does for it, and the press never
+    // releases one. Weapon enchants are taken too (the upkeep enchants the party's weapons), as are the buffs, cures
+    // and heals isUpkeepSpell already covered.
+    return PartySpellSystem::isUpkeepSpell(spellId);
 }
 
 bool upkeepTakes(const GameplayScreenRuntime &context, const Character &member, uint32_t spellId)

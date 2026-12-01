@@ -3333,11 +3333,43 @@ TEST_CASE("MAW counts only the strongest follower's skill bonus (A5.4)")
     std::vector<HiredNpcFollower> followers(2);
     followers[0].professionId = 13;
     followers[1].professionId = 14;
-    CHECK_EQ(hiredNpcSkillBonus(followers, "Learning"), 25);
-    CHECK_EQ(hiredNpcSkillBonus(followers, "Learning", true), 15);
+    // Teacher and Instructor raise kill experience now, not the Learning skill: 10 + 15, one of each counting and a
+    // duplicate of either counting once.
+    CHECK_EQ(hiredNpcSkillBonus(followers, "Learning"), 0);
+    CHECK_EQ(hiredNpcExperienceBonusPercent(followers), 25);
+    CHECK_EQ(hiredNpcExperienceBonusPercent(std::vector<HiredNpcFollower>{followers[1], followers[1]}), 15);
     MawRules rules(RulesetOptions{}, MawMapLevels{}, installedItemData());
     CHECK_FALSE(rules.gameRules().skills.followerSkillBonusesStack());
     CHECK(standardGameRules().skills.followerSkillBonusesStack());
+}
+
+TEST_CASE("follower experience: one of each trade counts, a duplicate does not")
+{
+    // Scholar 5%, Teacher 10%, Instructor 15%, added up when they differ and counting once when they are the same.
+    const auto followers = [](std::initializer_list<uint32_t> professions)
+    {
+        std::vector<HiredNpcFollower> list(professions.size());
+        size_t index = 0;
+
+        for (uint32_t professionId : professions)
+        {
+            list[index++].professionId = professionId;
+        }
+
+        return list;
+    };
+
+    CHECK_EQ(hiredNpcExperienceBonusPercent(followers({4})), 5);
+    CHECK_EQ(hiredNpcExperienceBonusPercent(followers({13})), 10);
+    CHECK_EQ(hiredNpcExperienceBonusPercent(followers({14})), 15);
+    // One of each stacks.
+    CHECK_EQ(hiredNpcExperienceBonusPercent(followers({4, 13, 14})), 30);
+    // Two Instructors are still 15.
+    CHECK_EQ(hiredNpcExperienceBonusPercent(followers({14, 14})), 15);
+    CHECK_EQ(hiredNpcExperienceBonusPercent(followers({4, 4, 13})), 15);
+    // A follower of another trade adds nothing.
+    CHECK_EQ(hiredNpcExperienceBonusPercent(followers({1, 2, 3})), 0);
+    CHECK_EQ(hiredNpcExperienceBonusPercent({}), 0);
 }
 
 TEST_CASE("MAW skill limits and Learning: base 500, capped skills at twice the cap, Learning grants experience (A5.5, A5.10)")

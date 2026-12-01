@@ -574,7 +574,11 @@ TEST_CASE("MMerge follower bonuses expose skill, gold, food, and item-service ef
     state.hiredNpcFollowers.push_back({1003, 32, 300});
     state.hiredNpcFollowers.push_back({1004, 4, 100});
 
-    CHECK_EQ(hiredNpcSkillBonus(state.hiredNpcFollowers, "Learning"), 20);
+    // The scholars no longer give a Learning skill bonus (Ascension, the slot they used to boost, grants no experience);
+    // they raise kill experience instead. Two of these followers are not scholars, so no skill bonus is left.
+    CHECK_EQ(hiredNpcSkillBonus(state.hiredNpcFollowers, "Learning"), 0);
+    // Instructor (+15) and Scholar (+5) in that list: one of each counts.
+    CHECK_EQ(hiredNpcExperienceBonusPercent(state.hiredNpcFollowers), 20);
     CHECK_EQ(hiredNpcRestFoodReduction(state), 2);
     // The Banker raises 1000 to 1200; costs of 800 take 8% of that.
     const FoundGold foundGold = resolveFoundGold(1000, &state, nullptr);

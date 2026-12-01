@@ -146,22 +146,67 @@ std::string npcPortraitTextureName(uint32_t pictureId)
     return buffer;
 }
 
+std::optional<size_t> followerLabelSlotIndex(const std::string &normalizedLayoutId)
+{
+    // OutdoorFollowerLabel_1..3 (the hired column) and OutdoorBenchLabel_1..3 (the bench), 0-5 like the portraits.
+    constexpr std::string_view followerPrefix = "outdoorfollowerlabel_";
+    constexpr std::string_view benchPrefix = "outdoorbenchlabel_";
+
+    if (normalizedLayoutId.rfind(followerPrefix, 0) == 0 && normalizedLayoutId.size() == followerPrefix.size() + 1)
+    {
+        const char slot = normalizedLayoutId[followerPrefix.size()];
+
+        if (slot >= '1' && slot <= '3')
+        {
+            return static_cast<size_t>(slot - '1');
+        }
+
+        return std::nullopt;
+    }
+
+    if (normalizedLayoutId.rfind(benchPrefix, 0) == 0 && normalizedLayoutId.size() == benchPrefix.size() + 1)
+    {
+        const char slot = normalizedLayoutId[benchPrefix.size()];
+
+        if (slot >= '1' && slot <= '3')
+        {
+            return 3 + static_cast<size_t>(slot - '1');
+        }
+    }
+
+    return std::nullopt;
+}
+
 std::optional<size_t> followerPortraitSlotIndex(const std::string &normalizedLayoutId)
 {
-    constexpr std::string_view prefix = "outdoorfollowerportrait_";
+    // OutdoorFollowerPortrait_1..3 are the left column (the hired followers); OutdoorBenchPortrait_1..3 are the right
+    // column (the parked bench). Both are regions of the same scrolling list, so the slot index runs 0-5.
+    constexpr std::string_view followerPrefix = "outdoorfollowerportrait_";
+    constexpr std::string_view benchPrefix = "outdoorbenchportrait_";
 
-    if (normalizedLayoutId.rfind(prefix, 0) != 0 || normalizedLayoutId.size() != prefix.size() + 1)
+    if (normalizedLayoutId.rfind(followerPrefix, 0) == 0 && normalizedLayoutId.size() == followerPrefix.size() + 1)
     {
+        const char slot = normalizedLayoutId[followerPrefix.size()];
+
+        if (slot >= '1' && slot <= '3')
+        {
+            return static_cast<size_t>(slot - '1');
+        }
+
         return std::nullopt;
     }
 
-    const char slot = normalizedLayoutId[prefix.size()];
-    if (slot < '1' || slot > '3')
+    if (normalizedLayoutId.rfind(benchPrefix, 0) == 0 && normalizedLayoutId.size() == benchPrefix.size() + 1)
     {
-        return std::nullopt;
+        const char slot = normalizedLayoutId[benchPrefix.size()];
+
+        if (slot >= '1' && slot <= '3')
+        {
+            return 3 + static_cast<size_t>(slot - '1');
+        }
     }
 
-    return static_cast<size_t>(slot - '1');
+    return std::nullopt;
 }
 
 bool isOverlayHudState(GameplayHudScreenState hudScreenState)
@@ -871,7 +916,11 @@ void GameplayUiRenderer::renderGameplayHudArt(GameplayScreenRuntime &context, in
     {
         followerViews = buildHiredNpcFollowerViews(*context.worldRuntime()->eventRuntimeState(), &party,
             *context.npcDialogTable(), *context.mergedNpcProfessionTable());
-        const size_t maximumOffset = followerViews.size() > 3 ? followerViews.size() - 3 : 0;
+        // The panel shows six at once: three hired slots and three bench slots.
+        constexpr size_t FollowerPanelPageSlots = 6;
+        const size_t maximumOffset = followerViews.size() > FollowerPanelPageSlots
+            ? followerViews.size() - FollowerPanelPageSlots
+            : 0;
         context.interactionState().followerPanelScrollOffset =
             std::min(context.interactionState().followerPanelScrollOffset, maximumOffset);
     }
@@ -1327,6 +1376,23 @@ void GameplayUiRenderer::renderGameplayHudArt(GameplayScreenRuntime &context, in
             continue;
         }
 
+        const std::optional<size_t> followerLabelSlot = followerLabelSlotIndex(normalizedRoleId);
+        if (followerLabelSlot)
+        {
+            // What the follower is, under its portrait: the profession name, or "--" when the record names none, so a
+            // slot is never blank without saying why.
+            const size_t followerIndex = context.interactionState().followerPanelScrollOffset + *followerLabelSlot;
+
+            if (followerIndex < followerViews.size())
+            {
+                const std::string &profession = followerViews[followerIndex].profession;
+                flushQueuedHudQuads();
+                label(layoutId, profession.empty() ? "--" : Engine::localize(profession));
+            }
+
+            continue;
+        }
+
         const std::optional<size_t> followerSlotIndex = followerPortraitSlotIndex(normalizedRoleId);
         if (followerSlotIndex)
         {
@@ -1344,6 +1410,9 @@ void GameplayUiRenderer::renderGameplayHudArt(GameplayScreenRuntime &context, in
 
                 if (texture && resolved)
                 {
+                    // A parked follower's portrait is dimmed, so the bench reads as "not with you".
+                    const uint32_t portraitTint = followerViews[followerIndex].parked ? 0xff909090u : 0xffffffffu;
+
                     if (texture->width == EventNpcPortraitNativeWidth
                         && texture->height == EventNpcPortraitNativeHeight)
                     {
@@ -1360,6 +1429,7 @@ void GameplayUiRenderer::renderGameplayHudArt(GameplayScreenRuntime &context, in
                                 / static_cast<float>(EventNpcPortraitNativeWidth),
                             (static_cast<float>(EventNpcPortraitNativeHeight) - EventNpcPortraitUvCropY)
                                 / static_cast<float>(EventNpcPortraitNativeHeight));
+                        queuedHudQuads.back().tintAbgr = portraitTint;
                     }
                     else
                     {
@@ -1370,6 +1440,7 @@ void GameplayUiRenderer::renderGameplayHudArt(GameplayScreenRuntime &context, in
                             resolved->y,
                             resolved->width,
                             resolved->height);
+                        queuedHudQuads.back().tintAbgr = portraitTint;
                     }
                 }
             }

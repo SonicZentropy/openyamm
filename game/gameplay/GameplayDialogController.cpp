@@ -61,8 +61,9 @@ constexpr uint32_t ArcomageRulesTextId = 136;
 constexpr uint32_t AutoNoteVariableTag = 0x00E1u;
 constexpr uint32_t HeroismEffectSoundId = 14060;
 constexpr int OutdoorMapTravelFoodCost = 5;
-constexpr size_t MaxNpcFollowerCount = 4;
-constexpr uint32_t MaxNpcFollowerFeePercent = 100;
+// The fork's own follower policy: a party may hire up to MaxHiredNpcFollowerCount followers and no fee ceiling applies.
+// Upstream refused the hire when the weekly fees summed past MaxNpcFollowerFeePercent, which for three expensive
+// followers looked exactly like a cap of three. Gold is the budget; the count is the only limit.
 constexpr uint32_t NpcBegTopicId = 1766;
 constexpr uint32_t NpcThreatTopicId = 1767;
 constexpr uint32_t NpcBribeTopicId = 1768;
@@ -1866,7 +1867,10 @@ NpcProfessionActionExecution executeNpcFollowerProfessionAction(
 
     if (!applied)
     {
-        context.eventRuntimeState.messages.push_back(Engine::tr("That topic does not have an event yet."));
+        // Either this trade does not do that at all, or the NPC's record lost the trade it was hired for. Saying so
+        // matters: the old "no event yet" hid a follower whose identity had been recycled into a placeholder.
+        context.eventRuntimeState.messages.push_back(npc ? Engine::tr("I can't do that for you.")
+                                                         : Engine::tr("I don't know who I am any more."));
         return execution;
     }
 
@@ -2038,6 +2042,8 @@ bool continentAllowsNpcFollowers(
     return pContinentSetting == nullptr || pContinentSetting->npcFollowers;
 }
 
+// The weekly fees of the hired followers, summed as hundredths of a percent: the display figure the follower panel
+// shows. It is no longer a hiring limit (the fork's policy is the count alone), so nothing refuses a hire on it.
 uint32_t hiredNpcFollowerFeePercent(const EventRuntimeState &eventRuntimeState)
 {
     uint32_t total = 0;
@@ -2412,6 +2418,67 @@ GameplayDialogController::Result executeMm9HirelingRudeRow(
         Engine::tr("{name} heals the party.", {{"name", Engine::localize(pHireling->name)}}));
     return result;
 }
+}
+
+bool rehireParkedFollower(
+    EventRuntimeState &eventRuntimeState,
+    Party &party,
+    uint32_t npcId,
+    std::string &refusal)
+{
+    // The bench is the party's, so this works on any map: neither the tavern nor the map's scene state plays a part.
+    // Find it without taking it, so every refusal leaves the bench exactly as it was.
+    const std::span<const HiredNpcFollower> bench = party.parkedNpcFollowers();
+    const auto parkedIt = std::find_if(
+        bench.begin(),
+        bench.end(),
+        [npcId](const HiredNpcFollower &entry) { return entry.npcId == npcId; });
+
+    if (parkedIt == bench.end())
+    {
+        refusal = Engine::tr("That follower is not on the bench.");
+        return false;
+    }
+
+    if (eventRuntimeState.hiredNpcFollowers.size() >= MaxHiredNpcFollowerCount)
+    {
+        refusal = Engine::tr("You already have enough followers.");
+        return false;
+    }
+
+    HiredNpcFollower parked = {};
+
+    if (!party.unbenchNpcFollower(npcId, parked))
+    {
+        refusal = Engine::tr("That follower is not on the bench.");
+        return false;
+    }
+
+    // Retrieving a follower from the bench is free: it was already paid for when it was first hired, and parking it cost
+    // nothing. Only hiring a stranger charges.
+    party.addHiredNpcFollower(parked);
+    eventRuntimeState.hiredNpcFollowers.push_back(parked);
+    eventRuntimeState.unavailableNpcIds.insert(parked.npcId);
+    party.campaign().setNpcUnavailable(parked.npcId, true);
+
+    // The bench record is the follower's own trade, and it wins over whatever the map's roster now makes of that id: a
+    // re-rolled random NPC would otherwise come back as a nameless placeholder that cannot do its job.
+    if (parked.professionId != 0)
+    {
+        eventRuntimeState.npcProfessionOverrides[parked.npcId] = parked.professionId;
+    }
+
+    if (!parked.name.empty())
+    {
+        eventRuntimeState.npcNameOverrides[parked.npcId] = parked.name;
+    }
+
+    if (parked.pictureId != 0)
+    {
+        eventRuntimeState.npcPictureOverrides[parked.npcId] = parked.pictureId;
+    }
+
+    return true;
 }
 
 GameplayDialogController::Result GameplayDialogController::executeActiveDialogAction(Context &context) const
@@ -4499,8 +4566,7 @@ GameplayDialogController::Result GameplayDialogController::executeActiveDialogAc
             context.eventRuntimeState.messages.push_back(
                 Engine::tr("{name} is already following you.", {{"name", Engine::localize(pNpc->name)}}));
         }
-        else if (context.eventRuntimeState.hiredNpcFollowers.size() >= MaxNpcFollowerCount
-            || hiredNpcFollowerFeePercent(context.eventRuntimeState) >= MaxNpcFollowerFeePercent)
+        else if (context.eventRuntimeState.hiredNpcFollowers.size() >= MaxHiredNpcFollowerCount)
         {
             context.eventRuntimeState.messages.push_back(npcTextOrFallback(
                 context.pNpcDialogTable,
@@ -4536,17 +4602,9 @@ GameplayDialogController::Result GameplayDialogController::executeActiveDialogAc
             context.pParty->addHiredNpcFollower(follower);
             context.pParty->campaign().setNpcUnavailable(offer.npcId, true);
             context.pParty->campaign().clearNpcHouseOverride(offer.npcId);
-            // A rehired follower was parked at a tavern: the park is spent with the hire, so a later park starts
-            // clean.
-            context.eventRuntimeState.parkedFollowers.erase(
-                std::remove_if(
-                    context.eventRuntimeState.parkedFollowers.begin(),
-                    context.eventRuntimeState.parkedFollowers.end(),
-                    [npcId = offer.npcId](const EventRuntimeState::ParkedFollower &parked)
-                    {
-                        return parked.npcId == npcId;
-                    }),
-                context.eventRuntimeState.parkedFollowers.end());
+            // A follower hired through its own dialogue might also be on the bench (it was parked and is being taken
+            // back by talking to it): the bench entry is spent with the hire.
+            context.pParty->removeParkedNpcFollower(offer.npcId);
             if (offer.sourceActorIndex)
             {
                 hideMapActorByIndex(context.eventRuntimeState, *offer.sourceActorIndex);
@@ -4669,43 +4727,31 @@ GameplayDialogController::Result GameplayDialogController::executeActiveDialogAc
             return result;
         }
 
-        const std::optional<uint32_t> tavernHouseId =
-            context.pCurrentMap != nullptr && context.pHouseTable != nullptr
-                ? findMercenaryRecruitmentHouseId(*context.pCurrentMap, *context.pHouseTable)
-                : std::nullopt;
-
-        if (!tavernHouseId.has_value())
+        // The bench lives on the party, not on this map: the same parked followers are offered everywhere, which is
+        // what makes the rehire global.
+        if (context.pParty != nullptr && !context.pParty->parkHiredNpcFollower(npcId))
         {
             context.eventRuntimeState.messages.push_back(
-                Engine::tr("There is no tavern here for {name} to wait in.", {{"name", npcName}}));
-            // The follower stays hired: they wait where the party is.
+                Engine::tr("{name} is not one of your followers.", {{"name", npcName}}));
             return result;
         }
-
-        EventRuntimeState::ParkedFollower parkedFollower = {};
-        parkedFollower.npcId = npcId;
-        parkedFollower.professionId = pFollower->professionId;
-        parkedFollower.weeklyCost = pFollower->weeklyCost;
-        parkedFollower.abilityUsedDay = pFollower->abilityUsedDay;
-        parkedFollower.name = pFollower->name;
-        parkedFollower.pictureId = pFollower->pictureId;
-        parkedFollower.houseId = *tavernHouseId;
-        context.eventRuntimeState.parkedFollowers.push_back(parkedFollower);
 
         followers.erase(followerIt);
         context.eventRuntimeState.unavailableNpcIds.erase(npcId);
 
+        // Parked, not gone, and the NPC identity must survive it: a random map NPC is re-rolled on every map load for
+        // any id that is not marked unavailable, so marking a parked follower unavailable (or leaving it unprotected)
+        // let the roster recycle its id into a "Random MapNPC" placeholder — losing the name, the portrait, the
+        // profession and so the follower's whole trade. The bench record holds what the follower needs, so parking
+        // leaves campaign NPC state untouched and the id keeps the protection its hire gave it.
         if (context.pParty != nullptr)
         {
-            context.pParty->removeHiredNpcFollower(npcId);
-            context.pParty->campaign().setNpcUnavailable(npcId, false);
-            context.pParty->campaign().setNpcHouseOverride(npcId, *tavernHouseId);
+            context.pParty->campaign().clearNpcHouseOverride(npcId);
         }
 
-        context.eventRuntimeState.npcHouseOverrides[npcId] = *tavernHouseId;
-
         context.eventRuntimeState.messages.push_back(
-            Engine::tr("{name} will wait in the tavern.", {{"name", npcName}}));
+            Engine::tr("{name} waits on your bench, ready to be hired again from the follower panel.",
+                {{"name", npcName}}));
 
         result.shouldCloseActiveDialog = true;
         return result;

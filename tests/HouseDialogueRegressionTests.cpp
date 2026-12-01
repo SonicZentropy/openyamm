@@ -1795,6 +1795,7 @@ TEST_CASE("hired follower views use runtime NPC overrides")
     const std::vector<OpenYAMM::Game::HiredNpcFollowerView> views =
         OpenYAMM::Game::buildHiredNpcFollowerViews(
             runtimeState,
+            {},
             gameData.npcDialogTable,
             gameData.mergedNpcProfessionTable);
 
@@ -9515,4 +9516,139 @@ TEST_CASE("an actor with an NPC id is named as its NPC's talk title names it, af
     CHECK_EQ(OpenYAMM::Game::resolveMapDeltaActorName(monsters, actor, names), "Peasant");
     actor.npcId = 4046;
     CHECK_EQ(OpenYAMM::Game::resolveMapDeltaActorName(monsters, actor, {}), "Peasant");
+}
+
+TEST_CASE("a bench rehire is free, restores the follower's trade, and spends the bench entry")
+{
+    // The bench is the party's, so the rehire works on any map. Retrieving a follower costs nothing: it was paid for
+    // when it was first hired and parking it cost nothing either. The bench record carries the trade, which is what
+    // brings a follower back able to do its job after a random map NPC's identity has been recycled.
+    OpenYAMM::Game::Party party;
+    OpenYAMM::Game::PartySeed seed;
+    seed.members.resize(1);
+    seed.gold = 10000;
+    party.seed(seed);
+
+    OpenYAMM::Game::HiredNpcFollower parked = {};
+    parked.npcId = 501;
+    parked.professionId = 39;
+    parked.weeklyCost = 2000;
+    parked.name = "Aria";
+    parked.pictureId = 42;
+    party.addHiredNpcFollower(parked);
+    CHECK(party.parkHiredNpcFollower(501));
+    CHECK(party.parkedNpcFollowers().size() == 1u);  // nothing left travelling, one on the bench
+    REQUIRE_EQ(party.parkedNpcFollowers().size(), 1u);
+    CHECK_EQ(party.parkedNpcFollowers()[0].professionId, 39u);
+
+    OpenYAMM::Game::EventRuntimeState state = {};
+    std::string refusal;
+    CHECK(OpenYAMM::Game::rehireParkedFollower(state, party, 501, refusal));
+
+    // Free: the gold is untouched.
+    CHECK_EQ(party.gold(), 10000);
+    // Back on the travelling list, off the bench.
+    CHECK(party.parkedNpcFollowers().empty());
+    REQUIRE_EQ(state.hiredNpcFollowers.size(), 1u);
+    CHECK_EQ(state.hiredNpcFollowers[0].npcId, 501u);
+    CHECK_EQ(state.hiredNpcFollowers[0].professionId, 39u);
+    CHECK(party.parkedNpcFollowers().empty());  // back travelling
+
+    // The trade is written back over whatever the map's roster now makes of that id, so the follower can still work.
+    REQUIRE(state.npcProfessionOverrides.contains(501u));
+    CHECK_EQ(state.npcProfessionOverrides.at(501u), 39u);
+    CHECK(state.unavailableNpcIds.contains(501u));
+
+    // A second attempt finds nothing on the bench.
+    CHECK_FALSE(OpenYAMM::Game::rehireParkedFollower(state, party, 501, refusal));
+    CHECK_EQ(refusal, OpenYAMM::Engine::tr("That follower is not on the bench."));
+}
+
+TEST_CASE("the bench refuses a rehire at the follower cap and leaves the bench untouched")
+{
+    // Four hired is the cap; three expensive ones are not (the fork dropped the fee ceiling, which used to read as a
+    // cap of three).
+    OpenYAMM::Game::Party party;
+    OpenYAMM::Game::PartySeed seed;
+    seed.members.resize(1);
+    seed.gold = 1000000;
+    party.seed(seed);
+
+    OpenYAMM::Game::EventRuntimeState state = {};
+
+    for (uint32_t index = 0; index < OpenYAMM::Game::MaxHiredNpcFollowerCount; ++index)
+    {
+        OpenYAMM::Game::HiredNpcFollower hired = {};
+        hired.npcId = 600 + index;
+        hired.weeklyCost = 5000;
+        state.hiredNpcFollowers.push_back(hired);
+    }
+
+    OpenYAMM::Game::HiredNpcFollower parked = {};
+    parked.npcId = 700;
+    parked.weeklyCost = 5000;
+    party.addHiredNpcFollower(parked);
+    REQUIRE(party.parkHiredNpcFollower(700));
+
+    std::string refusal;
+    CHECK_FALSE(OpenYAMM::Game::rehireParkedFollower(state, party, 700, refusal));
+    CHECK_EQ(refusal, OpenYAMM::Engine::tr("You already have enough followers."));
+    // The refusal changed nothing: still parked, still rich, and no trade override written.
+    CHECK_EQ(party.parkedNpcFollowers().size(), 1u);
+    CHECK_EQ(party.gold(), 1000000);
+    CHECK_FALSE(state.npcProfessionOverrides.contains(700u));
+}
+
+TEST_CASE("parking a follower leaves the map NPC's state alone")
+{
+    // Parking marks nothing unavailable and writes no house override: a random map NPC is re-rolled on every load for
+    // any id that is NOT unavailable, so touching that set recycled a parked follower's identity into a placeholder,
+    // losing its trade along with its name.
+    OpenYAMM::Game::Party party;
+    OpenYAMM::Game::PartySeed seed;
+    seed.members.resize(1);
+    party.seed(seed);
+
+    OpenYAMM::Game::HiredNpcFollower hired = {};
+    hired.npcId = 902;
+    hired.professionId = 39;
+    hired.name = "Aria";
+    party.addHiredNpcFollower(hired);
+    REQUIRE(party.parkHiredNpcFollower(902));
+
+    // The bench keeps the trade and the fee, which is all the rehire needs.
+    REQUIRE_EQ(party.parkedNpcFollowers().size(), 1u);
+    CHECK_EQ(party.parkedNpcFollowers()[0].professionId, 39u);
+    CHECK_EQ(party.parkedNpcFollowers()[0].name, std::string("Aria"));
+    // Nothing is left travelling.
+    CHECK(party.parkedNpcFollowers().size() == 1u);  // nothing left travelling, one on the bench
+}
+
+TEST_CASE("the follower panel lists the whole bench after the hired followers")
+{
+    OpenYAMM::Game::EventRuntimeState state = {};
+    OpenYAMM::Game::HiredNpcFollower hired = {};
+    hired.npcId = 801;
+    state.hiredNpcFollowers.push_back(hired);
+
+    OpenYAMM::Game::HiredNpcFollower parked = {};
+    parked.npcId = 802;
+    parked.name = "Sable";
+    parked.pictureId = 77;
+    parked.professionId = 14;
+
+    OpenYAMM::Game::NpcDialogTable npcTable;
+    OpenYAMM::Game::MergedNpcProfessionTable professionTable;
+    const std::vector<OpenYAMM::Game::HiredNpcFollowerView> views =
+        OpenYAMM::Game::buildHiredNpcFollowerViews(state, {parked}, npcTable, professionTable);
+
+    REQUIRE_EQ(views.size(), 2u);
+    CHECK_EQ(views[0].npcId, 801u);
+    CHECK_FALSE(views[0].parked);
+    CHECK_EQ(views[1].npcId, 802u);
+    CHECK(views[1].parked);
+    CHECK_EQ(views[1].name, std::string("Sable"));
+    CHECK_EQ(views[1].portraitPictureId, 77u);
+    // The label the panel draws under a portrait comes from this.
+    CHECK_EQ(views[1].professionId, 14u);
 }

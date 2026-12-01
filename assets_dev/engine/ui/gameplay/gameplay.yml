@@ -2065,13 +2065,14 @@ elements:
   anchor: top_right
   offset_x: 0
   offset_y: 176
-  width: 91
+  width: 174
   height: 292
   z_index: 210
   scale:
     min: 1.0
     max: 8.0
-  notes: Live three-slot follower panel with shared Carved Obsidian frame; visibility follows the head toggle.
+  notes: Follower panel, two columns of three slots (hired followers left, parked bench right). Visibility follows
+    the head toggle.
   children:
   - id: OutdoorFollowerSlot_1
     anchor: top_left
@@ -2090,7 +2091,23 @@ elements:
     offset_x: 14
     offset_y: 24
     width: 63
-    height: 73
+    height: 58
+  - id: OutdoorFollowerLabel_1
+    anchor: top_left
+    offset_x: 14
+    offset_y: 86
+    width: 63
+    height: 11
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: center
+      align_y: middle
+      scale: 0.55
+      pad_x: 0.0
     notes: Dynamic follower portrait 1 draw region.
   - id: OutdoorFollowerSlot_2
     anchor: top_left
@@ -2109,7 +2126,23 @@ elements:
     offset_x: 14
     offset_y: 109
     width: 63
-    height: 73
+    height: 58
+  - id: OutdoorFollowerLabel_2
+    anchor: top_left
+    offset_x: 14
+    offset_y: 171
+    width: 63
+    height: 11
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: center
+      align_y: middle
+      scale: 0.55
+      pad_x: 0.0
     notes: Dynamic follower portrait 2 draw region.
   - id: OutdoorFollowerSlot_3
     anchor: top_left
@@ -2128,13 +2161,134 @@ elements:
     offset_x: 14
     offset_y: 194
     width: 63
-    height: 73
+    height: 58
+  - id: OutdoorFollowerLabel_3
+    anchor: top_left
+    offset_x: 14
+    offset_y: 256
+    width: 63
+    height: 11
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: center
+      align_y: middle
+      scale: 0.55
+      pad_x: 0.0
     notes: Dynamic follower portrait 3 draw region.
+  - id: OutdoorBenchSlot_1
+    anchor: top_left
+    offset_x: 89
+    offset_y: 20
+    width: 71
+    height: 81
+    interactive: true
+    asset:
+      default: obsidian_follower_slot_normal
+      hover: obsidian_follower_slot_hover
+      pressed: obsidian_follower_slot_pressed
+    notes: A parked follower's slot on the bench; right column, mirrors the hired slot beside it.
+  - id: OutdoorBenchPortrait_1
+    anchor: top_left
+    offset_x: 93
+    offset_y: 24
+    width: 63
+    height: 58
+  - id: OutdoorBenchLabel_1
+    anchor: top_left
+    offset_x: 93
+    offset_y: 86
+    width: 63
+    height: 11
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: center
+      align_y: middle
+      scale: 0.55
+      pad_x: 0.0
+    notes: Dynamic bench portrait 1 draw region.
+  - id: OutdoorBenchSlot_2
+    anchor: top_left
+    offset_x: 89
+    offset_y: 105
+    width: 71
+    height: 81
+    interactive: true
+    asset:
+      default: obsidian_follower_slot_normal
+      hover: obsidian_follower_slot_hover
+      pressed: obsidian_follower_slot_pressed
+    notes: A parked follower's slot on the bench; right column, mirrors the hired slot beside it.
+  - id: OutdoorBenchPortrait_2
+    anchor: top_left
+    offset_x: 93
+    offset_y: 109
+    width: 63
+    height: 58
+  - id: OutdoorBenchLabel_2
+    anchor: top_left
+    offset_x: 93
+    offset_y: 171
+    width: 63
+    height: 11
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: center
+      align_y: middle
+      scale: 0.55
+      pad_x: 0.0
+    notes: Dynamic bench portrait 2 draw region.
+  - id: OutdoorBenchSlot_3
+    anchor: top_left
+    offset_x: 89
+    offset_y: 190
+    width: 71
+    height: 81
+    interactive: true
+    asset:
+      default: obsidian_follower_slot_normal
+      hover: obsidian_follower_slot_hover
+      pressed: obsidian_follower_slot_pressed
+    notes: A parked follower's slot on the bench; right column, mirrors the hired slot beside it.
+  - id: OutdoorBenchPortrait_3
+    anchor: top_left
+    offset_x: 93
+    offset_y: 194
+    width: 63
+    height: 58
+  - id: OutdoorBenchLabel_3
+    anchor: top_left
+    offset_x: 93
+    offset_y: 256
+    width: 63
+    height: 11
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: center
+      align_y: middle
+      scale: 0.55
+      pad_x: 0.0
+    notes: Dynamic bench portrait 3 draw region.
   - id: OutdoorFollowerScrollUp
     anchor: top_left
     offset_x: 7
     offset_y: 5
-    width: 77
+    width: 160
     height: 12
     interactive: true
     asset:
@@ -2147,7 +2301,7 @@ elements:
     anchor: top_left
     offset_x: 7
     offset_y: 275
-    width: 77
+    width: 160
     height: 12
     interactive: true
     asset:

@@ -2417,6 +2417,54 @@ GameplayActionController::PartyAttackExecutionResult GameplayActionController::e
     return result;
 }
 
+namespace
+{
+// An upkeep press of a weapon enchant enchants the party's equipped weapons, the way a player doing it by hand on every
+// member would, and returns a resolution the caller's flow already understands. Members with no weapon equipped are
+// skipped, and so is any member the cast refuses (no proficiency, an item that cannot take it); the first refusal is
+// reported so the press is not silently wasted.
+GameplaySpellService::MemberSpellCastResolution enchantPartyWeaponsFromUpkeep(
+    GameplaySpellService &spellService,
+    GameplayScreenRuntime &runtime,
+    size_t casterIndex,
+    uint32_t spellId,
+    const std::string &spellName)
+{
+    GameplaySpellService::MemberSpellCastResolution resolution = {};
+    Party *pParty = runtime.party();
+
+    if (pParty == nullptr)
+    {
+        return resolution;
+    }
+
+    for (size_t memberIndex = 0; memberIndex < pParty->memberCount(); ++memberIndex)
+    {
+        if (pParty->equippedItemRuntime(memberIndex, EquipmentSlot::MainHand) == nullptr)
+        {
+            continue;
+        }
+
+        GameplaySpellService::TargetQueries targetQueries = {};
+        targetQueries.characterTargetIndex = memberIndex;
+        const GameplaySpellService::MemberSpellCastResolution cast =
+            spellService.castSpellFromMember(runtime, casterIndex, spellId, spellName, false, &targetQueries);
+
+        if (cast.castStarted)
+        {
+            resolution.castStarted = true;
+        }
+    }
+
+    if (!resolution.castStarted)
+    {
+        runtime.setStatusBarEvent(Engine::tr("Upkeep: no weapon could take {spell}", {{"spell", spellName}}));
+    }
+
+    return resolution;
+}
+}
+
 GameplayActionController::PartyUpkeepResult GameplayActionController::executePartyUpkeep(
     const PartyUpkeepConfig &config)
 {
@@ -2567,8 +2615,12 @@ GameplayActionController::PartyUpkeepResult GameplayActionController::executePar
                 continue;
             }
 
+            const bool enchantPartyWeapons = PartySpellSystem::isUpkeepWeaponEnchantSpell(spellId);
             std::optional<PartySpellSystem::UpkeepNeed> need = PartySpellSystem::upkeepNeed(
                 party, memberIndex, spellId, config.pSpellTable, order.renewBelowMinutes);
+
+            // A weapon enchant is cast on the party's equipped weapons by this upkeep, not on one item: it holds like a
+            // buff and the enchant reaches every member, so it takes the weapon-enchant path below.
             std::optional<PlayerId> needPlayer;
 
             // In a co-op session a heal, cure or raising is due for whoever near needs it most, another player's
@@ -2604,8 +2656,11 @@ GameplayActionController::PartyUpkeepResult GameplayActionController::executePar
             GameplaySpellService::TargetQueries targetQueries = {};
             targetQueries.characterTargetIndex = need->targetCharacterIndex;
             targetQueries.characterTargetPlayer = needPlayer;
-            const GameplaySpellService::MemberSpellCastResolution cast = config.pSpellService->castSpellFromMember(
-                *config.pRuntime, memberIndex, spellId, pSpellEntry->name, true, &targetQueries);
+            const GameplaySpellService::MemberSpellCastResolution cast = enchantPartyWeapons
+                ? enchantPartyWeaponsFromUpkeep(
+                    *config.pSpellService, *config.pRuntime, memberIndex, spellId, pSpellEntry->name)
+                : config.pSpellService->castSpellFromMember(
+                    *config.pRuntime, memberIndex, spellId, pSpellEntry->name, true, &targetQueries);
             result.attempted = true;
             result.castStarted = cast.castStarted;
             result.actingMemberIndex = memberIndex;

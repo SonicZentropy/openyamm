@@ -14,6 +14,7 @@
 #include "game/gameplay/NpcFollowerRuntime.h"
 #include "game/gameplay/GameplaySpeechRules.h"
 #include "game/gameplay/GameplayDialogContextBuilder.h"
+#include "game/gameplay/GameplayDialogController.h"
 #include "game/gameplay/GameplayDialogUiFlow.h"
 #include "game/gameplay/GameMechanics.h"
 #include "game/rules/SoloTalents.h"
@@ -2058,6 +2059,53 @@ void GameplayScreenRuntime::markHouseShopTransactionPerformed(uint32_t houseId)
 void GameplayScreenRuntime::openFollowerNpcDialogue(size_t followerSlotIndex)
 {
     openFollowerNpcDialogueByIndex(interactionState().followerPanelScrollOffset + followerSlotIndex);
+}
+
+void GameplayScreenRuntime::activateFollowerPanelSlot(size_t followerSlotIndex)
+{
+    const size_t followerIndex = interactionState().followerPanelScrollOffset + followerSlotIndex;
+    IGameplayWorldRuntime *pWorldRuntime = worldRuntime();
+    EventRuntimeState *pEventRuntimeState = pWorldRuntime != nullptr ? pWorldRuntime->eventRuntimeState() : nullptr;
+    const NpcDialogTable *pNpcDialogTable = npcDialogTable();
+    const MergedNpcProfessionTable *pNpcProfessionTable = mergedNpcProfessionTable();
+    Party *pParty = party();
+
+    if (pEventRuntimeState == nullptr || pNpcDialogTable == nullptr || pNpcProfessionTable == nullptr
+        || pParty == nullptr)
+    {
+        return;
+    }
+
+    const std::vector<HiredNpcFollowerView> followerViews = buildHiredNpcFollowerViews(
+        *pEventRuntimeState, pParty, *pNpcDialogTable, *pNpcProfessionTable);
+
+    if (followerIndex >= followerViews.size())
+    {
+        return;
+    }
+
+    if (!followerViews[followerIndex].parked)
+    {
+        openFollowerNpcDialogueByIndex(followerIndex);
+        return;
+    }
+
+    std::string refusal;
+    const std::string name = followerViews[followerIndex].name;
+
+    if (!rehireParkedFollower(*pEventRuntimeState, *pParty, followerViews[followerIndex].npcId, refusal))
+    {
+        setStatusBarEvent(refusal);
+        return;
+    }
+
+    if (pWorldRuntime != nullptr)
+    {
+        pWorldRuntime->applyEventRuntimeState();
+    }
+
+    setStatusBarEvent(Engine::tr("{name} rejoined the followers.", {{"name", name}}));
+    interactionState().followerPanelScrollOffset = 0;
 }
 
 void GameplayScreenRuntime::openFollowerNpcDialogueByIndex(size_t followerIndex)
@@ -4138,7 +4186,13 @@ void GameplayScreenRuntime::resetPortraitFxStates(size_t memberCount)
 void GameplayScreenRuntime::resetOverlayInteractionState(bool hasFollowers)
 {
     interactionState() = {};
-    interactionState().followerPanelOpen = hasFollowers && settingsSnapshot().followerPanel;
+
+    // A parked follower on the bench counts: the panel is how it is rehired, so it must be reachable with no followers
+    // hired at all. The bench is the party's, so this holds on every map.
+    const Party *pPartyForBench = partyReadOnly();
+    const bool hasBench = pPartyForBench != nullptr && !pPartyForBench->parkedNpcFollowers().empty();
+
+    interactionState().followerPanelOpen = (hasFollowers || hasBench) && settingsSnapshot().followerPanel;
 #ifdef OPENYAMM_WITH_ATLAS
     refreshInteractiveAtlasAvailability();
 #endif

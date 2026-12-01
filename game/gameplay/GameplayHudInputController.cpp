@@ -24,7 +24,9 @@ namespace OpenYAMM::Game
 namespace
 {
 constexpr uint64_t PartyPortraitDoubleClickWindowMs = 500;
+// The follower panel is two columns of three: the hired followers and the parked bench.
 constexpr size_t VisibleFollowerPanelSlots = 3;
+constexpr size_t FollowerPanelSlotCount = VisibleFollowerPanelSlots * 2;
 
 struct HudPointerState
 {
@@ -518,10 +520,15 @@ void GameplayHudInputController::handleGameplayHudButtonInput(
 
             if (followersShown && context.interactionState().followerPanelOpen)
             {
-                static constexpr std::array<const char *, VisibleFollowerPanelSlots> FollowerSlots = {{
+                // Two columns of three: the hired followers left, the parked bench right. Both are one scrolling
+                // list, so the bench slots continue the index (3-5).
+                static constexpr std::array<const char *, FollowerPanelSlotCount> FollowerSlots = {{
                     "OutdoorFollowerSlot_1",
                     "OutdoorFollowerSlot_2",
-                    "OutdoorFollowerSlot_3"
+                    "OutdoorFollowerSlot_3",
+                    "OutdoorBenchSlot_1",
+                    "OutdoorBenchSlot_2",
+                    "OutdoorBenchSlot_3"
                 }};
 
                 for (size_t slotIndex = 0; slotIndex < FollowerSlots.size(); ++slotIndex)
@@ -839,7 +846,8 @@ void GameplayHudInputController::handleGameplayHudButtonInput(
             case GameplayHudPointerTargetType::CombatLogPanel:
                 break;
             case GameplayHudPointerTargetType::FollowerPanelPortrait:
-                context.openFollowerNpcDialogue(target.index);
+                // A hired follower opens its dialogue; a bench slot rehires it.
+                context.activateFollowerPanelSlot(target.index);
                 break;
             case GameplayHudPointerTargetType::FollowerPanelScrollUpButton:
                 if (context.interactionState().followerPanelScrollOffset > 0)
@@ -851,7 +859,7 @@ void GameplayHudInputController::handleGameplayHudButtonInput(
             {
                 const size_t followerCount = hiredFollowerCount(context);
                 const size_t maxOffset =
-                    followerCount > VisibleFollowerPanelSlots ? followerCount - VisibleFollowerPanelSlots : 0;
+                    followerCount > FollowerPanelSlotCount ? followerCount - FollowerPanelSlotCount : 0;
                 context.interactionState().followerPanelScrollOffset =
                     std::min(context.interactionState().followerPanelScrollOffset + 1u, maxOffset);
                 break;
