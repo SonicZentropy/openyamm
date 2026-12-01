@@ -274,6 +274,8 @@ private:
     void restoreSavedOutdoorWorldStateForSelectedMap();
     void updateQuickSaveInput();
     void updateDoubleSpeedInput();
+    // The Toggle Party Rotation key: flips gameplay.party_rotation, writes settings.ini and tells the party.
+    void updatePartyRotationInput();
     // A co-op session's chat and pointing: the keys that open the line to type and point at the place looked at,
     // what the others said into the log, and the line being typed on the status bar.
     void updateCoopChat(int width, int height);

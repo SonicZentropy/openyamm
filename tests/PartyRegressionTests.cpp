@@ -2298,3 +2298,33 @@ TEST_CASE("journal ownership filters quest continents without changing quest con
     CHECK(buildCurrentQuestTexts(table, party, "Jadame").empty());
     CHECK_EQ(buildCurrentQuestTexts(table, party).size(), 3);
 }
+
+TEST_CASE("Party rotation: the toggle gates only the rotation that follows an action")
+{
+    // gameplay.party_rotation off keeps the member who acted selected, while the safety rotations that move off a
+    // member who cannot act keep working. Ariel is up; Brom is unconscious.
+    OpenYAMM::Game::Party party;
+    party.seed(createRegressionPartySeed());
+    CHECK(party.memberCount() == 4);
+    CHECK(party.switchAfterAction());  // rotation on by default: the selection moves
+    CHECK_EQ(party.activeMemberIndex(), 1);
+
+    party.setPartyRotation(false);
+    CHECK_FALSE(party.partyRotation());
+    CHECK_FALSE(party.switchAfterAction());  // off: the member who acted stays selected
+    CHECK_EQ(party.activeMemberIndex(), 1);
+    CHECK_FALSE(party.switchAfterAction());
+    CHECK_EQ(party.activeMemberIndex(), 1);
+
+    // The safety rotations bypass the preference: with Brom down, the game still moves on.
+    if (OpenYAMM::Game::Character *pBrom = party.member(1))
+    {
+        pBrom->health = 0;
+    }
+
+    CHECK(party.switchToNextReadyMember());
+    CHECK(party.activeMemberIndex() != 1);
+
+    party.setPartyRotation(true);
+    CHECK(party.partyRotation());
+}

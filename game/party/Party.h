@@ -1159,6 +1159,12 @@ public:
     bool applyRecoveryToMember(size_t memberIndex, float recoverySeconds);
     bool applyRecoveryToActiveMember(float recoverySeconds);
     bool switchToNextReadyMember();
+    // switchToNextReadyMember() unless the player turned rotation off (gameplay.party_rotation). Every rotation that
+    // follows a successful action goes through here; the safety rotations that move off a member who cannot act call
+    // switchToNextReadyMember() directly, so they keep working with rotation off.
+    bool switchAfterAction();
+    void setPartyRotation(bool enabled);
+    bool partyRotation() const;
     void applyPartyBuff(
         PartyBuffId buffId,
         float durationSeconds,
@@ -1405,6 +1411,9 @@ private:
     std::vector<HiredNpcFollower> m_hiredNpcFollowers;
     // World configuration like m_pRules: not saved, not reset.
     bool m_npcFollowersActive = true;
+    // Whether an action moves the selection to the next ready member (gameplay.party_rotation). A setting like
+    // m_formationTargetingActive: not saved, not reset; the toggle key flips it and GameSettings persists it.
+    bool m_partyRotation = true;
     bool m_soloRun = false;
     std::vector<Mm9PartyHireling> m_mm9Hirelings;
     // The hirelings while they wait behind (setMm9HirelingsAlong(false)); m_mm9Hirelings is then empty. World

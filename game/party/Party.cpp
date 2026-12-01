@@ -9063,6 +9063,21 @@ bool Party::applyRecoveryToActiveMember(float recoverySeconds)
     return applyRecoveryToMember(m_activeMemberIndex, recoverySeconds);
 }
 
+bool Party::switchAfterAction()
+{
+    return m_partyRotation ? switchToNextReadyMember() : false;
+}
+
+void Party::setPartyRotation(bool enabled)
+{
+    m_partyRotation = enabled;
+}
+
+bool Party::partyRotation() const
+{
+    return m_partyRotation;
+}
+
 bool Party::switchToNextReadyMember()
 {
     if (m_members.empty())

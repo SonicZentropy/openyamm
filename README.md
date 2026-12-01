@@ -208,6 +208,10 @@ Upstream will not take it, so it lives here.
   own them.
 - **Catch-up experience.** A member five or more levels behind the party's highest earns double its share until
   it closes the gap, so a character parked at the inn comes back usable.
+- **Party rotation is a toggle.** A key on the Keyboard screen's Gameplay page stops the selection moving to the next
+  member after an action, so you can keep working one character; the choice is kept in `settings.ini`. The game still
+  moves on when the active member cannot act, so turning it off cannot strand combat. **Fast Mode** and **Gather Loot**
+  are now bindable on that screen too, instead of only through `settings.ini`.
 - **Vanilla-style NPC rosters.** Random map NPCs re-roll on load as in the originals; tavern hires refresh once
   a week.
 

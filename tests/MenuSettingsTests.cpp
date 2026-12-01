@@ -627,3 +627,48 @@ TEST_CASE("auto-walk, the free cursor and a solo run's weapon cycling have their
         }
     }
 }
+
+TEST_CASE("no two visible key bindings share a cell on the Keyboard screen")
+{
+    // The Keyboard screen draws a page's rows from the table, so two actions given the same page, column and row would
+    // overwrite each other and the second would be unreachable. Hidden actions are not drawn, so they may repeat a row.
+    // Eight rows fit (the table starts at 149 and the footer is at 350, rows are 24 high).
+    struct Cell
+    {
+        KeyboardBindingPage page;
+        KeyboardBindingColumn column;
+        size_t row;
+    };
+    std::vector<std::pair<Cell, std::string>> cells;
+
+    for (const KeyboardBindingDefinition &definition : keyboardBindingDefinitions())
+    {
+        if (definition.page == KeyboardBindingPage::Hidden)
+        {
+            continue;
+        }
+
+        CAPTURE(definition.iniKey);
+        CHECK(definition.row < 8);
+
+        const Cell cell{definition.page, definition.column, definition.row};
+        for (const auto &[otherCell, otherKey] : cells)
+        {
+            if (otherCell.page == cell.page && otherCell.column == cell.column && otherCell.row == cell.row)
+            {
+                CAPTURE(otherKey);
+                FAIL("key bindings " << definition.iniKey << " and " << otherKey << " share one Keyboard row");
+            }
+        }
+
+        cells.emplace_back(cell, definition.iniKey);
+    }
+
+    // The actions this fork moved off the hidden list stay on a page a player can reach.
+    for (const KeyboardAction action : {KeyboardAction::DoubleSpeed, KeyboardAction::GatherLoot,
+             KeyboardAction::PartyRotate})
+    {
+        CAPTURE(keyboardBindingDefinition(action).iniKey);
+        CHECK(keyboardBindingDefinition(action).page != KeyboardBindingPage::Hidden);
+    }
+}

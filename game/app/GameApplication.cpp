@@ -11486,6 +11486,12 @@ void GameApplication::applyCurrentSettingsToActiveRuntime()
     // The formation setting applies at once (OY-538).
     m_gameSession.setFormations(formationsActive());
 
+    // Party rotation applies at once, from the settings screen as well as the toggle key.
+    if (Party *pParty = m_gameplayController.party())
+    {
+        pParty->setPartyRotation(m_settings.partyRotation);
+    }
+
     if (m_gameSession.partyState())
     {
         m_gameSession.partyState()->setMm9LootInOlderWorlds(m_settings.mm9LootInOlderWorlds);
@@ -12792,6 +12798,7 @@ void GameApplication::bindPartyDependencies(Party &party)
     // MM9's hirelings wait behind in a world without their table (every world but MM9).
     party.setMm9HirelingsAlong(!data.mm9HirelingTable().entries().empty());
     party.setNpcFollowersActive(m_activeWorldManifest.npcFollowers);
+    party.setPartyRotation(m_settings.partyRotation);
     party.setFormationTargetingActive(formationsActive());
     party.setFleetFootWorld(m_activeWorldManifest.fleetFoot);
     party.setStatistics(&m_gameSession.playthroughStatistics());
@@ -14092,6 +14099,38 @@ void GameApplication::updateQuickSaveInput()
     {
         m_pendingQuickLoad = true;
     }
+}
+
+void GameApplication::updatePartyRotationInput()
+{
+    if (m_gameSession.gameplayScreenRuntime().currentHudScreenState() != GameplayHudScreenState::Gameplay)
+    {
+        return;
+    }
+
+    const GameplayInputFrame &inputFrame = m_gameInputSystem.frame();
+
+    if (!inputFrame.action(KeyboardAction::PartyRotate).pressed)
+    {
+        return;
+    }
+
+    // The toggle flips the setting, which GameSettings writes to settings.ini: the choice outlives the session, the
+    // map and a save. It is a preference of the install, not of the party, so a co-op guest flips its own copy without
+    // disturbing anyone else's.
+    const bool enabled = !m_settings.partyRotation;
+    m_settings.partyRotation = enabled;
+    m_gameplayController.party()->setPartyRotation(enabled);
+
+    std::string error;
+
+    if (!saveSettings(m_settings, error))
+    {
+        std::cerr << "GameApplication: failed to write settings.ini: " << error << '\n';
+    }
+
+    m_gameSession.gameplayScreenRuntime().setStatusBarEvent(
+        enabled ? Engine::tr("Party rotation on.") : Engine::tr("Party rotation off."));
 }
 
 void GameApplication::updateDoubleSpeedInput()
@@ -17256,6 +17295,7 @@ void GameApplication::renderFrame(int width, int height, float mouseWheelDelta, 
     const uint64_t pendingStateBeginTickCount = collectFrameDiagnostics ? SDL_GetTicksNS() : 0;
     updateQuickSaveInput();
     updateDoubleSpeedInput();
+    updatePartyRotationInput();
     updateCoopChat(width, height);
     updateGameplayTraceSnapshotHotkeys();
 

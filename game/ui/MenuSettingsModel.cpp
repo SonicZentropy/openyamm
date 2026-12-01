@@ -70,6 +70,10 @@ std::string menuSettingValue(const GameSettings &settings, std::string_view id)
     {
         return settings.partyFrame ? "true" : "false";
     }
+    if (id == "party_rotation")
+    {
+        return settings.partyRotation ? "true" : "false";
+    }
     if (id == "quick_item_rings")
     {
         return settings.quickItemRings ? "true" : "false";
@@ -480,6 +484,15 @@ bool setMenuSettingValue(GameSettings &settings, std::string_view id, const std:
             return false;
         }
         settings.partyFrame = value == "true";
+        return true;
+    }
+    if (id == "party_rotation")
+    {
+        if (value != "true" && value != "false")
+        {
+            return false;
+        }
+        settings.partyRotation = value == "true";
         return true;
     }
     if (id == "quick_item_rings" || id == "item_buttons")

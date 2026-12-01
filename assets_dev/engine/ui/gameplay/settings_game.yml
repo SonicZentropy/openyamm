@@ -809,7 +809,7 @@ elements:
     - id: SettingsGameRulesetEnemyHomingLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 355.7133
+      offset_y: 362.4942
       width: 435.7333
       height: 14.0752
       z_index: 10
@@ -826,14 +826,14 @@ elements:
     - id: SettingsGameRulesetEnemyHomingDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 371.9218
+      offset_y: 378.7027
       width: 435.7333
       height: 11.5168
       z_index: 10
       visible: true
       interactive: false
       text:
-        value: Enemy missiles follow the party instead of flying straight.
+        value: Enemy missiles follow the party instead of flying straight, so this is the dodge setting.
         font: menu_lucida
         color: '#aeb5a5'
         align_x: left
@@ -843,7 +843,7 @@ elements:
     - id: SettingsGameRulesetEnemyHomingControl
       anchor: top_left
       offset_x: 453.3333
-      offset_y: 353.4969
+      offset_y: 360.2778
       width: 70.4
       height: 32.158
       z_index: 10
@@ -852,11 +852,10 @@ elements:
       asset:
         default: hud_x2/menus/omenu_toggle_off.png
         selected: hud_x2/menus/omenu_toggle_on.png
-
     - id: SettingsGameRulesetFriendlyFireLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 362.4942
+      offset_y: 401.4195
       width: 435.7333
       height: 14.0752
       z_index: 10
@@ -873,7 +872,7 @@ elements:
     - id: SettingsGameRulesetFriendlyFireDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 378.7027
+      offset_y: 417.628
       width: 435.7333
       height: 11.5168
       z_index: 10
@@ -890,7 +889,7 @@ elements:
     - id: SettingsGameRulesetFriendlyFireControl
       anchor: top_left
       offset_x: 453.3333
-      offset_y: 360.2778
+      offset_y: 399.2031
       width: 70.4
       height: 32.158
       z_index: 10
@@ -902,7 +901,7 @@ elements:
     - id: SettingsGameRulesetTrainerHintsLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 401.4195
+      offset_y: 440.3448
       width: 435.7333
       height: 14.0752
       z_index: 10
@@ -919,7 +918,7 @@ elements:
     - id: SettingsGameRulesetTrainerHintsDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 417.628
+      offset_y: 456.5533
       width: 435.7333
       height: 11.5168
       z_index: 10
@@ -936,7 +935,7 @@ elements:
     - id: SettingsGameRulesetTrainerHintsControl
       anchor: top_left
       offset_x: 453.3333
-      offset_y: 399.2031
+      offset_y: 438.1284
       width: 70.4
       height: 32.158
       z_index: 10
@@ -948,7 +947,7 @@ elements:
     - id: SettingsGameRulesetBowLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 440.3448
+      offset_y: 479.2701
       width: 435.7333
       height: 14.0752
       z_index: 10
@@ -965,7 +964,7 @@ elements:
     - id: SettingsGameRulesetBowDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 456.5533
+      offset_y: 495.4786
       width: 435.7333
       height: 11.5168
       z_index: 10
@@ -982,7 +981,7 @@ elements:
     - id: SettingsGameRulesetBowControl
       anchor: top_left
       offset_x: 453.3333
-      offset_y: 438.1284
+      offset_y: 477.0537
       width: 70.4
       height: 32.158
       z_index: 10
@@ -994,7 +993,7 @@ elements:
     - id: SettingsGameRulesetLootFilterLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 479.2701
+      offset_y: 518.1954
       width: 395.2
       height: 14.0752
       z_index: 10
@@ -1011,7 +1010,7 @@ elements:
     - id: SettingsGameRulesetLootFilterDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 495.4786
+      offset_y: 534.4039
       width: 395.2
       height: 11.5168
       z_index: 10
@@ -1028,7 +1027,7 @@ elements:
     - id: SettingsGameRulesetLootFilterControl
       anchor: top_left
       offset_x: 412.8
-      offset_y: 481.3994
+      offset_y: 520.3247
       width: 110.9333
       height: 23.4667
       z_index: 10
@@ -1047,7 +1046,7 @@ elements:
     - id: SettingsGameRulesetDisintegrateLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 518.1954
+      offset_y: 557.1207
       width: 435.7333
       height: 14.0752
       z_index: 10
@@ -1064,7 +1063,7 @@ elements:
     - id: SettingsGameRulesetDisintegrateDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 534.4039
+      offset_y: 573.3292
       width: 435.7333
       height: 11.5168
       z_index: 10
@@ -1081,7 +1080,7 @@ elements:
     - id: SettingsGameRulesetDisintegrateControl
       anchor: top_left
       offset_x: 453.3333
-      offset_y: 515.9791
+      offset_y: 554.9044
       width: 70.4
       height: 32.158
       z_index: 10

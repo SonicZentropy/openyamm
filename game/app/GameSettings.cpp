@@ -1408,6 +1408,16 @@ std::optional<GameSettings> parseGameSettingsDocument(const IniDocument &documen
         }
     }
 
+    if (const std::optional<std::string> value = getIniValue(document, "gameplay", "party_rotation"))
+    {
+        bool parsed = settings.partyRotation;
+
+        if (parseBoolValue(*value, parsed))
+        {
+            settings.partyRotation = parsed;
+        }
+    }
+
     if (const std::optional<std::string> value = getIniValue(document, "gameplay", "weapon_trails"))
     {
         bool parsed = settings.weaponTrails;
@@ -2848,6 +2858,7 @@ std::vector<SettingsEntry> serializeGameSettings(const GameSettings &settings)
     serializer.add("melee_hit_effects", boolValue(settings.meleeHitEffects));
     serializer.add("melee_hit_flash", boolValue(settings.meleeHitFlash));
     serializer.add("melee_camera_kick", boolValue(settings.meleeCameraKick));
+    serializer.add("party_rotation", boolValue(settings.partyRotation));
     serializer.add("weapon_trails", boolValue(settings.weaponTrails));
     serializer.add("fast_attack_repeat", boolValue(settings.fastAttackRepeat));
     serializer.add("formations_everywhere", boolValue(settings.formationsEverywhere));

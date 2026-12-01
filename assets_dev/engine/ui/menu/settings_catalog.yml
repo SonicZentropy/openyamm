@@ -247,6 +247,12 @@ settings:
   name: Portrait frame
   type: toggle
   desc: Draw the frame behind the party portraits during play. Other screens always keep it.
+- id: party_rotation
+  section: interface
+  group: Party
+  name: Rotate after an action
+  type: toggle
+  desc: Move the selection to the next ready member after an attack, spell or potion. Off keeps the member you chose selected; the Toggle Party Rotation key flips it during play, and the game still moves on when the active member cannot act.
 - id: item_buttons
   section: interface
   group: Party

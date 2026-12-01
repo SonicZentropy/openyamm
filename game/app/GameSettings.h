@@ -521,6 +521,9 @@ struct GameSettings
     bool meleeHitFlash = false;
     // Small camera turn along the blow on critical hits and kills.
     bool meleeCameraKick = false;
+    // Whether the selection moves to the next ready member after an action. Off (the Toggle Party Rotation key), the
+    // member who acted stays selected; the game still moves on when the active member cannot act.
+    bool partyRotation = true;
     // A solo run's first-person arms leave a faint trail behind a fast blade (devdocs/solo_action/README.md).
     bool weaponTrails = true;
     // A held Attack or Quick Cast key repeats after 0.14 s, as before 2026-11-07, instead of the original's key-repeat

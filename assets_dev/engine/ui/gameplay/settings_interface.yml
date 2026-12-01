@@ -509,7 +509,7 @@ elements:
     - id: SettingsInterfaceGroup5
       anchor: top_left
       offset_x: 0.0
-      offset_y: 841.2391
+      offset_y: 903.198
       width: 525.3333
       height: 18.1333
       z_index: 10
@@ -1165,10 +1165,58 @@ elements:
       asset:
         default: hud_x2/menus/omenu_toggle_off.png
         selected: hud_x2/menus/omenu_toggle_on.png
-    - id: SettingsInterfaceItemButtonsLabel
+    - id: SettingsInterfacePartyRotationLabel
       anchor: top_left
       offset_x: 1.6
       offset_y: 697.1629
+      width: 435.7333
+      height: 14.0752
+      z_index: 10
+      visible: true
+      interactive: false
+      text:
+        value: Rotate after an action
+        font: menu_arrus
+        color: '#eadfc6'
+        align_x: left
+        align_y: middle
+        scale: 0.74105
+        pad_x: 0.0
+    - id: SettingsInterfacePartyRotationDescription
+      anchor: top_left
+      offset_x: 1.6
+      offset_y: 713.3714
+      width: 435.7333
+      height: 34.5504
+      z_index: 10
+      visible: true
+      interactive: false
+      text:
+        value: Move the selection to the next ready member after an attack, spell or potion. Off keeps the member you
+          chose selected; the Toggle Party Rotation key flips it during play, and the game still moves on when the active
+          member cannot act.
+        font: menu_lucida
+        color: '#aeb5a5'
+        align_x: left
+        align_y: middle
+        scale: 0.60235
+        pad_x: 0.0
+    - id: SettingsInterfacePartyRotationControl
+      anchor: top_left
+      offset_x: 453.3333
+      offset_y: 706.4634
+      width: 70.4
+      height: 32.158
+      z_index: 10
+      visible: true
+      interactive: true
+      asset:
+        default: hud_x2/menus/omenu_toggle_off.png
+        selected: hud_x2/menus/omenu_toggle_on.png
+    - id: SettingsInterfaceItemButtonsLabel
+      anchor: top_left
+      offset_x: 1.6
+      offset_y: 759.1218
       width: 435.7333
       height: 14.0752
       z_index: 10
@@ -1185,7 +1233,7 @@ elements:
     - id: SettingsInterfaceItemButtonsDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 713.3714
+      offset_y: 775.3303
       width: 435.7333
       height: 23.0336
       z_index: 10
@@ -1202,7 +1250,7 @@ elements:
     - id: SettingsInterfaceItemButtonsControl
       anchor: top_left
       offset_x: 453.3333
-      offset_y: 700.705
+      offset_y: 762.6639
       width: 70.4
       height: 32.158
       z_index: 10
@@ -1214,7 +1262,7 @@ elements:
     - id: SettingsInterfaceQuickItemRingsLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 747.605
+      offset_y: 809.5639
       width: 435.7333
       height: 14.0752
       z_index: 10
@@ -1231,7 +1279,7 @@ elements:
     - id: SettingsInterfaceQuickItemRingsDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 763.8135
+      offset_y: 825.7724
       width: 435.7333
       height: 23.0336
       z_index: 10
@@ -1248,7 +1296,7 @@ elements:
     - id: SettingsInterfaceQuickItemRingsControl
       anchor: top_left
       offset_x: 453.3333
-      offset_y: 751.1471
+      offset_y: 813.106
       width: 70.4
       height: 32.158
       z_index: 10
@@ -1260,7 +1308,7 @@ elements:
     - id: SettingsInterfacePotionExpiryWarningsLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 798.0471
+      offset_y: 860.006
       width: 435.7333
       height: 14.0752
       z_index: 10
@@ -1277,7 +1325,7 @@ elements:
     - id: SettingsInterfacePotionExpiryWarningsDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 814.2556
+      offset_y: 876.2145
       width: 435.7333
       height: 11.5168
       z_index: 10
@@ -1294,7 +1342,7 @@ elements:
     - id: SettingsInterfacePotionExpiryWarningsControl
       anchor: top_left
       offset_x: 453.3333
-      offset_y: 795.8308
+      offset_y: 857.7897
       width: 70.4
       height: 32.158
       z_index: 10
@@ -1306,7 +1354,7 @@ elements:
     - id: SettingsInterfaceRarityGlowLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 866.8391
+      offset_y: 928.798
       width: 395.2
       height: 14.0752
       z_index: 10
@@ -1323,7 +1371,7 @@ elements:
     - id: SettingsInterfaceRarityGlowDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 883.0476
+      offset_y: 945.0065
       width: 395.2
       height: 11.5168
       z_index: 10
@@ -1340,7 +1388,7 @@ elements:
     - id: SettingsInterfaceRarityGlowControl
       anchor: top_left
       offset_x: 412.8
-      offset_y: 868.9684
+      offset_y: 930.9273
       width: 110.9333
       height: 23.4667
       z_index: 10
@@ -1359,7 +1407,7 @@ elements:
     - id: SettingsInterfaceCraftPreviewLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 905.7644
+      offset_y: 967.7233
       width: 395.2
       height: 14.0752
       z_index: 10
@@ -1376,7 +1424,7 @@ elements:
     - id: SettingsInterfaceCraftPreviewDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 921.9729
+      offset_y: 983.9318
       width: 395.2
       height: 23.0336
       z_index: 10
@@ -1394,7 +1442,7 @@ elements:
     - id: SettingsInterfaceCraftPreviewControl
       anchor: top_left
       offset_x: 412.8
-      offset_y: 913.6521
+      offset_y: 975.611
       width: 110.9333
       height: 23.4667
       z_index: 10
@@ -1413,7 +1461,7 @@ elements:
     - id: SettingsInterfaceLootSparkleLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 956.2065
+      offset_y: 1018.1654
       width: 435.7333
       height: 14.0752
       z_index: 10
@@ -1430,7 +1478,7 @@ elements:
     - id: SettingsInterfaceLootSparkleDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 972.415
+      offset_y: 1034.3739
       width: 435.7333
       height: 23.0336
       z_index: 10
@@ -1448,7 +1496,7 @@ elements:
     - id: SettingsInterfaceLootSparkleControl
       anchor: top_left
       offset_x: 453.3333
-      offset_y: 959.7486
+      offset_y: 1021.7075
       width: 70.4
       height: 32.158
       z_index: 10
@@ -1460,7 +1508,7 @@ elements:
     - id: SettingsInterfaceShopListViewLabel
       anchor: top_left
       offset_x: 1.6
-      offset_y: 1006.6486
+      offset_y: 1068.6075
       width: 435.7333
       height: 14.0752
       z_index: 10
@@ -1477,7 +1525,7 @@ elements:
     - id: SettingsInterfaceShopListViewDescription
       anchor: top_left
       offset_x: 1.6
-      offset_y: 1022.8571
+      offset_y: 1084.816
       width: 435.7333
       height: 23.0336
       z_index: 10
@@ -1495,7 +1543,7 @@ elements:
     - id: SettingsInterfaceShopListViewControl
       anchor: top_left
       offset_x: 453.3333
-      offset_y: 1010.1907
+      offset_y: 1072.1496
       width: 70.4
       height: 32.158
       z_index: 10

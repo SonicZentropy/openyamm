@@ -1156,7 +1156,7 @@ GameplayActionController::PartyAttackExecutionResult executeHirelingAttack(
         else
         {
             party.applyRecoveryToMember(combatantIndex, attack.recoverySeconds);
-            party.switchToNextReadyMember();
+            party.switchAfterAction();
         }
     }
     else if (!turnBased && action.kind == Mm9HirelingActionKind::None)
@@ -1708,7 +1708,7 @@ GameplayActionController::PartyAttackExecutionResult GameplayActionController::e
             && !cast.followupUiActive
             && !config.pRuntime->turnBasedCombatRuntime().active())
         {
-            party.switchToNextReadyMember();
+            party.switchAfterAction();
         }
 
         return result;
@@ -2311,7 +2311,7 @@ GameplayActionController::PartyAttackExecutionResult GameplayActionController::e
         {
             party.applyRecoveryToActiveMember(
                 std::max(0.0f, attack.recoverySeconds * config.talentRecoveryScale - config.recoverySpentSeconds));
-            party.switchToNextReadyMember();
+            party.switchAfterAction();
         }
     }
 
@@ -2537,7 +2537,7 @@ GameplayActionController::PartyUpkeepResult GameplayActionController::executePar
 
                 if (drunk && !turnBased)
                 {
-                    party.switchToNextReadyMember();
+                    party.switchAfterAction();
                 }
 
                 if (!restockText.empty())
@@ -2612,7 +2612,7 @@ GameplayActionController::PartyUpkeepResult GameplayActionController::executePar
 
             if (cast.castStarted && !cast.followupUiActive && !turnBased)
             {
-                party.switchToNextReadyMember();
+                party.switchAfterAction();
             }
 
             return result;

@@ -278,3 +278,31 @@ TEST_CASE("an unbound action loads back unbound, not as its default key")
     const GameSettings garbled = loadText("[profile]\nname=desktop\nversion=5\n[input]\nnext_weapon=NoSuchKey\n");
     CHECK_EQ(garbled.keyboard.binding(KeyboardAction::NextWeapon).kind, InputBindingKind::MouseWheelDown);
 }
+
+TEST_CASE("party rotation defaults on, survives the INI round trip, and rejects a bad value")
+{
+    // gameplay.party_rotation persists the Toggle Party Rotation key's choice, so the toggle outlives a restart.
+    CHECK(OpenYAMM::Game::GameSettings::createDefault().partyRotation);
+
+    const GameSettings off = loadText("[profile]\nname=desktop\nversion=5\n[gameplay]\nparty_rotation=false\n");
+    CHECK_FALSE(off.partyRotation);
+    CHECK(contains(savedNames(off), "gameplay.party_rotation"));
+
+    const GameSettings on = loadText("[profile]\nname=desktop\nversion=5\n[gameplay]\nparty_rotation=true\n");
+    CHECK(on.partyRotation);
+
+    // A value that is not a boolean leaves the default alone rather than turning rotation off.
+    const GameSettings bad = loadText("[profile]\nname=desktop\nversion=5\n[gameplay]\nparty_rotation=yes please\n");
+    CHECK(bad.partyRotation);
+
+    GameSettings settings = OpenYAMM::Game::GameSettings::createDefault();
+    settings.partyRotation = false;
+    const std::filesystem::path path = temporarySettingsPath("settings.ini");
+    std::string error;
+    REQUIRE(OpenYAMM::Game::saveGameSettings(path, settings, error));
+    std::optional<GameSettings> loaded = OpenYAMM::Game::loadGameSettings(path, error);
+    REQUIRE_MESSAGE(loaded, error);
+    CHECK_FALSE(loaded->partyRotation);
+    CHECK(OpenYAMM::Game::serializeGameSettings(*loaded) == OpenYAMM::Game::serializeGameSettings(settings));
+    std::filesystem::remove_all(path.parent_path());
+}

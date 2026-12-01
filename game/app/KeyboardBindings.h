@@ -154,6 +154,10 @@ enum class KeyboardAction : uint8_t
     // On the inventory page and a shop's or chest's party inventory: the loot pouch's tab in the bags' place, or the
     // bags again (a player's request on Discord, 2026-11-26). G by default: the gather key acts only in play.
     LootPouch,
+    // Toggles whether the selection moves to the next ready member after an action (unbound by default). Off, the
+    // member who acted stays selected; the game still moves on when the active member cannot act. Persisted as the
+    // gameplay.party_rotation setting.
+    PartyRotate,
     Count
 };
 

@@ -194,6 +194,35 @@ missile, so a guest replica steers with the host's enemy-homing rather than its 
 Steering itself was already host-owned - the homing a guest steers with arrives on the projectile from the host - so
 the gap was in who resolved the lock, and that is what this closes. No ruleset, settings or save change.
 
+### Party rotation is a toggle, and it persists
+
+Files: `game/party/Party.h/.cpp`, `game/app/GameSettings.h/.cpp`, `game/app/GameApplication.h/.cpp`,
+`game/app/KeyboardBindings.h/.cpp`, `game/ui/MenuSettingsModel.cpp`,
+`assets_dev/engine/ui/menu/settings_catalog.yml`, `tests/PartyRegressionTests.cpp`.
+
+An action used to move the selection to the next ready member unconditionally (eleven call sites). A player who
+wanted to keep working a chosen member had to re-click the portrait after every swing. There is now a
+`gameplay.party_rotation` setting, in `settings.ini` and on the settings screen, with a **Party Rotation** key on the
+Keyboard screen's Gameplay page so it can be flipped mid-fight.
+
+That key is one of three the fork moved out of the hidden binding table onto the Keyboard screen, where they can be
+picked with the mouse instead of hand-editing `settings.ini`: **Fast Mode** (Gameplay, left row 7), **Party Rotation**
+(Gameplay, right row 7) and **Gather Loot** (Gameplay 2, right row 7). The screen draws its rows from the binding
+table rather than from the layout YAML, and row 7 fits above the footer (the table starts at y=149, rows are 24 high,
+the footer rule is at y=350). `MenuSettingsTests` now pins the grid: no two visible bindings may share a page, column
+and row, and those three actions must stay off the hidden list.
+
+The setting is a preference, not a rule: `Party::switchAfterAction()` calls `switchToNextReadyMember()` only while
+rotation is on. The five rotations that follow a *successful action* - a hireling's attack, a battle-order cast
+started, melee recovery paid, an upkeep potion drunk, an upkeep spell cast - go through it. The four safety rotations
+that move off a member who cannot act still call `switchToNextReadyMember()` directly, so turning rotation off can
+never leave the party stuck on a dead or out-of-reach member.
+
+Persistence is the setting's, not the save's: no `SaveVersion` and no fork save tag. The toggle writes `settings.ini`
+and the settings screen writes it through the usual path; both reach the live party immediately
+(`applyCurrentSettingsToActiveRuntime`) and a fresh party at `applyWorldManifest`, so the choice survives a map change,
+a save/load and a restart.
+
 ### Divine Intervention ages the caster
 
 Files: `game/party/PartySpellSystem.cpp`, `tests/SpellRegressionTests.cpp`.
