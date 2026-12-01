@@ -256,6 +256,9 @@ int hiredNpcSkillBonus(
     const SkillRules *pRules)
 {
     int bonus = 0;
+    // The skill these followers' Learning bonus goes to: Learning itself, or what the ruleset made of that slot (MAW:
+    // Ascension). Learning is its own skill again beside it, so both names are matched below.
+    const std::string learningSkill = pRules != nullptr ? pRules->learningSkillName() : std::string("Learning");
 
     for (const EventRuntimeState::HiredNpcFollower &follower : followers)
     {
@@ -268,9 +271,17 @@ int hiredNpcSkillBonus(
             bonus = strongestOnly ? std::max(bonus, adjusted) : bonus + adjusted;
         };
 
-        // Scholar, Teacher and Instructor are not a skill bonus: they raise kill experience (their old Learning
-        // bonus), which hiredNpcExperienceBonusPercent applies. See the block head.
-        if (skillName == "Merchant")
+        // Scholar, Teacher and Instructor keep their Learning row, so a character sheet still shows it and an MMerge
+        // game still gets experience from it; and they raise kill experience through hiredNpcExperienceBonusPercent,
+        // the same 5/10/15. Under MAW the Learning slot is Ascension, which grants no experience at all, so without the
+        // second half the follower did nothing.
+        if (skillName == learningSkill || skillName == "Learning")
+        {
+            if (professionId == 4) add(5);
+            else if (professionId == 13) add(10);
+            else if (professionId == 14) add(15);
+        }
+        else if (skillName == "Merchant")
         {
             if (professionId == 20) add(4);
             else if (professionId == 21) add(6);

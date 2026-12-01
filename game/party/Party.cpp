@@ -4092,7 +4092,9 @@ uint32_t Party::grantSharedExperience(uint32_t totalExperience, ExperienceReason
     }
 
     // A hired scholar raises the award before it is split, and only a kill's: the original engine reached no other
-    // experience (SP:990-1080), so this reads the reason the same way the statistics do.
+    // experience, so this reads the reason the same way the statistics do. The amount is the Learning bonus the trade
+    // used to give as a skill (5/10/15), so a scholar is worth what it always was and it stacks with the party's own
+    // Learning skill rather than replacing it.
     const ExperienceReason followerBonusReason = reason != ExperienceReason::Other ? reason : m_experienceReasonScope;
     if (followerBonusReason == ExperienceReason::Monster)
     {
@@ -4101,7 +4103,7 @@ uint32_t Party::grantSharedExperience(uint32_t totalExperience, ExperienceReason
 
         if (followerPercent > 0)
         {
-            totalExperience += uint32_t(uint64_t(totalExperience) * uint32_t(followerPercent) / 100u);
+            totalExperience += totalExperience * uint32_t(followerPercent) / 100u;
         }
     }
 

@@ -3333,9 +3333,10 @@ TEST_CASE("MAW counts only the strongest follower's skill bonus (A5.4)")
     std::vector<HiredNpcFollower> followers(2);
     followers[0].professionId = 13;
     followers[1].professionId = 14;
-    // Teacher and Instructor raise kill experience now, not the Learning skill: 10 + 15, one of each counting and a
-    // duplicate of either counting once.
-    CHECK_EQ(hiredNpcSkillBonus(followers, "Learning"), 0);
+    // Teacher and Instructor keep their Learning row (10 + 15), and they also raise kill experience: one of each
+    // counts, a duplicate of either counts once.
+    CHECK_EQ(hiredNpcSkillBonus(followers, "Learning"), 25);
+    CHECK_EQ(hiredNpcSkillBonus(followers, "Learning", true), 15);
     CHECK_EQ(hiredNpcExperienceBonusPercent(followers), 25);
     CHECK_EQ(hiredNpcExperienceBonusPercent(std::vector<HiredNpcFollower>{followers[1], followers[1]}), 15);
     MawRules rules(RulesetOptions{}, MawMapLevels{}, installedItemData());
