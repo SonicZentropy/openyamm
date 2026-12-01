@@ -32,9 +32,7 @@ enum class HouseStockAction : uint8_t
 {
     Buy = 0,
     Steal,
-    Reroll,
-    // Buys a whole stack the slot holds: the buy with the stack's quantity, every copy the merchant stocked.
-    BuyMax = 3
+    Reroll
 };
 
 class HouseServiceRuntime
@@ -134,8 +132,7 @@ public:
         size_t slotIndex,
         std::string &statusText,
         ShopItemServiceResult *pResult = nullptr,
-        int effectiveReputation = 0,
-        size_t quantity = 1);
+        int effectiveReputation = 0);
     // Rerolls a shop's whole stock for the rules' price (MAW); every new item comes identified. False when the shop
     // cannot be rerolled or the party cannot pay.
     static bool tryRerollStock(

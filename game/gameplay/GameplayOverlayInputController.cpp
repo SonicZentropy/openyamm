@@ -1012,30 +1012,6 @@ void GameplayOverlayInputController::performHouseStockAction(
     }
     else
     {
-        // Buy Max takes the whole stack a slot holds; the service takes one item per call, so the buy's quantity is
-        // the stack's.
-        size_t quantity = 1;
-
-        if (action == HouseStockAction::BuyMax)
-        {
-            const std::vector<OpenYAMM::Game::InventoryItem> &stock = HouseServiceRuntime::ensureStock(
-                *view.party(),
-                *view.itemTable(),
-                *view.standardItemEnchantTable(),
-                *view.specialItemEnchantTable(),
-                houseEntry,
-                view.worldRuntime()->gameMinutes(),
-                stockMode);
-            const auto stockIt = std::find_if(stock.begin(), stock.end(), [](const OpenYAMM::Game::InventoryItem &item) {
-                return item.objectDescriptionId != 0;
-            });
-
-            if (stockIt != stock.end())
-            {
-                quantity = stockIt->quantity;
-            }
-        }
-
         HouseServiceRuntime::tryBuyStockItem(
             *view.party(),
             *view.itemTable(),
@@ -1047,8 +1023,7 @@ void GameplayOverlayInputController::performHouseStockAction(
             slotIndex,
             statusText,
             &serviceResult,
-            effectiveReputationForView(view),
-            quantity);
+            effectiveReputationForView(view));
     }
 
     if (!statusText.empty())
@@ -4255,11 +4230,8 @@ void GameplayOverlayInputController::handleDialogueOverlayInput(
 
                     const bool stealRequested = input.isScancodeHeld(SDL_SCANCODE_LCTRL)
                         || input.isScancodeHeld(SDL_SCANCODE_RCTRL);
-                    const bool buyMaxRequested = input.isScancodeHeld(SDL_SCANCODE_LSHIFT)
-                        || input.isScancodeHeld(SDL_SCANCODE_RSHIFT);
                     const HouseStockAction action = slotIndex == RerollSlotIndex ? HouseStockAction::Reroll
-                        : stealRequested ? HouseStockAction::Steal
-                        : buyMaxRequested ? HouseStockAction::BuyMax : HouseStockAction::Buy;
+                        : stealRequested ? HouseStockAction::Steal : HouseStockAction::Buy;
 
                     // A co-op guest's game: the stock is the host's, so the host does it for this player.
                     if (IPlayerCommandRemote *pRemote = view.playerCommands().remote(); pRemote != nullptr)

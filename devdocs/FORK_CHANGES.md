@@ -225,22 +225,6 @@ against a monster.
 
 No save, settings or asset change: the field already existed. It is the missing half of the toggle above.
 
-### Shops: a buy with the stack's quantity
-
-Files: `game/gameplay/HouseServiceRuntime.h/.cpp`, `game/gameplay/GameplayOverlayInputController.cpp`,
-`game/coop/CoopSession.cpp`.
-
-A shop's stock slot holds a stack of items, and a buy took one item off it at a time. **Buy Max**: hold the Shift
-(or the right Shift) while clicking a slot, and the buy takes the whole stack - every copy the merchant stocked - paying
-the stack's worth of gold and leaving the slot empty with its last item.
-
-The buy's service now takes a quantity (the stock operation is one item per call, so the stack's quantity is the buy's),
-and the overlay resolves it from the slot when the action is Buy Max; a co-op guest sends Buy Max and the host resolves
-it against the stock it holds. The single buy keeps its one-item-at-a-time behaviour with the default quantity.
-
-`tests/HouseDialogueRegressionTests.cpp` pins the new buy: a stacked slot of three is bought whole, gold goes out at
-three times the price and the slot empties, while the one-at-a-time buy still takes a stack to its last item.
-
 ## Save format
 
 ### This fork's own fields travel in a trailing block
