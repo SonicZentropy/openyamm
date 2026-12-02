@@ -112,6 +112,8 @@ void appendFollowerViews(
     const MergedNpcProfessionTable &npcProfessionTable,
     std::vector<HiredNpcFollowerView> &views)
 {
+    const size_t firstAdded = views.size();
+
     for (const HiredNpcFollower &follower : followers)
     {
         const NpcEntry npc = resolvedNpcEntry(eventRuntimeState, npcDialogTable, follower.npcId);
@@ -129,6 +131,43 @@ void appendFollowerViews(
         view.parked = parked;
         views.push_back(std::move(view));
     }
+
+    // Read by profession, so finding a particular trade is not a scroll-and-hope: a player keeps several followers and
+    // the bench has no other order that means anything. The sort is total (profession, then name, then id) so the list
+    // is rebuilt identically on every call; the panel resolves a clicked row by index into a list built the same way.
+    // A record that names no profession reads "--" in the panel, so it sorts last within its column rather than leading
+    // with blanks. The parked flag is the first key: the panel's two columns are the hired list and the bench, and its
+    // rows are ranks within each, so a sort that interleaved them would put hired followers on the bench side.
+    std::stable_sort(
+        views.begin() + firstAdded,
+        views.end(),
+        [](const HiredNpcFollowerView &left, const HiredNpcFollowerView &right)
+        {
+            if (left.parked != right.parked)
+            {
+                return right.parked;
+            }
+
+            const bool leftUnnamed = left.profession.empty();
+            const bool rightUnnamed = right.profession.empty();
+
+            if (leftUnnamed != rightUnnamed)
+            {
+                return rightUnnamed;
+            }
+
+            if (left.profession != right.profession)
+            {
+                return left.profession < right.profession;
+            }
+
+            if (left.name != right.name)
+            {
+                return left.name < right.name;
+            }
+
+            return left.npcId < right.npcId;
+        });
 }
 }
 
@@ -167,6 +206,42 @@ std::vector<HiredNpcFollowerView> buildHiredNpcFollowerViews(
         std::vector<HiredNpcFollower>(bench.begin(), bench.end()),
         npcDialogTable,
         npcProfessionTable);
+}
+
+std::optional<size_t> followerPanelViewIndex(
+    std::span<const HiredNpcFollowerView> views,
+    size_t visiblePerColumn,
+    size_t scrollOffset,
+    size_t panelRow)
+{
+    // Rows 0..visiblePerColumn-1 are the hired column, the rest are the bench column.
+    const bool benchColumn = panelRow >= visiblePerColumn;
+    const size_t row = benchColumn ? panelRow - visiblePerColumn : panelRow;
+
+    if (row >= visiblePerColumn)
+    {
+        return std::nullopt;
+    }
+
+    const size_t rank = scrollOffset + row;
+    // The hired rows come first in the sorted list, so the bench column skips past them.
+    size_t hiredCount = 0;
+
+    for (const HiredNpcFollowerView &view : views)
+    {
+        if (!view.parked)
+        {
+            ++hiredCount;
+        }
+    }
+
+    if (!benchColumn)
+    {
+        return rank < hiredCount ? std::optional<size_t>(rank) : std::nullopt;
+    }
+
+    const size_t benchRank = hiredCount + rank;
+    return benchRank < views.size() ? std::optional<size_t>(benchRank) : std::nullopt;
 }
 
 bool hiredNpcHasProfession(std::span<const HiredNpcFollower> followers, uint32_t professionId)

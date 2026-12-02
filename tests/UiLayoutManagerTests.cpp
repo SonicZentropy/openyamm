@@ -85,9 +85,15 @@ TEST_CASE("shared Obsidian gameplay layout preserves command and follower owners
         CHECK(button->parentId == "OutdoorOptionsBar");
         CHECK(button->interactive);
     }
+    // The follower panel is two columns of eight text rows: no portrait elements, and the row's label is the row.
     const auto *portrait = manager.findElement("OutdoorFollowerPortrait_1");
-    REQUIRE(portrait != nullptr);
-    CHECK(portrait->parentId == "OutdoorFollowerPanel");
+    REQUIRE(portrait == nullptr);
+    const auto *topRow = manager.findElement("OutdoorFollowerLabel_1");
+    REQUIRE(topRow != nullptr);
+    CHECK(topRow->parentId == "OutdoorFollowerPanel");
+    const auto *lastBenchRow = manager.findElement("OutdoorBenchLabel_8");
+    REQUIRE(lastBenchRow != nullptr);
+    CHECK(lastBenchRow->parentId == "OutdoorFollowerPanel");
     const auto *followerPanel = manager.findElement("OutdoorFollowerPanel");
     REQUIRE(followerPanel != nullptr);
     CHECK(followerPanel->visible); // Open/closed state is controlled by the live HUD classification.

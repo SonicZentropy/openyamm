@@ -1161,8 +1161,12 @@ GameplayActionController::PartyAttackExecutionResult executeHirelingAttack(
     }
     else if (!turnBased && action.kind == Mm9HirelingActionKind::None)
     {
-        // Nothing in reach: MM9 passes the hireling over (9.1).
-        party.switchToNextReadyMember();
+        // Nothing in reach: MM9 passes the hireling over (9.1), unless the player turned rotation off, in which case
+        // only they move the selection.
+        if (party.partyRotation())
+        {
+            party.switchToNextReadyMember();
+        }
     }
 
     GameplayCombatController::handlePartyAttackPresentation(
@@ -1605,6 +1609,7 @@ GameplayActionController::PartyAttackExecutionResult GameplayActionController::e
         const Character *pActing = party.combatant(party.activeCombatantIndex());
 
         if (party.activeHireling() != nullptr
+            && party.partyRotation()
             && (pActing == nullptr || !GameMechanics::canTakeGameplayAction(*pActing)))
         {
             party.switchToNextReadyMember();
@@ -1618,7 +1623,10 @@ GameplayActionController::PartyAttackExecutionResult GameplayActionController::e
 
     Character *pAttacker = party.activeMember();
 
+    // A member who cannot act hands the press on only while rotation is on; with it off the player's choice stands
+    // and the press simply does nothing.
     if ((pAttacker == nullptr || !GameMechanics::canTakeGameplayAction(*pAttacker))
+        && party.partyRotation()
         && party.switchToNextReadyMember())
     {
         if (party.activeHireling() != nullptr)
@@ -2375,8 +2383,15 @@ GameplayActionController::PartyAttackExecutionResult GameplayActionController::e
         return result;
     }
 
-    // Real time: the holder stays ready and the press goes to the next ready combatant, each tried once.
+    // Real time: the holder stays ready and the press goes to the next ready combatant, each tried once. With the
+    // player's rotation off one press is one member's blow, and the selection stays where they put it.
     Party &party = *config.pParty;
+
+    if (!party.partyRotation())
+    {
+        return result;
+    }
+
     const size_t holder = party.activeCombatantIndex();
     std::vector<bool> tried(party.combatantCount(), false);
 
@@ -2479,6 +2494,10 @@ GameplayActionController::PartyUpkeepResult GameplayActionController::executePar
     Party &party = *config.pParty;
     const size_t memberCount = party.members().size();
     const bool turnBased = config.pRuntime->turnBasedCombatRuntime().active();
+    // Upkeep runs every member's own orders, so it always visits more than one. With the player's rotation off it
+    // still does (those are orders they set), but the selection is put back afterwards, so only they move it.
+    const bool holdSelection = !party.partyRotation();
+    const size_t selectionBeforeUpkeep = party.activeMemberIndex();
 
     // Auto-brew: a fresh press first brews what the potion stock lacks, so a potion that ran out can be drunk now. What
     // it brewed stays in the status line over the drink's.
@@ -2588,6 +2607,11 @@ GameplayActionController::PartyUpkeepResult GameplayActionController::executePar
                     party.switchAfterAction();
                 }
 
+                if (holdSelection)
+                {
+                    party.setActiveMemberIndex(selectionBeforeUpkeep);
+                }
+
                 if (!restockText.empty())
                 {
                     config.pRuntime->setStatusBarEvent(restockText);
@@ -2668,6 +2692,11 @@ GameplayActionController::PartyUpkeepResult GameplayActionController::executePar
             if (cast.castStarted && !cast.followupUiActive && !turnBased)
             {
                 party.switchAfterAction();
+            }
+
+            if (holdSelection)
+            {
+                party.setActiveMemberIndex(selectionBeforeUpkeep);
             }
 
             return result;

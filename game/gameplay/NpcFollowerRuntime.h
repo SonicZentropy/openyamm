@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 #include <span>
+#include <optional>
 #include <vector>
 
 namespace OpenYAMM::Game
@@ -50,6 +51,21 @@ std::vector<HiredNpcFollowerView> buildHiredNpcFollowerViews(
     const NpcDialogTable &npcDialogTable,
     const MergedNpcProfessionTable &npcProfessionTable
 );
+
+// Rows the follower panel shows in each of its two columns: the hired followers on the left, the parked bench on
+// the right.
+constexpr size_t VisibleFollowerPanelSlots = 8;
+constexpr size_t FollowerPanelSlotCount = VisibleFollowerPanelSlots * 2;
+
+// The follower a panel row shows. The panel is two columns of `visiblePerColumn` rows: the hired followers on the left
+// and the parked bench on the right, both scrolling together by `scrollOffset`. Both columns are sorted by profession
+// name (the hired block first, then the bench), so a left row is the hired follower at that rank and a right row the
+// parked one. Nothing when the row holds no follower.
+std::optional<size_t> followerPanelViewIndex(
+    std::span<const HiredNpcFollowerView> views,
+    size_t visiblePerColumn,
+    size_t scrollOffset,
+    size_t panelRow);
 
 bool hiredNpcHasProfession(std::span<const HiredNpcFollower> followers, uint32_t professionId);
 int hiredNpcTransportDayReduction(const EventRuntimeState &eventRuntimeState, bool stable);

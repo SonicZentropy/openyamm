@@ -2299,10 +2299,12 @@ TEST_CASE("journal ownership filters quest continents without changing quest con
     CHECK_EQ(buildCurrentQuestTexts(table, party).size(), 3);
 }
 
-TEST_CASE("Party rotation: the toggle gates only the rotation that follows an action")
+TEST_CASE("Party rotation off leaves the selection to the player alone")
 {
-    // gameplay.party_rotation off keeps the member who acted selected, while the safety rotations that move off a
-    // member who cannot act keep working. Ariel is up; Brom is unconscious.
+    // gameplay.party_rotation off means nothing but the player moves the selection. The gate is at the gameplay call
+    // sites (GameplayActionController: the after-action switch, the party volley, the cannot-act hand-on and upkeep's
+    // scan); Party::switchToNextReadyMember stays an ungated primitive so those callers can ask for a move when they
+    // mean one. Ariel is up; Brom is unconscious.
     OpenYAMM::Game::Party party;
     party.seed(createRegressionPartySeed());
     CHECK(party.memberCount() == 4);
@@ -2316,7 +2318,8 @@ TEST_CASE("Party rotation: the toggle gates only the rotation that follows an ac
     CHECK_FALSE(party.switchAfterAction());
     CHECK_EQ(party.activeMemberIndex(), 1);
 
-    // The safety rotations bypass the preference: with Brom down, the game still moves on.
+    // The primitive itself still moves: the gate is at the call sites, not here, so a caller that has checked the
+    // preference (upkeep putting the selection back) can still ask for a move. With Brom down, the game moves on.
     if (OpenYAMM::Game::Character *pBrom = party.member(1))
     {
         pBrom->health = 0;

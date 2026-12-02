@@ -24,9 +24,6 @@ namespace OpenYAMM::Game
 namespace
 {
 constexpr uint64_t PartyPortraitDoubleClickWindowMs = 500;
-// The follower panel is two columns of three: the hired followers and the parked bench.
-constexpr size_t VisibleFollowerPanelSlots = 3;
-constexpr size_t FollowerPanelSlotCount = VisibleFollowerPanelSlots * 2;
 
 struct HudPointerState
 {
@@ -520,22 +517,24 @@ void GameplayHudInputController::handleGameplayHudButtonInput(
 
             if (followersShown && context.interactionState().followerPanelOpen)
             {
-                // Two columns of three: the hired followers left, the parked bench right. Both are one scrolling
-                // list, so the bench slots continue the index (3-5).
-                static constexpr std::array<const char *, FollowerPanelSlotCount> FollowerSlots = {{
-                    "OutdoorFollowerSlot_1",
-                    "OutdoorFollowerSlot_2",
-                    "OutdoorFollowerSlot_3",
-                    "OutdoorBenchSlot_1",
-                    "OutdoorBenchSlot_2",
-                    "OutdoorBenchSlot_3"
-                }};
-
-                for (size_t slotIndex = 0; slotIndex < FollowerSlots.size(); ++slotIndex)
+                // Two columns of eight text rows: the hired followers left, the parked bench right. Both columns are
+                // sorted by profession name, and a slot is a row within its own column (rows 0-7 hired, 8-15 bench).
+                for (size_t row = 0; row < VisibleFollowerPanelSlots; ++row)
                 {
-                    if (pointerInsideHudElement(context, config, FollowerSlots[slotIndex], pointerX, pointerY))
+                    const std::string followerSlotId =
+                        "OutdoorFollowerSlot_" + std::to_string(row + 1);
+
+                    if (pointerInsideHudElement(context, config, followerSlotId.c_str(), pointerX, pointerY))
                     {
-                        return {GameplayHudPointerTargetType::FollowerPanelPortrait, slotIndex};
+                        return {GameplayHudPointerTargetType::FollowerPanelPortrait, row};
+                    }
+
+                    const std::string benchSlotId = "OutdoorBenchSlot_" + std::to_string(row + 1);
+
+                    if (pointerInsideHudElement(context, config, benchSlotId.c_str(), pointerX, pointerY))
+                    {
+                        return {GameplayHudPointerTargetType::FollowerPanelPortrait,
+                            VisibleFollowerPanelSlots + row};
                     }
                 }
 
@@ -857,9 +856,10 @@ void GameplayHudInputController::handleGameplayHudButtonInput(
                 break;
             case GameplayHudPointerTargetType::FollowerPanelScrollDownButton:
             {
+                // Each column scrolls by its own length, so the stop is the longer column's last row at the bottom.
                 const size_t followerCount = hiredFollowerCount(context);
                 const size_t maxOffset =
-                    followerCount > FollowerPanelSlotCount ? followerCount - FollowerPanelSlotCount : 0;
+                    followerCount > VisibleFollowerPanelSlots ? followerCount - VisibleFollowerPanelSlots : 0;
                 context.interactionState().followerPanelScrollOffset =
                     std::min(context.interactionState().followerPanelScrollOffset + 1u, maxOffset);
                 break;

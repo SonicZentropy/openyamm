@@ -2058,12 +2058,35 @@ void GameplayScreenRuntime::markHouseShopTransactionPerformed(uint32_t houseId)
 
 void GameplayScreenRuntime::openFollowerNpcDialogue(size_t followerSlotIndex)
 {
-    openFollowerNpcDialogueByIndex(interactionState().followerPanelScrollOffset + followerSlotIndex);
+    IGameplayWorldRuntime *pWorldRuntime = worldRuntime();
+    EventRuntimeState *pEventRuntimeState = pWorldRuntime != nullptr ? pWorldRuntime->eventRuntimeState() : nullptr;
+    const NpcDialogTable *pNpcDialogTable = npcDialogTable();
+    const MergedNpcProfessionTable *pNpcProfessionTable = mergedNpcProfessionTable();
+    const Party *pParty = partyReadOnly();
+
+    if (pEventRuntimeState == nullptr || pNpcDialogTable == nullptr || pNpcProfessionTable == nullptr)
+    {
+        return;
+    }
+
+    // A panel row, resolved the way the panel drew it: the two columns are the hired followers and the bench.
+    const std::vector<HiredNpcFollowerView> followerViews = buildHiredNpcFollowerViews(
+        *pEventRuntimeState, pParty, *pNpcDialogTable, *pNpcProfessionTable);
+    const std::optional<size_t> viewIndex = followerPanelViewIndex(
+        followerViews,
+        VisibleFollowerPanelSlots,
+        interactionState().followerPanelScrollOffset,
+        followerSlotIndex);
+
+    if (viewIndex)
+    {
+        openFollowerNpcDialogueByIndex(*viewIndex);
+    }
 }
 
 void GameplayScreenRuntime::activateFollowerPanelSlot(size_t followerSlotIndex)
 {
-    const size_t followerIndex = interactionState().followerPanelScrollOffset + followerSlotIndex;
+    const size_t followerIndex = followerSlotIndex;
     IGameplayWorldRuntime *pWorldRuntime = worldRuntime();
     EventRuntimeState *pEventRuntimeState = pWorldRuntime != nullptr ? pWorldRuntime->eventRuntimeState() : nullptr;
     const NpcDialogTable *pNpcDialogTable = npcDialogTable();
@@ -2079,21 +2102,29 @@ void GameplayScreenRuntime::activateFollowerPanelSlot(size_t followerSlotIndex)
     const std::vector<HiredNpcFollowerView> followerViews = buildHiredNpcFollowerViews(
         *pEventRuntimeState, pParty, *pNpcDialogTable, *pNpcProfessionTable);
 
-    if (followerIndex >= followerViews.size())
+    // The slot is a panel row (left column then right), not an index into the flat list: the two columns are the hired
+    // followers and the bench, each sorted by profession name.
+    const std::optional<size_t> viewIndex = followerPanelViewIndex(
+        followerViews,
+        VisibleFollowerPanelSlots,
+        interactionState().followerPanelScrollOffset,
+        followerIndex);
+
+    if (!viewIndex || *viewIndex >= followerViews.size())
     {
         return;
     }
 
-    if (!followerViews[followerIndex].parked)
+    if (!followerViews[*viewIndex].parked)
     {
-        openFollowerNpcDialogueByIndex(followerIndex);
+        openFollowerNpcDialogueByIndex(*viewIndex);
         return;
     }
 
     std::string refusal;
-    const std::string name = followerViews[followerIndex].name;
+    const std::string name = followerViews[*viewIndex].name;
 
-    if (!rehireParkedFollower(*pEventRuntimeState, *pParty, followerViews[followerIndex].npcId, refusal))
+    if (!rehireParkedFollower(*pEventRuntimeState, *pParty, followerViews[*viewIndex].npcId, refusal))
     {
         setStatusBarEvent(refusal);
         return;

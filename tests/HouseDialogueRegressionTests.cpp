@@ -1840,6 +1840,68 @@ TEST_CASE("hired follower views include party followers missing from current map
     CHECK_EQ(views.front().weeklyCost, 2000u);
 }
 
+TEST_CASE("the follower bench reads by profession name")
+{
+    const OpenYAMM::Tests::RegressionGameData &gameData = requireRegressionGameData();
+    OpenYAMM::Game::Party party = OpenYAMM::Tests::makeSpellRegressionParty(gameData);
+
+    // Parked in the order a player happened to meet them, which is no order at all: Wind Master, Scholar, Banker,
+    // Factor, Merchant.
+    const std::vector<std::pair<uint32_t, uint32_t>> parked = {
+        {501, 39}, {502, 4}, {503, 32}, {504, 31}, {505, 21}};
+
+    for (const std::pair<uint32_t, uint32_t> &follower : parked)
+    {
+        party.addHiredNpcFollower({follower.first, follower.second, 200});
+        CHECK(party.parkHiredNpcFollower(follower.first));
+    }
+
+    const OpenYAMM::Game::EventRuntimeState runtimeState = {};
+    const std::vector<OpenYAMM::Game::HiredNpcFollowerView> views = OpenYAMM::Game::buildHiredNpcFollowerViews(
+        runtimeState, &party, gameData.npcDialogTable, gameData.mergedNpcProfessionTable);
+
+    REQUIRE_EQ(views.size(), 5u);
+    // All five are parked, so the hired column is empty and the bench column reads in profession order.
+    for (const OpenYAMM::Game::HiredNpcFollowerView &view : views)
+    {
+        CHECK(view.parked);
+    }
+
+    CHECK_EQ(views[0].profession, "Banker");
+    CHECK_EQ(views[1].profession, "Factor");
+    CHECK_EQ(views[2].profession, "Merchant");
+    CHECK_EQ(views[3].profession, "Scholar");
+    CHECK_EQ(views[4].profession, "Wind Master");
+
+    // The two panel columns are separate lists: row 0 of the bench column (panel row 8) is the first parked follower,
+    // and the hired column has nothing in it because nobody is travelling.
+    const OpenYAMM::Game::HiredNpcFollowerView *pBenchFirst = nullptr;
+    const std::optional<size_t> benchFirstIndex = OpenYAMM::Game::followerPanelViewIndex(
+        views, OpenYAMM::Game::VisibleFollowerPanelSlots, 0, OpenYAMM::Game::VisibleFollowerPanelSlots);
+
+    if (benchFirstIndex && *benchFirstIndex < views.size())
+    {
+        pBenchFirst = &views[*benchFirstIndex];
+    }
+
+    REQUIRE(pBenchFirst != nullptr);
+    CHECK_EQ(pBenchFirst->profession, "Banker");
+    CHECK_FALSE(OpenYAMM::Game::followerPanelViewIndex(views, OpenYAMM::Game::VisibleFollowerPanelSlots, 0, 0)
+            .has_value());
+
+    // The order is total, so the list a click resolves against is the list that was drawn, however the bench was
+    // filled: a second build of the same bench gives the same npc ids in the same places.
+    const std::vector<OpenYAMM::Game::HiredNpcFollowerView> again = OpenYAMM::Game::buildHiredNpcFollowerViews(
+        runtimeState, &party, gameData.npcDialogTable, gameData.mergedNpcProfessionTable);
+
+    REQUIRE_EQ(again.size(), views.size());
+
+    for (size_t index = 0; index < views.size(); ++index)
+    {
+        CHECK_EQ(again[index].npcId, views[index].npcId);
+    }
+}
+
 TEST_CASE("generic actor news uses actor portrait override")
 {
     const OpenYAMM::Tests::RegressionGameData &gameData = requireRegressionGameData();

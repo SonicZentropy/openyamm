@@ -146,6 +146,9 @@ std::string npcPortraitTextureName(uint32_t pictureId)
     return buffer;
 }
 
+// Rows the follower panel shows in each of its two columns (hired left, bench right).
+constexpr size_t FollowerPanelRowsPerColumn = 8;
+
 std::optional<size_t> followerLabelSlotIndex(const std::string &normalizedLayoutId)
 {
     // OutdoorFollowerLabel_1..3 (the hired column) and OutdoorBenchLabel_1..3 (the bench), 0-5 like the portraits.
@@ -156,7 +159,7 @@ std::optional<size_t> followerLabelSlotIndex(const std::string &normalizedLayout
     {
         const char slot = normalizedLayoutId[followerPrefix.size()];
 
-        if (slot >= '1' && slot <= '3')
+        if (slot >= '1' && slot <= '8')
         {
             return static_cast<size_t>(slot - '1');
         }
@@ -168,9 +171,9 @@ std::optional<size_t> followerLabelSlotIndex(const std::string &normalizedLayout
     {
         const char slot = normalizedLayoutId[benchPrefix.size()];
 
-        if (slot >= '1' && slot <= '3')
+        if (slot >= '1' && slot <= '8')
         {
-            return 3 + static_cast<size_t>(slot - '1');
+            return FollowerPanelRowsPerColumn + static_cast<size_t>(slot - '1');
         }
     }
 
@@ -188,7 +191,7 @@ std::optional<size_t> followerPortraitSlotIndex(const std::string &normalizedLay
     {
         const char slot = normalizedLayoutId[followerPrefix.size()];
 
-        if (slot >= '1' && slot <= '3')
+        if (slot >= '1' && slot <= '8')
         {
             return static_cast<size_t>(slot - '1');
         }
@@ -200,9 +203,9 @@ std::optional<size_t> followerPortraitSlotIndex(const std::string &normalizedLay
     {
         const char slot = normalizedLayoutId[benchPrefix.size()];
 
-        if (slot >= '1' && slot <= '3')
+        if (slot >= '1' && slot <= '8')
         {
-            return 3 + static_cast<size_t>(slot - '1');
+            return FollowerPanelRowsPerColumn + static_cast<size_t>(slot - '1');
         }
     }
 
@@ -916,10 +919,14 @@ void GameplayUiRenderer::renderGameplayHudArt(GameplayScreenRuntime &context, in
     {
         followerViews = buildHiredNpcFollowerViews(*context.worldRuntime()->eventRuntimeState(), &party,
             *context.npcDialogTable(), *context.mergedNpcProfessionTable());
-        // The panel shows six at once: three hired slots and three bench slots.
-        constexpr size_t FollowerPanelPageSlots = 6;
-        const size_t maximumOffset = followerViews.size() > FollowerPanelPageSlots
-            ? followerViews.size() - FollowerPanelPageSlots
+        // The panel shows eight rows a column at once: eight hired and eight bench. Each column scrolls by its own
+        // length, so the offset stops where the longer column's last row reaches the bottom.
+        const size_t hiredRows = size_t(std::count_if(followerViews.begin(), followerViews.end(),
+            [](const HiredNpcFollowerView &view) { return !view.parked; }));
+        const size_t benchRows = followerViews.size() - hiredRows;
+        const size_t longestColumn = std::max(hiredRows, benchRows);
+        const size_t maximumOffset = longestColumn > FollowerPanelRowsPerColumn
+            ? longestColumn - FollowerPanelRowsPerColumn
             : 0;
         context.interactionState().followerPanelScrollOffset =
             std::min(context.interactionState().followerPanelScrollOffset, maximumOffset);
@@ -1379,13 +1386,17 @@ void GameplayUiRenderer::renderGameplayHudArt(GameplayScreenRuntime &context, in
         const std::optional<size_t> followerLabelSlot = followerLabelSlotIndex(normalizedRoleId);
         if (followerLabelSlot)
         {
-            // What the follower is, under its portrait: the profession name, or "--" when the record names none, so a
-            // slot is never blank without saying why.
-            const size_t followerIndex = context.interactionState().followerPanelScrollOffset + *followerLabelSlot;
+            // The row's whole content: the profession name, or "--" when the record names none, so a row is never blank
+            // without saying why. The follower's own name is the tooltip's, not the row's.
+            const std::optional<size_t> viewIndex = followerPanelViewIndex(
+                followerViews,
+                FollowerPanelRowsPerColumn,
+                context.interactionState().followerPanelScrollOffset,
+                *followerLabelSlot);
 
-            if (followerIndex < followerViews.size())
+            if (viewIndex)
             {
-                const std::string &profession = followerViews[followerIndex].profession;
+                const std::string &profession = followerViews[*viewIndex].profession;
                 flushQueuedHudQuads();
                 label(layoutId, profession.empty() ? "--" : Engine::localize(profession));
             }
@@ -1393,58 +1404,10 @@ void GameplayUiRenderer::renderGameplayHudArt(GameplayScreenRuntime &context, in
             continue;
         }
 
-        const std::optional<size_t> followerSlotIndex = followerPortraitSlotIndex(normalizedRoleId);
-        if (followerSlotIndex)
+        // The row itself draws nothing: the layout gives it no asset any more, so it is only the click target the label
+        // sits on.
+        if (followerPortraitSlotIndex(normalizedRoleId))
         {
-            const size_t followerIndex = context.interactionState().followerPanelScrollOffset + *followerSlotIndex;
-            if (followerIndex < followerViews.size())
-            {
-                const std::string textureName =
-                    npcPortraitTextureName(followerViews[followerIndex].portraitPictureId);
-                const std::optional<GameplayHudTextureHandle> texture =
-                    !textureName.empty()
-                        ? context.gameplayUiRuntime().ensureHudTextureLoaded(textureName)
-                        : std::nullopt;
-                const std::optional<GameplayResolvedHudLayoutElement> resolved =
-                    resolveLayout(context, layoutId, pLayout->width, pLayout->height, width, height);
-
-                if (texture && resolved)
-                {
-                    // A parked follower's portrait is dimmed, so the bench reads as "not with you".
-                    const uint32_t portraitTint = followerViews[followerIndex].parked ? 0xff909090u : 0xffffffffu;
-
-                    if (texture->width == EventNpcPortraitNativeWidth
-                        && texture->height == EventNpcPortraitNativeHeight)
-                    {
-                        submitQuadUv(
-                            queuedHudQuads,
-                            *texture,
-                            resolved->x,
-                            resolved->y,
-                            resolved->width,
-                            resolved->height,
-                            EventNpcPortraitUvCropX / static_cast<float>(EventNpcPortraitNativeWidth),
-                            EventNpcPortraitUvCropY / static_cast<float>(EventNpcPortraitNativeHeight),
-                            (static_cast<float>(EventNpcPortraitNativeWidth) - EventNpcPortraitUvCropX)
-                                / static_cast<float>(EventNpcPortraitNativeWidth),
-                            (static_cast<float>(EventNpcPortraitNativeHeight) - EventNpcPortraitUvCropY)
-                                / static_cast<float>(EventNpcPortraitNativeHeight));
-                        queuedHudQuads.back().tintAbgr = portraitTint;
-                    }
-                    else
-                    {
-                        submitQuad(
-                            queuedHudQuads,
-                            *texture,
-                            resolved->x,
-                            resolved->y,
-                            resolved->width,
-                            resolved->height);
-                        queuedHudQuads.back().tintAbgr = portraitTint;
-                    }
-                }
-            }
-
             continue;
         }
 

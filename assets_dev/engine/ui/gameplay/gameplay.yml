@@ -2071,219 +2071,410 @@ elements:
   scale:
     min: 1.0
     max: 8.0
-  notes: Follower panel, two columns of three slots (hired followers left, parked bench right). Visibility follows
-    the head toggle.
+  notes: Follower panel, two columns of eight text rows (hired followers left, parked bench right). One
+    scrolling list, sorted by profession name; no portraits, so a row is a profession a player can read at a
+    glance. Visibility follows the head toggle.
   children:
   - id: OutdoorFollowerSlot_1
     anchor: top_left
     offset_x: 10
     offset_y: 20
     width: 71
-    height: 81
+    height: 33
     interactive: true
-    asset:
-      default: obsidian_follower_slot_normal
-      hover: obsidian_follower_slot_hover
-      pressed: obsidian_follower_slot_pressed
-    notes: Live follower portrait or stateful scroll control; render with shared popup/button treatment.
-  - id: OutdoorFollowerPortrait_1
-    anchor: top_left
-    offset_x: 14
-    offset_y: 24
-    width: 63
-    height: 58
+    notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorFollowerLabel_1
     anchor: top_left
-    offset_x: 14
-    offset_y: 86
-    width: 63
-    height: 11
+    offset_x: 10
+    offset_y: 20
+    width: 71
+    height: 33
     visible: true
     interactive: false
     text:
       value: ""
       font: menu_lucida
       color: '#d8cfb8'
-      align_x: center
+      align_x: left
       align_y: middle
       scale: 0.55
-      pad_x: 0.0
-    notes: Dynamic follower portrait 1 draw region.
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
   - id: OutdoorFollowerSlot_2
     anchor: top_left
     offset_x: 10
-    offset_y: 105
+    offset_y: 54
     width: 71
-    height: 81
+    height: 33
     interactive: true
-    asset:
-      default: obsidian_follower_slot_normal
-      hover: obsidian_follower_slot_hover
-      pressed: obsidian_follower_slot_pressed
-    notes: Live follower portrait or stateful scroll control; render with shared popup/button treatment.
-  - id: OutdoorFollowerPortrait_2
-    anchor: top_left
-    offset_x: 14
-    offset_y: 109
-    width: 63
-    height: 58
+    notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorFollowerLabel_2
     anchor: top_left
-    offset_x: 14
-    offset_y: 171
-    width: 63
-    height: 11
+    offset_x: 10
+    offset_y: 54
+    width: 71
+    height: 33
     visible: true
     interactive: false
     text:
       value: ""
       font: menu_lucida
       color: '#d8cfb8'
-      align_x: center
+      align_x: left
       align_y: middle
       scale: 0.55
-      pad_x: 0.0
-    notes: Dynamic follower portrait 2 draw region.
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
   - id: OutdoorFollowerSlot_3
+    anchor: top_left
+    offset_x: 10
+    offset_y: 88
+    width: 71
+    height: 33
+    interactive: true
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorFollowerLabel_3
+    anchor: top_left
+    offset_x: 10
+    offset_y: 88
+    width: 71
+    height: 33
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: left
+      align_y: middle
+      scale: 0.55
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
+  - id: OutdoorFollowerSlot_4
+    anchor: top_left
+    offset_x: 10
+    offset_y: 122
+    width: 71
+    height: 33
+    interactive: true
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorFollowerLabel_4
+    anchor: top_left
+    offset_x: 10
+    offset_y: 122
+    width: 71
+    height: 33
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: left
+      align_y: middle
+      scale: 0.55
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
+  - id: OutdoorFollowerSlot_5
+    anchor: top_left
+    offset_x: 10
+    offset_y: 156
+    width: 71
+    height: 33
+    interactive: true
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorFollowerLabel_5
+    anchor: top_left
+    offset_x: 10
+    offset_y: 156
+    width: 71
+    height: 33
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: left
+      align_y: middle
+      scale: 0.55
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
+  - id: OutdoorFollowerSlot_6
     anchor: top_left
     offset_x: 10
     offset_y: 190
     width: 71
-    height: 81
+    height: 33
     interactive: true
-    asset:
-      default: obsidian_follower_slot_normal
-      hover: obsidian_follower_slot_hover
-      pressed: obsidian_follower_slot_pressed
-    notes: Live follower portrait or stateful scroll control; render with shared popup/button treatment.
-  - id: OutdoorFollowerPortrait_3
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorFollowerLabel_6
     anchor: top_left
-    offset_x: 14
-    offset_y: 194
-    width: 63
-    height: 58
-  - id: OutdoorFollowerLabel_3
-    anchor: top_left
-    offset_x: 14
-    offset_y: 256
-    width: 63
-    height: 11
+    offset_x: 10
+    offset_y: 190
+    width: 71
+    height: 33
     visible: true
     interactive: false
     text:
       value: ""
       font: menu_lucida
       color: '#d8cfb8'
-      align_x: center
+      align_x: left
       align_y: middle
       scale: 0.55
-      pad_x: 0.0
-    notes: Dynamic follower portrait 3 draw region.
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
+  - id: OutdoorFollowerSlot_7
+    anchor: top_left
+    offset_x: 10
+    offset_y: 224
+    width: 71
+    height: 33
+    interactive: true
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorFollowerLabel_7
+    anchor: top_left
+    offset_x: 10
+    offset_y: 224
+    width: 71
+    height: 33
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: left
+      align_y: middle
+      scale: 0.55
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
+  - id: OutdoorFollowerSlot_8
+    anchor: top_left
+    offset_x: 10
+    offset_y: 258
+    width: 71
+    height: 33
+    interactive: true
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorFollowerLabel_8
+    anchor: top_left
+    offset_x: 10
+    offset_y: 258
+    width: 71
+    height: 33
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: left
+      align_y: middle
+      scale: 0.55
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
   - id: OutdoorBenchSlot_1
     anchor: top_left
     offset_x: 89
     offset_y: 20
     width: 71
-    height: 81
+    height: 33
     interactive: true
-    asset:
-      default: obsidian_follower_slot_normal
-      hover: obsidian_follower_slot_hover
-      pressed: obsidian_follower_slot_pressed
-    notes: A parked follower's slot on the bench; right column, mirrors the hired slot beside it.
-  - id: OutdoorBenchPortrait_1
-    anchor: top_left
-    offset_x: 93
-    offset_y: 24
-    width: 63
-    height: 58
+    notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorBenchLabel_1
     anchor: top_left
-    offset_x: 93
-    offset_y: 86
-    width: 63
-    height: 11
+    offset_x: 89
+    offset_y: 20
+    width: 71
+    height: 33
     visible: true
     interactive: false
     text:
       value: ""
       font: menu_lucida
       color: '#d8cfb8'
-      align_x: center
+      align_x: left
       align_y: middle
       scale: 0.55
-      pad_x: 0.0
-    notes: Dynamic bench portrait 1 draw region.
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
   - id: OutdoorBenchSlot_2
     anchor: top_left
     offset_x: 89
-    offset_y: 105
+    offset_y: 54
     width: 71
-    height: 81
+    height: 33
     interactive: true
-    asset:
-      default: obsidian_follower_slot_normal
-      hover: obsidian_follower_slot_hover
-      pressed: obsidian_follower_slot_pressed
-    notes: A parked follower's slot on the bench; right column, mirrors the hired slot beside it.
-  - id: OutdoorBenchPortrait_2
-    anchor: top_left
-    offset_x: 93
-    offset_y: 109
-    width: 63
-    height: 58
+    notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorBenchLabel_2
     anchor: top_left
-    offset_x: 93
-    offset_y: 171
-    width: 63
-    height: 11
+    offset_x: 89
+    offset_y: 54
+    width: 71
+    height: 33
     visible: true
     interactive: false
     text:
       value: ""
       font: menu_lucida
       color: '#d8cfb8'
-      align_x: center
+      align_x: left
       align_y: middle
       scale: 0.55
-      pad_x: 0.0
-    notes: Dynamic bench portrait 2 draw region.
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
   - id: OutdoorBenchSlot_3
+    anchor: top_left
+    offset_x: 89
+    offset_y: 88
+    width: 71
+    height: 33
+    interactive: true
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorBenchLabel_3
+    anchor: top_left
+    offset_x: 89
+    offset_y: 88
+    width: 71
+    height: 33
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: left
+      align_y: middle
+      scale: 0.55
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
+  - id: OutdoorBenchSlot_4
+    anchor: top_left
+    offset_x: 89
+    offset_y: 122
+    width: 71
+    height: 33
+    interactive: true
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorBenchLabel_4
+    anchor: top_left
+    offset_x: 89
+    offset_y: 122
+    width: 71
+    height: 33
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: left
+      align_y: middle
+      scale: 0.55
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
+  - id: OutdoorBenchSlot_5
+    anchor: top_left
+    offset_x: 89
+    offset_y: 156
+    width: 71
+    height: 33
+    interactive: true
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorBenchLabel_5
+    anchor: top_left
+    offset_x: 89
+    offset_y: 156
+    width: 71
+    height: 33
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: left
+      align_y: middle
+      scale: 0.55
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
+  - id: OutdoorBenchSlot_6
     anchor: top_left
     offset_x: 89
     offset_y: 190
     width: 71
-    height: 81
+    height: 33
     interactive: true
-    asset:
-      default: obsidian_follower_slot_normal
-      hover: obsidian_follower_slot_hover
-      pressed: obsidian_follower_slot_pressed
-    notes: A parked follower's slot on the bench; right column, mirrors the hired slot beside it.
-  - id: OutdoorBenchPortrait_3
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorBenchLabel_6
     anchor: top_left
-    offset_x: 93
-    offset_y: 194
-    width: 63
-    height: 58
-  - id: OutdoorBenchLabel_3
-    anchor: top_left
-    offset_x: 93
-    offset_y: 256
-    width: 63
-    height: 11
+    offset_x: 89
+    offset_y: 190
+    width: 71
+    height: 33
     visible: true
     interactive: false
     text:
       value: ""
       font: menu_lucida
       color: '#d8cfb8'
-      align_x: center
+      align_x: left
       align_y: middle
       scale: 0.55
-      pad_x: 0.0
-    notes: Dynamic bench portrait 3 draw region.
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
+  - id: OutdoorBenchSlot_7
+    anchor: top_left
+    offset_x: 89
+    offset_y: 224
+    width: 71
+    height: 33
+    interactive: true
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorBenchLabel_7
+    anchor: top_left
+    offset_x: 89
+    offset_y: 224
+    width: 71
+    height: 33
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: left
+      align_y: middle
+      scale: 0.55
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
+  - id: OutdoorBenchSlot_8
+    anchor: top_left
+    offset_x: 89
+    offset_y: 258
+    width: 71
+    height: 33
+    interactive: true
+    notes: A follower row, text only (profession on the row, name in the tooltip).
+  - id: OutdoorBenchLabel_8
+    anchor: top_left
+    offset_x: 89
+    offset_y: 258
+    width: 71
+    height: 33
+    visible: true
+    interactive: false
+    text:
+      value: ""
+      font: menu_lucida
+      color: '#d8cfb8'
+      align_x: left
+      align_y: middle
+      scale: 0.55
+      pad_x: 3.0
+    notes: The follower's profession, the only thing the row shows.
   - id: OutdoorFollowerScrollUp
     anchor: top_left
     offset_x: 7
@@ -2296,7 +2487,7 @@ elements:
       hover: obsidian_follower_scroll_up_hover
       pressed: obsidian_follower_scroll_up_pressed
       disabled: obsidian_follower_scroll_up_disabled
-    notes: Live follower portrait or stateful scroll control; render with shared popup/button treatment.
+    notes: Scroll the follower list up one page.
   - id: OutdoorFollowerScrollDown
     anchor: top_left
     offset_x: 7
@@ -2309,7 +2500,7 @@ elements:
       hover: obsidian_follower_scroll_down_hover
       pressed: obsidian_follower_scroll_down_pressed
       disabled: obsidian_follower_scroll_down_disabled
-    notes: Live follower portrait or stateful scroll control; render with shared popup/button treatment.
+    notes: Scroll the follower list down one page.
 - id: ObsidianTurnDock
   anchor: bottom_left
   offset_x: 14.933333
