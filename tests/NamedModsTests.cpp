@@ -77,6 +77,19 @@ NamedModCatalog catalogOf(const std::vector<NamedModManifest> &mods, const std::
 
 using Rows = std::vector<std::vector<std::string>>;
 
+// The shape of npc_professions.txt: one header row, then data rows keyed by the profession id.
+Rows npcProfessionRows()
+{
+    return {
+        {"#", "Professions", "Prof name (Global.txt)", "Rarity", "Cost/w", "Personality", "Action Topic", "Joins",
+            "Recruit", "Join Text", "Description"},
+        {"48", "Gypsy", "350", "10", "100", "Thief", "", "", "", "2315", "2368"},
+        {"49", "Negotiator", "351", "10", "500", "Official", "", "", "", "2316", "2369"},
+        {"50", "Duper", "352", "10", "200", "Thief", "", "", "", "2317", "2370"},
+        {"51", "Burglar", "353", "10", "2000", "Thief", "", "", "", "2318", "2371"},
+    };
+}
+
 // The shape of map_stats.txt: two title rows, a header row, data rows keyed by the first cell.
 Rows mapStatsRows()
 {
@@ -322,6 +335,46 @@ TEST_CASE("named mods: two mods' table rows compose in order, and a clash leaves
     std::string error;
     CHECK_FALSE(applyNamedModTable(unchanged, shipped, error));
     CHECK(unchanged == mapStatsRows());
+}
+
+TEST_CASE("named mods: all_thief_followers marks the Joins cell of the three thief trades")
+{
+    // The shipped mod (mods/all_thief_followers): Gypsy, Duper and Burglar get the marker, so every NPC of those trades
+    // offers Join instead of only the named ones whose own NPC row carries the flag.
+    NamedModManifest thieves = manifest("all_thief_followers");
+    thieves.tables.push_back({"npc_professions.txt", "tables/npc_professions.txt.override.txt", "",
+        "key\tcolumn\tvalue\n48\t#7\tx\n50\t#7\tx\n51\t#7\tx\n", ""});
+
+    Rows rows = npcProfessionRows();
+    std::vector<std::string> errors;
+    applyNamedModTables(rows, {thieves}, "engine/data_tables/npc_professions.txt", errors);
+    REQUIRE(errors.empty());
+    REQUIRE(rows.size() == 5);
+    CHECK(rows[1][7] == "x"); // Gypsy
+    CHECK(rows[2][7].empty()); // Negotiator, not in the mod
+    CHECK(rows[3][7] == "x"); // Duper
+    CHECK(rows[4][7] == "x"); // Burglar
+    CHECK(rows[1][1] == "Gypsy");
+    CHECK(rows[3][4] == "200");
+
+    // The column may also be named, as a hand-written patch reads better.
+    NamedModManifest byName = manifest("by_name");
+    byName.tables.push_back({"npc_professions.txt", "tables/npc_professions.txt.override.txt", "",
+        "key\tcolumn\tvalue\n50\tJoins\tx\n", ""});
+    Rows named = npcProfessionRows();
+    applyNamedModTables(named, {byName}, "engine/data_tables/npc_professions.txt", errors);
+    CHECK(errors.empty());
+    CHECK(named[3][7] == "x");
+
+    // A profession the table does not have is left out with an error, and the other rows still apply.
+    NamedModManifest unknown = manifest("unknown_key");
+    unknown.tables.push_back({"npc_professions.txt", "tables/npc_professions.txt.override.txt", "",
+        "key\tcolumn\tvalue\n77\t#7\tx\n", ""});
+    Rows partially = npcProfessionRows();
+    applyNamedModTables(partially, {unknown, thieves}, "engine/data_tables/npc_professions.txt", errors);
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0].starts_with("unknown_key:"));
+    CHECK(partially[4][7] == "x");
 }
 
 TEST_CASE("named mods: a mods folder is read with its manifests, table files and enabled list")

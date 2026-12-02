@@ -1,0 +1,13 @@
+format: 1
+id: all_thief_followers
+name: "Every Duper, Burglar and Gypsy can join"
+version: "1.0"
+description: >-
+  Sets the Joins marker on the Duper, Burglar and Gypsy rows of npc_professions.txt, so every NPC of those trades
+  offers to join instead of only the six named ones (Beauregard Wolf, Harper Nike, Lesiah Marduk, Trevor Jones,
+  Ellen Rockway, Sly Silverstone). Their own Join column was the only thing making those six hireable; with the
+  marker on the trade, a generated street NPC of the same trade joins too. The base table is untouched; switch this
+  off to get MMMerge back.
+tables:
+  - table: npc_professions.txt
+    override: tables/npc_professions.txt.override.txt

@@ -1,0 +1,26 @@
+# The shipped mod repository folder is used as the fixture, so this runs the real mods/all_thief_followers files through
+# the game's own mod loader: the mod must mount, and the three thief trades must still be hireable with it on.
+#   ./build/game/openyamm --headless-run-scenario tests/scenarios/mods/all_thief_followers_on.yml --scenario-no-color
+id: mods.all_thief_followers_on
+title: "all_thief_followers mounts and leaves the three thief trades hireable"
+world: mm7
+mode: faithful
+tags: [mods, npc, followers]
+mods:
+  fixture: ../../../mods
+  enabled: [all_thief_followers]
+steps:
+  - new_game_flow:
+      continent: antagarich
+      start_map: 7out01.odm
+      party:
+        gold: 100000
+        food: 10
+        members:
+          - {name: Ragnar, class: Knight, level: 10, skills: [{name: Sword, level: 10, mastery: 2}], equipment: {}}
+  - advance_runtime: {seconds: 0.5}
+  - console: {line: mods, expect_contains: "all_thief_followers 1.0: on"}
+  - console: {line: "hire 50", expect_contains: "profession 50 Duper"}
+  - console: {line: "hire 48", expect_contains: "profession 48 Gypsy"}
+  - console: {line: "hire 51", expect_contains: "profession 51 Burglar"}
+  - assert: {gold: 97700}
