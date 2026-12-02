@@ -2080,7 +2080,7 @@ elements:
     offset_x: 10
     offset_y: 20
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorFollowerLabel_1
@@ -2103,15 +2103,15 @@ elements:
   - id: OutdoorFollowerSlot_2
     anchor: top_left
     offset_x: 10
-    offset_y: 54
+    offset_y: 51
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorFollowerLabel_2
     anchor: top_left
     offset_x: 10
-    offset_y: 54
+    offset_y: 51
     width: 71
     height: 33
     visible: true
@@ -2128,15 +2128,15 @@ elements:
   - id: OutdoorFollowerSlot_3
     anchor: top_left
     offset_x: 10
-    offset_y: 88
+    offset_y: 82
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorFollowerLabel_3
     anchor: top_left
     offset_x: 10
-    offset_y: 88
+    offset_y: 82
     width: 71
     height: 33
     visible: true
@@ -2153,15 +2153,15 @@ elements:
   - id: OutdoorFollowerSlot_4
     anchor: top_left
     offset_x: 10
-    offset_y: 122
+    offset_y: 113
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorFollowerLabel_4
     anchor: top_left
     offset_x: 10
-    offset_y: 122
+    offset_y: 113
     width: 71
     height: 33
     visible: true
@@ -2178,15 +2178,15 @@ elements:
   - id: OutdoorFollowerSlot_5
     anchor: top_left
     offset_x: 10
-    offset_y: 156
+    offset_y: 144
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorFollowerLabel_5
     anchor: top_left
     offset_x: 10
-    offset_y: 156
+    offset_y: 144
     width: 71
     height: 33
     visible: true
@@ -2203,15 +2203,15 @@ elements:
   - id: OutdoorFollowerSlot_6
     anchor: top_left
     offset_x: 10
-    offset_y: 190
+    offset_y: 175
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorFollowerLabel_6
     anchor: top_left
     offset_x: 10
-    offset_y: 190
+    offset_y: 175
     width: 71
     height: 33
     visible: true
@@ -2228,15 +2228,15 @@ elements:
   - id: OutdoorFollowerSlot_7
     anchor: top_left
     offset_x: 10
-    offset_y: 224
+    offset_y: 206
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorFollowerLabel_7
     anchor: top_left
     offset_x: 10
-    offset_y: 224
+    offset_y: 206
     width: 71
     height: 33
     visible: true
@@ -2253,15 +2253,15 @@ elements:
   - id: OutdoorFollowerSlot_8
     anchor: top_left
     offset_x: 10
-    offset_y: 258
+    offset_y: 237
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorFollowerLabel_8
     anchor: top_left
     offset_x: 10
-    offset_y: 258
+    offset_y: 237
     width: 71
     height: 33
     visible: true
@@ -2280,7 +2280,7 @@ elements:
     offset_x: 89
     offset_y: 20
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorBenchLabel_1
@@ -2303,15 +2303,15 @@ elements:
   - id: OutdoorBenchSlot_2
     anchor: top_left
     offset_x: 89
-    offset_y: 54
+    offset_y: 51
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorBenchLabel_2
     anchor: top_left
     offset_x: 89
-    offset_y: 54
+    offset_y: 51
     width: 71
     height: 33
     visible: true
@@ -2328,15 +2328,15 @@ elements:
   - id: OutdoorBenchSlot_3
     anchor: top_left
     offset_x: 89
-    offset_y: 88
+    offset_y: 82
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorBenchLabel_3
     anchor: top_left
     offset_x: 89
-    offset_y: 88
+    offset_y: 82
     width: 71
     height: 33
     visible: true
@@ -2353,15 +2353,15 @@ elements:
   - id: OutdoorBenchSlot_4
     anchor: top_left
     offset_x: 89
-    offset_y: 122
+    offset_y: 113
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorBenchLabel_4
     anchor: top_left
     offset_x: 89
-    offset_y: 122
+    offset_y: 113
     width: 71
     height: 33
     visible: true
@@ -2378,15 +2378,15 @@ elements:
   - id: OutdoorBenchSlot_5
     anchor: top_left
     offset_x: 89
-    offset_y: 156
+    offset_y: 144
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorBenchLabel_5
     anchor: top_left
     offset_x: 89
-    offset_y: 156
+    offset_y: 144
     width: 71
     height: 33
     visible: true
@@ -2403,15 +2403,15 @@ elements:
   - id: OutdoorBenchSlot_6
     anchor: top_left
     offset_x: 89
-    offset_y: 190
+    offset_y: 175
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorBenchLabel_6
     anchor: top_left
     offset_x: 89
-    offset_y: 190
+    offset_y: 175
     width: 71
     height: 33
     visible: true
@@ -2428,15 +2428,15 @@ elements:
   - id: OutdoorBenchSlot_7
     anchor: top_left
     offset_x: 89
-    offset_y: 224
+    offset_y: 206
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorBenchLabel_7
     anchor: top_left
     offset_x: 89
-    offset_y: 224
+    offset_y: 206
     width: 71
     height: 33
     visible: true
@@ -2453,15 +2453,15 @@ elements:
   - id: OutdoorBenchSlot_8
     anchor: top_left
     offset_x: 89
-    offset_y: 258
+    offset_y: 237
     width: 71
-    height: 33
+    height: 29
     interactive: true
     notes: A follower row, text only (profession on the row, name in the tooltip).
   - id: OutdoorBenchLabel_8
     anchor: top_left
     offset_x: 89
-    offset_y: 258
+    offset_y: 237
     width: 71
     height: 33
     visible: true

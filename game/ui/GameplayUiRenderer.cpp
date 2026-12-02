@@ -919,15 +919,9 @@ void GameplayUiRenderer::renderGameplayHudArt(GameplayScreenRuntime &context, in
     {
         followerViews = buildHiredNpcFollowerViews(*context.worldRuntime()->eventRuntimeState(), &party,
             *context.npcDialogTable(), *context.mergedNpcProfessionTable());
-        // The panel shows eight rows a column at once: eight hired and eight bench. Each column scrolls by its own
-        // length, so the offset stops where the longer column's last row reaches the bottom.
-        const size_t hiredRows = size_t(std::count_if(followerViews.begin(), followerViews.end(),
-            [](const HiredNpcFollowerView &view) { return !view.parked; }));
-        const size_t benchRows = followerViews.size() - hiredRows;
-        const size_t longestColumn = std::max(hiredRows, benchRows);
-        const size_t maximumOffset = longestColumn > FollowerPanelRowsPerColumn
-            ? longestColumn - FollowerPanelRowsPerColumn
-            : 0;
+        // The panel shows eight rows a column at once. Each column scrolls by its own length, so the offset stops where
+        // the longer column's last row reaches the bottom; the scroll buttons ask the same helper.
+        const size_t maximumOffset = followerPanelMaxScrollOffset(followerViews, FollowerPanelRowsPerColumn);
         context.interactionState().followerPanelScrollOffset =
             std::min(context.interactionState().followerPanelScrollOffset, maximumOffset);
     }

@@ -3002,6 +3002,7 @@ GameplayInteractionController::updateWorldInteractionFrame(
                 .quickRecoveryMember = worldAttackPressed && pParty != nullptr
                     ? pParty->quickRecoveryReadyMember(GameplayActionController::HeldActionRepeatDebounceSeconds)
                     : std::nullopt,
+                .partyRotation = pParty == nullptr || pParty->partyRotation(),
             });
 
     // A quick member's own attack between the repeats (the user, 2026-11-26): it is the one who acts.

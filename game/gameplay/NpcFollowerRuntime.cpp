@@ -208,6 +208,23 @@ std::vector<HiredNpcFollowerView> buildHiredNpcFollowerViews(
         npcProfessionTable);
 }
 
+size_t followerPanelMaxScrollOffset(std::span<const HiredNpcFollowerView> views, size_t visiblePerColumn)
+{
+    size_t hiredRows = 0;
+
+    for (const HiredNpcFollowerView &view : views)
+    {
+        if (!view.parked)
+        {
+            ++hiredRows;
+        }
+    }
+
+    const size_t benchRows = views.size() - hiredRows;
+    const size_t longestColumn = std::max(hiredRows, benchRows);
+    return longestColumn > visiblePerColumn ? longestColumn - visiblePerColumn : 0;
+}
+
 std::optional<size_t> followerPanelViewIndex(
     std::span<const HiredNpcFollowerView> views,
     size_t visiblePerColumn,

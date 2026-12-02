@@ -51,6 +51,9 @@ public:
         // Party::quickRecoveryReadyMember): while the key repeats in real time it acts as soon as it has recovered,
         // without moving the repeat the other members keep (the user, 2026-11-26).
         std::optional<size_t> quickRecoveryMember;
+        // The player's party rotation (gameplay.party_rotation). With it off the quick-recovery switch between repeats
+        // does not happen: nothing but the player moves the selection.
+        bool partyRotation = true;
     };
 
     struct QuickCastActionDecision
@@ -73,6 +76,9 @@ public:
         // Party::quickRecoveryReadyMember): while the key repeats in real time it acts as soon as it has recovered,
         // without moving the repeat the other members keep (the user, 2026-11-26).
         std::optional<size_t> quickRecoveryMember;
+        // The player's party rotation (gameplay.party_rotation). With it off the quick-recovery switch between repeats
+        // does not happen: nothing but the player moves the selection.
+        bool partyRotation = true;
     };
 
     struct AttackActionDecision

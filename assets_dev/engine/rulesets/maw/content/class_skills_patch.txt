@@ -66,3 +66,5 @@ Regeneration	Cleric	M
 Regeneration	Seraphim	G
 Plate	Cleric	E
 Spear	Death Knight	G
+Armsmaster	Seraphim	E
+Armsmaster	Death Lord	G

@@ -1,0 +1,18 @@
+id: rulesets.maw_armsmaster_caps
+title: "Ruleset - MAW: the Seraphim reaches Expert Armsmaster"
+world: mm8
+mode: faithful
+tags: [rulesets, maw]
+steps:
+  # The party fixture refuses a starting skill above its class's cap (ScenarioRunner), so a party that loads at this
+  # mastery proves the cap: the MAW content patch grants Seraphim Expert Armsmaster.
+  - new_game_flow:
+      start_map: out01.odm
+      ruleset: {id: maw, difficulty: maw, progression: free}
+      party:
+        gold: 0
+        food: 10
+        members:
+          - {name: Seraph, class: Seraphim, level: 10, skills: [{name: Armsmaster, level: 5, mastery: 2}], equipment: {}}
+  - advance_runtime: {seconds: 0.5}
+  - console: {line: "skill get Armsmaster", expect_contains: "Seraph Armsmaster 5 Expert"}

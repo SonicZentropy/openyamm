@@ -1142,6 +1142,7 @@ GameplaySharedInputFrameResult GameplayInputController::updateSharedGameplayInpu
                         ? context.party()->quickRecoveryReadyMember(
                               GameplayActionController::HeldActionRepeatDebounceSeconds)
                         : std::nullopt,
+                    .partyRotation = context.party() == nullptr || context.party()->partyRotation(),
                 });
 
         // A quick member's own cast between the repeats (the user, 2026-11-26): it is the one who casts.

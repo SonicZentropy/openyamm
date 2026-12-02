@@ -1,0 +1,18 @@
+id: rulesets.maw_armsmaster_death_lord
+title: "Ruleset - MAW: the Death Lord reaches Grandmaster Armsmaster"
+world: mm8
+mode: faithful
+tags: [rulesets, maw]
+steps:
+  # As the Seraphim's: the fixture refuses a starting skill above the class's cap, so loading at Grandmaster proves the
+  # MAW content patch grants it (Armsmaster, Death Lord, G).
+  - new_game_flow:
+      start_map: out01.odm
+      ruleset: {id: maw, difficulty: maw, progression: free}
+      party:
+        gold: 0
+        food: 10
+        members:
+          - {name: Mortis, class: Death Lord, level: 10, skills: [{name: Armsmaster, level: 9, mastery: 4}], equipment: {}}
+  - advance_runtime: {seconds: 0.5}
+  - console: {line: "skill get Armsmaster", expect_contains: "Mortis Armsmaster 9 Grandmaster"}

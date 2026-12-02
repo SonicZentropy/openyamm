@@ -1473,9 +1473,14 @@ GameplayActionController::QuickCastActionDecision GameplayActionController::upda
             || (!config.turnBased && (quickSpellState.castRepeating || config.fastRepeat)
                 && readyMemberTransitionWhileHeld));
 
-    // A quick member between the repeats: it acts, and the repeat the others keep stays where it is.
-    if (!pressedThisFrame && !repeatReady && config.quickRecoveryMember && !config.turnBased
-        && config.quickCastPressed && quickSpellState.castLatch && (quickSpellState.castRepeating || config.fastRepeat))
+    // A quick member between the repeats: it acts, and the repeat the others keep stays where it is. With the
+    // player's party rotation off this is off too: it is a rotation like any other, and one that swapped the caster
+    // between presses was the one thing that still moved the selection after every cast.
+    const bool quickMemberBetweenRepeats = !pressedThisFrame && !repeatReady && config.quickRecoveryMember
+        && !config.turnBased && config.quickCastPressed && quickSpellState.castLatch
+        && (quickSpellState.castRepeating || config.fastRepeat) && config.partyRotation;
+
+    if (quickMemberBetweenRepeats)
     {
         quickSpellState.attackFallbackRequested = false;
         return QuickCastActionDecision{
@@ -1549,9 +1554,11 @@ GameplayActionController::AttackActionDecision GameplayActionController::updateA
 
     quickSpellState.attackFallbackRequested = false;
 
-    // A quick member between the repeats: it acts, and the repeat the others keep stays where it is.
+    // A quick member between the repeats: it acts, and the repeat the others keep stays where it is. With the player's
+    // party rotation off it does not: that switch is a rotation, and it moved the selection between presses.
     if (!pressedThisFrame && !repeatReady && config.quickRecoveryMember && !config.turnBased && config.attackPressed
-        && attackActionState.inspectLatch && (attackActionState.inspectRepeating || config.fastRepeat))
+        && attackActionState.inspectLatch && (attackActionState.inspectRepeating || config.fastRepeat)
+        && config.partyRotation)
     {
         return AttackActionDecision{
             .shouldAttemptAttack = true,

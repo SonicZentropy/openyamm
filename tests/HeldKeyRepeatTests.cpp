@@ -29,7 +29,9 @@ constexpr float FrameSeconds = 1.0f / 64.0f;
 const std::vector<int> PlainRepeatFrames = {0, 32, 41, 50, 59};
 
 // Holds Attack (or Quick Cast) for frameCount frames; on quickFrames a quick member (index 1) is offered.
-std::vector<HeldAction> holdKey(bool quickCast, int frameCount, bool turnBased, const std::set<int> &quickFrames)
+// rotation: the player's party rotation (gameplay.party_rotation); false means nothing may move the selection.
+std::vector<HeldAction> holdKey(bool quickCast, int frameCount, bool turnBased, const std::set<int> &quickFrames,
+    bool rotation = true)
 {
     GameplayScreenState screen;
     std::vector<HeldAction> actions;
@@ -55,6 +57,7 @@ std::vector<HeldAction> holdKey(bool quickCast, int frameCount, bool turnBased, 
             config.hasReadyMember = true;
             config.turnBased = turnBased;
             config.quickRecoveryMember = quick;
+            config.partyRotation = rotation;
             action.cooldownBefore = screen.quickSpellState().castRepeatCooldownSeconds;
             const GameplayActionController::QuickCastActionDecision decision =
                 GameplayActionController::updateQuickCastAction(screen.quickSpellState(), config);
@@ -69,6 +72,7 @@ std::vector<HeldAction> holdKey(bool quickCast, int frameCount, bool turnBased, 
             config.hasReadyMember = true;
             config.turnBased = turnBased;
             config.quickRecoveryMember = quick;
+            config.partyRotation = rotation;
             action.cooldownBefore = screen.attackActionState().inspectRepeatCooldownSeconds;
             const GameplayActionController::AttackActionDecision decision =
                 GameplayActionController::updateAttackAction(
@@ -154,6 +158,36 @@ TEST_CASE("held key: a quick member's quick member acts between the repeats in r
 
         for (const HeldAction &action : turnBased)
         {
+            CHECK_FALSE(action.quickRecoveryMember.has_value());
+        }
+    }
+}
+
+TEST_CASE("party rotation off: no quick member is swapped in between repeats")
+{
+    // The bug a player reported: casting advanced the selection to the next member every time with the toggle off.
+    // Fast attack repeat made the between-repeats switch fire on a single press, and that switch moved the selection.
+    for (const bool quickCast : {false, true})
+    {
+        CAPTURE(quickCast);
+
+        // Rotation on: the quick member acts between the repeats, as before.
+        const std::vector<HeldAction> rotating = holdKey(quickCast, 64, false, {10, 36, 37}, true);
+        bool sawQuickMember = false;
+
+        for (const HeldAction &action : rotating)
+        {
+            sawQuickMember = sawQuickMember || action.quickRecoveryMember.has_value();
+        }
+
+        CHECK(sawQuickMember);
+
+        // Rotation off: the same hold never nominates another member, so nothing can move the selection.
+        const std::vector<HeldAction> held = holdKey(quickCast, 64, false, {10, 36, 37}, false);
+
+        for (const HeldAction &action : held)
+        {
+            CAPTURE(action.frame);
             CHECK_FALSE(action.quickRecoveryMember.has_value());
         }
     }

@@ -196,7 +196,12 @@ void synchronizeGameplayActiveMemberToReadyMember(
 
     const Character *pActiveMember = pParty->activeMember();
 
-    if (pActiveMember == nullptr || !GameMechanics::canTakeGameplayAction(*pActiveMember))
+    // A recovering member cannot take an action, and this used to move off them, which is exactly the rotation a player
+    // turning party_rotation off asked for and did not get: the toggle was honoured for the switch that follows an
+    // action, then this ran on the next frame and advanced anyway. With rotation off the player's member stays put and
+    // they move it themselves; with it on the safety rotation still runs.
+    if (pParty->partyRotation()
+        && (pActiveMember == nullptr || !GameMechanics::canTakeGameplayAction(*pActiveMember)))
     {
         pParty->switchToNextReadyMember();
     }

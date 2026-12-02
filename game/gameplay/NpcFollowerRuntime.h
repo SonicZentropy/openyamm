@@ -57,6 +57,11 @@ std::vector<HiredNpcFollowerView> buildHiredNpcFollowerViews(
 constexpr size_t VisibleFollowerPanelSlots = 8;
 constexpr size_t FollowerPanelSlotCount = VisibleFollowerPanelSlots * 2;
 
+// The furthest the follower panel may scroll: each column scrolls by its own rank, so the stop is the longer
+// column's last row at the bottom of the panel. The renderer and the scroll buttons share it, so they cannot
+// disagree about where the end is.
+size_t followerPanelMaxScrollOffset(std::span<const HiredNpcFollowerView> views, size_t visiblePerColumn);
+
 // The follower a panel row shows. The panel is two columns of `visiblePerColumn` rows: the hired followers on the left
 // and the parked bench on the right, both scrolling together by `scrollOffset`. Both columns are sorted by profession
 // name (the hired block first, then the bench), so a left row is the hired follower at that rank and a right row the

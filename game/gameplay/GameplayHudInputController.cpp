@@ -75,6 +75,26 @@ const char *activeGameplayButtonLayoutId(
     return pWideId;
 }
 
+// How far the follower panel may scroll right now, from the list it would draw.
+size_t followerPanelScrollLimit(const GameplayScreenRuntime &context)
+{
+    const IGameplayWorldRuntime *pWorldRuntime = context.worldRuntime();
+    const EventRuntimeState *pEventRuntimeState =
+        pWorldRuntime != nullptr ? pWorldRuntime->eventRuntimeState() : nullptr;
+    const NpcDialogTable *pNpcDialogTable = context.npcDialogTable();
+    const MergedNpcProfessionTable *pNpcProfessionTable = context.mergedNpcProfessionTable();
+    const Party *pParty = context.partyReadOnly();
+
+    if (pEventRuntimeState == nullptr || pNpcDialogTable == nullptr || pNpcProfessionTable == nullptr)
+    {
+        return 0;
+    }
+
+    const std::vector<HiredNpcFollowerView> views = buildHiredNpcFollowerViews(
+        *pEventRuntimeState, pParty, *pNpcDialogTable, *pNpcProfessionTable);
+    return followerPanelMaxScrollOffset(views, VisibleFollowerPanelSlots);
+}
+
 size_t hiredFollowerCount(const GameplayScreenRuntime &context)
 {
     const IGameplayWorldRuntime *pWorldRuntime = context.worldRuntime();
@@ -517,6 +537,18 @@ void GameplayHudInputController::handleGameplayHudButtonInput(
 
             if (followersShown && context.interactionState().followerPanelOpen)
             {
+                // The scroll buttons are asked first: a row's hit box reaches into the strip the buttons sit on (the
+                // last row runs to the panel's bottom edge), so testing rows first swallowed every scroll click.
+                if (pointerInsideHudElement(context, config, "OutdoorFollowerScrollUp", pointerX, pointerY))
+                {
+                    return {GameplayHudPointerTargetType::FollowerPanelScrollUpButton};
+                }
+
+                if (pointerInsideHudElement(context, config, "OutdoorFollowerScrollDown", pointerX, pointerY))
+                {
+                    return {GameplayHudPointerTargetType::FollowerPanelScrollDownButton};
+                }
+
                 // Two columns of eight text rows: the hired followers left, the parked bench right. Both columns are
                 // sorted by profession name, and a slot is a row within its own column (rows 0-7 hired, 8-15 bench).
                 for (size_t row = 0; row < VisibleFollowerPanelSlots; ++row)
@@ -538,15 +570,6 @@ void GameplayHudInputController::handleGameplayHudButtonInput(
                     }
                 }
 
-                if (pointerInsideHudElement(context, config, "OutdoorFollowerScrollUp", pointerX, pointerY))
-                {
-                    return {GameplayHudPointerTargetType::FollowerPanelScrollUpButton};
-                }
-
-                if (pointerInsideHudElement(context, config, "OutdoorFollowerScrollDown", pointerX, pointerY))
-                {
-                    return {GameplayHudPointerTargetType::FollowerPanelScrollDownButton};
-                }
             }
 
             if (contextActionButtonEnabled
@@ -856,10 +879,9 @@ void GameplayHudInputController::handleGameplayHudButtonInput(
                 break;
             case GameplayHudPointerTargetType::FollowerPanelScrollDownButton:
             {
-                // Each column scrolls by its own length, so the stop is the longer column's last row at the bottom.
-                const size_t followerCount = hiredFollowerCount(context);
-                const size_t maxOffset =
-                    followerCount > VisibleFollowerPanelSlots ? followerCount - VisibleFollowerPanelSlots : 0;
+                // The same stop the renderer clamps to: the longer column's last row, not the two columns' total, or
+                // an uneven split let the button scroll past where the list was allowed to be and it snapped back.
+                const size_t maxOffset = followerPanelScrollLimit(context);
                 context.interactionState().followerPanelScrollOffset =
                     std::min(context.interactionState().followerPanelScrollOffset + 1u, maxOffset);
                 break;
