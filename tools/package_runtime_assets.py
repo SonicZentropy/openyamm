@@ -321,7 +321,9 @@ def collect_languages(languages_root, worlds):
         for path in sorted(folder.rglob("*")):
             if not path.is_file():
                 continue
-            relative = path.relative_to(folder).as_posix()
+            # Both sides are resolved before relativising: a symlinked or differently-cased path under `folder` would
+            # otherwise not be "in the subpath of" it on Windows, which raised rather than naming a language file.
+            relative = path.resolve().relative_to(folder.resolve()).as_posix()
             # A world's catalog is named after it (text/mm9.po); worlds/mm9 itself may be absent from the checkout.
             if relative.startswith("text/") and re.fullmatch(r"mm\d+", path.stem) and path.stem not in worlds:
                 continue
